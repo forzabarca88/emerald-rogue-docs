@@ -17,11 +17,12 @@
  *     files on disk, so the suite passes before and after lazy files land.
  * (3) The served site: serves dist/ over node:http on an ephemeral port and
  *     asserts every content page — index, gameplay, versions, quests, config,
- *     hub, safari, routes, pokedex, mechanics and the 404 fallback — returns 200 with
- *     its page-specific static marker strings (titles from data/site.json),
- *     that every one of the 11 pages wires in the search overlay scripts
- *     (search-index.js before search.js, both after main.js), that the served
- *     sitemap.xml is well-formed XML listing exactly the ten nav pages with
+ *     hub, safari, routes, pokedex, items, mechanics and the 404 fallback —
+ *     returns 200 with its page-specific static marker strings (titles from
+ *     data/site.json), that every one of the 12 pages wires in the search
+ *     overlay scripts (search-index.js before search.js, both after main.js),
+ *     that the served sitemap.xml is well-formed XML listing exactly the
+ *     eleven nav pages with
  *     the site.json site.url base (no 404.html), that robots.txt allows all
  *     and references the sitemap, that every nav page's static og:title /
  *     og:description / og:url match its site.json `pages` entry (404.html
@@ -606,6 +607,32 @@ test('served pokedex page returns 200 and contains its static markers', async ()
   }
 });
 
+test('served items page returns 200 and contains its static markers', async () => {
+  // ARRANGE
+  const site = JSON.parse(readFileSync(path.join(root, 'data', 'site.json'), 'utf8'));
+  server = createStaticServer(distDir);
+  await new Promise((resolve) => server.listen(0, '127.0.0.1', resolve));
+  const base = `http://127.0.0.1:${server.address().port}`;
+
+  try {
+    // ACT
+    const res = await fetch(`${base}/items.html`);
+    const body = await res.text();
+
+    // ASSERT
+    assert.equal(res.status, 200, `GET /items.html returned ${res.status}`);
+    assert.ok(
+      body.includes(site.pages.items.title),
+      'items.html is missing the page title marker'
+    );
+    assert.ok(body.includes('consumable'), 'items.html is missing the "consumable" marker');
+    assert.ok(body.includes('Pok\u00e9block'), 'items.html is missing the "Pokéblock" marker');
+  } finally {
+    await new Promise((resolve) => server.close(resolve));
+    server = undefined;
+  }
+});
+
 test('served mechanics page returns 200 and contains its static markers', async () => {
   // ARRANGE
   const site = JSON.parse(readFileSync(path.join(root, 'data', 'site.json'), 'utf8'));
@@ -797,6 +824,7 @@ test('self-hosted font assets ship in dist and no page references the Google Fon
     'safari.html',
     'routes.html',
     'pokedex.html',
+    'items.html',
     'mechanics.html',
     '404.html',
   ];
@@ -841,6 +869,7 @@ test('vendored three.js ships in dist and no page references any CDN host', asyn
     'safari.html',
     'routes.html',
     'pokedex.html',
+    'items.html',
     'mechanics.html',
     '404.html',
   ];
@@ -973,7 +1002,7 @@ test('served 404 page returns 200 and contains its static marker', async () => {
 });
 
 test('every served page wires in the search overlay scripts (search-index.js before search.js, both after main.js)', async () => {
-  // ARRANGE — all 11 page shells share the same script-block convention
+  // ARRANGE — all 12 page shells share the same script-block convention
   const pages = [
     'index.html',
     'gameplay.html',
@@ -984,6 +1013,7 @@ test('every served page wires in the search overlay scripts (search-index.js bef
     'safari.html',
     'routes.html',
     'pokedex.html',
+    'items.html',
     'mechanics.html',
     '404.html',
   ];

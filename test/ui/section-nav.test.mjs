@@ -3,8 +3,10 @@
  * (issue #98, PR 3/4).
  *
  * Every section strip on the site — the six converted pages (quests,
- * config, hub, safari, routes, mechanics) and the three added pages
- * (gameplay, versions, pokedex overview) — is the ONE .section-nav
+ * config, hub, safari, routes, mechanics), the three added pages
+ * (gameplay, versions, pokedex overview) and the items page (issue
+ * #172, its chips are the present item categories with live counts) —
+ * is the ONE .section-nav
  * component (components.css) rendered by ROGUE.sectionNav
  * (render.js), pinned below the sticky site header (`top:
  * var(--site-header-h)` — the header's measured height, published by
@@ -73,8 +75,10 @@ const readData = (file) =>
 const versionsData = readData('versions.json');
 const questsData = readData('quests.json');
 const pokedexData = readData('pokedex.json');
+const itemsData = readData('items.json');
+const siteJson = readData('site.json');
 
-/** The nine strip pages: the expected chip count (derived where the
+/** The ten strip pages: the expected chip count (derived where the
  *  page derives it) and the FIRST chip's href (its deep-link target —
  *  every one of them an element that exists on the page). */
 const PAGES = [
@@ -101,6 +105,17 @@ const PAGES = [
     firstHref: '#dex-browse',
   },
   { path: 'mechanics.html', chips: 6, firstHref: '#mech-charms' },
+  {
+    path: 'items.html',
+    /* one chip per category PRESENT under the default version (the
+     * suite opens the page without a ?version= override) */
+    chips: new Set(
+      itemsData.records
+        .filter((r) => Array.isArray(r.versions) && r.versions.includes(siteJson.defaultVersion))
+        .map((r) => r.category)
+    ).size,
+    firstHref: '#items-berries',
+  },
 ];
 
 /* openPage + the reduced-motion emulation every test in this suite

@@ -54,6 +54,20 @@ if (EX_ENTRY_COUNT !== 1308 || EX_COUNT_LINE !== '1308 entries \u00B7 page 1 of 
   throw new Error(`data/pokedex.json: the pinned EX entry count drifted (${EX_ENTRY_COUNT}) — re-derive the smoke fixture (it is derived for the ${JSON.stringify(VERSION)} default version)`);
 }
 
+// issue #172: the items reference — the version-scoped records paged at
+// data/site.json items.pageSize (the REWORK's paged sticky browse bar —
+// the initial render holds only the stream's FIRST page), and their
+// distinct categories (one .item-section each, berries leading with its
+// hub-mechanics row).
+const items = JSON.parse(readFileSync(path.join(root, 'data', 'items.json'), 'utf8'));
+const ITEM_RECORDS = (Array.isArray(items.records) ? items.records : []).filter(
+  (r) => Array.isArray(r.versions) && r.versions.includes(VERSION)
+);
+const ITEM_CATEGORIES = [...new Set(ITEM_RECORDS.map((r) => r.category))];
+if (ITEM_RECORDS.length === 0 || ITEM_CATEGORIES.length === 0) throw new Error('data/items.json: no records for the default version');
+if (!site.items || !(site.items.pageSize > 0)) throw new Error('data/site.json: no items.pageSize (the items page pages its stream from it)');
+const ITEM_PAGE1_CARDS = Math.min(site.items.pageSize, ITEM_RECORDS.length);
+
 let server;
 before(async () => {
   // No Playwright → every test self-skips; skip the dist/ build too so a
@@ -81,8 +95,8 @@ const PAGES = [
     counts: {
       quickLinkCards: {
         sel: 'main a.card--link',
-        expected: 9,
-        why: `data/site.json nav lists 10 pages; the home page (home.js) renders a quick-link card for every one except itself: 10 − 1 = 9`,
+        expected: 10,
+        why: `data/site.json nav lists 11 pages; the home page (home.js) renders a quick-link card for every one except itself: 11 − 1 = 10`,
       },
       heroStats: {
         sel: '.hero__stat',
@@ -386,6 +400,22 @@ const PAGES = [
         sel: '.dex-species',
         expected: 0,
         why: 'no species is selected at load (no #rec-pokedex-<id> hash) → pokedex.js renders only the overview view; the .dex-species detail panel enters the DOM only when a tile or evolution link is opened',
+      },
+    },
+  },
+  {
+    stem: 'items',
+    h1: site.pages.items.title,
+    counts: {
+      itemCards: {
+        sel: '.item-card',
+        expected: ITEM_PAGE1_CARDS,
+        why: `data/items.json + data/site.json: ${ITEM_RECORDS.length} of the records include the default version ${JSON.stringify(VERSION)}, but the REWORK's browse bar pages that stream at items.pageSize=${site.items.pageSize} → the initial render holds only page 1: min(${site.items.pageSize}, ${ITEM_RECORDS.length}) = ${ITEM_PAGE1_CARDS} .item-card (items.js pageSlice)`,
+      },
+      itemSections: {
+        sel: '.item-section',
+        expected: ITEM_CATEGORIES.length,
+        why: `data/items.json: the version-${JSON.stringify(VERSION)} records span ${ITEM_CATEGORIES.length} distinct categories, every one present → one .item-section per category (items.js CATEGORY_ORDER — berries leads)`,
       },
     },
   },
