@@ -3679,6 +3679,369 @@
   }
 }
 
+/* --- items ---------------------------------------------------------------------------
+   Issue #172: the item reference. REWORK (plan v3 — the PO's "flat 146k-px
+   scroll" complaint): the paged STICKY BROWSE BAR in the pokedex
+   .dex-browse house pattern — .items-browse (position: sticky under the
+   measured --items-browse-top) holds the .items-toolbar (the #items-search
+   filter + the #items-pager — Prev / "page X of Y" / Next) and the live
+   #items-result line (role=status; N = the FULL filtered-stream total). The
+   bar's height varies with the viewport (the toolbar wraps at 360px), so
+   the strip's stick point is MEASURED too: setBrowseTop publishes
+   --items-scroll-clear (header + bar + 16px) and this page's .section-nav
+   pins at it (overriding the header-only default). The stream — the
+   version-scoped records in (category order → data order), filtered by the
+   case-insensitive haystack substring — pages at data/site.json
+   items.pageSize; page 1 is the stream's first page (berries lead), so a
+   page spans one or more sections.
+
+   Inside each present-category section (id="items-<category>"): the
+   category's prose block(s) (own ids), then — in the data's SUBGROUP
+   first-appearance order — one .item-subgroup per subgroup on the page
+   (id="items-<category>-<subgroup>", data-subgroup, its h2 head + live
+   STREAM count) holding the subgroup's page slice. A slice-empty section
+   renders its .item-empty state ("No <Label> on this page — N in the list.")
+   instead of a prose wall. BERRIES keeps the hub-mechanics row (.item-mech)
+   + the berry-field prose before the subgroups and the .item-potions
+   Potion Cauldron unit + the berry-treats prose after; POKEBLOCKS keeps its
+   blender prose before and its anatomy prose after. Every interaction
+   renders as a compact, visibly-flagged callout (.item-interaction) — the
+   "not obvious" block: the `with` name + its `kind` as neutral chips, the
+   one-line effect, the cited source. All rules scoped under .page--items.
+
+   Motion: only the contract components' own (gated) rules — the .chip hover
+   (components.css, --motion-fast, reduced motion honoured there) and the
+   pager buttons' border-color hover (--motion-fast). No new animation.
+   Overflow: prose paragraphs and citation lines carry long mono source
+   paths (overflow-wrap: anywhere); the taste strip wraps (.chip-row);
+   the pager buttons wrap under the search (flex-wrap) — 360px never
+   scrolls horizontally. */
+
+/* the sticky browse bar — the .dex-browse copy (z-10: above content,
+   below the header (z-20) and the palette (z-19); the measured
+   --items-browse-top is the header's rendered height, set on <main>) */
+.page--items .items-browse {
+  position: sticky;
+  top: var(--items-browse-top, 60px);
+  z-index: 10;
+  margin-top: var(--space-4);
+  background: var(--color-surface);
+  border: 2px solid var(--color-line);
+  border-radius: var(--radius-md);
+  padding: var(--space-3);
+}
+
+/* the toolbar — the house .search (flex-grow) + the pager; at 360px the
+   pager wraps to its own row (the bar re-measures on resize) */
+.page--items .items-toolbar {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--space-3);
+  align-items: center;
+}
+
+.page--items .items-toolbar .search {
+  flex: 1 1 220px;
+}
+
+/* the pager — the #dex-pager copy (mono, disabled states, the "page
+   X of Y" counter) */
+.page--items .items-pager {
+  display: flex;
+  align-items: center;
+  gap: var(--space-2);
+  font-family: var(--font-mono);
+  font-size: var(--text-xs);
+}
+
+.page--items .items-pager__btn {
+  font: inherit;
+  font-size: var(--text-sm);
+  color: var(--color-ink);
+  background: var(--color-bg);
+  border: 2px solid var(--color-line-strong);
+  border-radius: var(--radius-sm);
+  padding: 4px var(--space-3);
+  cursor: pointer;
+  transition: border-color var(--motion-fast) ease;
+}
+
+.page--items .items-pager__btn:hover:not(:disabled) {
+  border-color: var(--color-emerald);
+}
+
+.page--items .items-pager__btn:disabled {
+  opacity: 0.4;
+  cursor: not-allowed;
+}
+
+.page--items .items-pager__count {
+  white-space: nowrap;
+  color: var(--color-muted);
+}
+
+/* the live result line — inside the bar (the full filtered-stream
+   total, never the visible slice) */
+.page--items .items-result {
+  margin: var(--space-2) 0 0;
+  font-family: var(--font-mono);
+  font-size: var(--text-xs);
+  color: var(--color-muted);
+}
+
+/* the section strip pins under the STICKY BAR (the measured
+   --items-scroll-clear = header + bar + 16px), not at the header-only
+   default — the page's one .section-nav, no id needed; the fallback
+   chain degrades to the base rule's header-only clearance when the
+   variable is unset (setBrowseTop publishes it on every render) */
+.page--items .section-nav {
+  top: var(--items-scroll-clear, var(--site-header-h, 118px));
+}
+
+/* anchor targets land BELOW the bar AND the pinned strip: sections,
+   subgroups and the #rec-items-<id> deep-link cards all clear
+   --items-section-clear (the pokedex --dex-section-clear pattern —
+   header + bar + the strip's rendered offsetHeight + 16px, measured on
+   load + every render + resize by setBrowseTop). The global
+   [id^="rec-"] 112px in components.css clears a header + 49px strip —
+   not the sticky bar — so the page-scoped override is what keeps a
+   deep-linked target visible below the bar + strip at 1280 and 360.
+   The 283px fallback (118 header + ~100 bar + 49 strip + 16) only
+   applies before the first measurement. */
+.page--items .item-section,
+.page--items .item-subgroup,
+.page--items [id^="rec-items-"] {
+  scroll-margin-top: var(--items-section-clear, 283px);
+}
+
+.page--items .page-fallback {
+  max-width: 70ch;
+  color: var(--color-muted);
+}
+
+.page--items .section__head p,
+.page--items .section__body p {
+  overflow-wrap: anywhere;
+}
+
+/* the live count in a section heading — the strip chip carries the
+   SAME [data-count] key, so the filter's single query updates both
+   (the quests pattern) */
+.page--items .item-section__count {
+  font-family: var(--font-mono);
+  font-size: var(--text-xs);
+  font-weight: 400;
+  color: var(--color-muted);
+  vertical-align: 2px;
+}
+
+/* one prose block per berry/category block (its own DOM id — the
+   search palette's PROSE_TARGETS items entry deep-links these) */
+.page--items .item-prose {
+  margin-top: var(--space-5);
+}
+
+.page--items .item-prose:first-child {
+  margin-top: 0;
+}
+
+.page--items .item-prose__heading {
+  margin: 0 0 var(--space-2);
+  font-size: var(--text-lg);
+}
+
+.page--items .item-prose p {
+  max-width: 70ch;
+}
+
+.page--items .item-prose p + p {
+  margin-top: var(--space-3);
+}
+
+/* the "cited fact" motif — the dashed-rule mono citation (mirrors
+   .card__source) */
+.page--items .item-prose__source {
+  margin-top: var(--space-2);
+  padding-top: var(--space-2);
+  border-top: 1px dashed var(--color-line);
+  font-family: var(--font-mono);
+  font-size: var(--text-xs);
+  color: var(--color-muted);
+  opacity: 0.75;
+}
+
+.page--items .item-prose__source a {
+  word-break: break-word;
+}
+
+/* the one-line cross-link (charms/curses live on the mechanics page) */
+.page--items .item-xlink {
+  max-width: 70ch;
+}
+
+.page--items .item-xlink + .item-prose__source {
+  margin-top: var(--space-3);
+}
+
+/* the berry hub-mechanics row (five compact cards on the shared
+   .grid — 360px collapses it to one column, as every grid does) */
+.page--items .item-mech {
+  margin-bottom: var(--space-5);
+}
+
+.page--items .item-mech__card .field-label {
+  margin-bottom: var(--space-2);
+}
+
+.page--items .item-mech__note {
+  margin: var(--space-2) 0 0;
+  font-size: var(--text-xs);
+  color: var(--color-muted);
+  overflow-wrap: anywhere;
+}
+
+/* the subgroup blocks — one per subgroup on the page, in the data's
+   first-appearance order; the head is a sub-label (smaller than the
+   section h2 it nests under) + the live STREAM count (the section
+   head's [data-count] key is "items-<cat>", the subgroup's
+   "items-<cat>-<subgroup>" — the two never collide) */
+.page--items .item-subgroup {
+  margin-top: var(--space-4);
+}
+
+.page--items .item-subgroup__head {
+  margin: 0 0 var(--space-1);
+  font-size: var(--text-base);
+  font-weight: 700;
+  letter-spacing: 0.04em;
+  text-transform: uppercase;
+}
+
+.page--items .item-subgroup__count {
+  font-family: var(--font-mono);
+  font-size: var(--text-xs);
+  font-weight: 400;
+  color: var(--color-muted);
+  vertical-align: 2px;
+  letter-spacing: 0;
+  text-transform: none;
+}
+
+/* item cards — the house .card with page-specific content rows */
+.page--items .item-grid {
+  margin-top: var(--space-2);
+}
+
+.page--items .item-card__price {
+  margin: 0;
+  font-family: var(--font-mono);
+  font-size: var(--text-xs);
+  color: var(--color-ink);
+}
+
+.page--items .item-card__treatrow,
+.page--items .item-card__flavor {
+  margin-top: var(--space-2);
+}
+
+/* the taste mini-strip — the 360px overflow risk the issue calls out:
+   .chip-row wraps, and the chips themselves are short ("sour 4"), so
+   the strip folds over, never scrolls */
+.page--items .item-card__flavor-chip {
+  margin-right: var(--space-2);
+}
+
+.page--items .item-card__meta {
+  margin: var(--space-2) 0 0;
+  font-family: var(--font-mono);
+  font-size: var(--text-xs);
+  color: var(--color-muted);
+  overflow-wrap: anywhere;
+}
+
+/* the interaction callouts — visibly flagged (the emerald left rail +
+   the raised background set them apart from the card's own text) */
+.page--items .item-interactions {
+  margin-top: var(--space-3);
+}
+
+.page--items .item-interactions__label {
+  display: block;
+  margin-bottom: var(--space-2);
+}
+
+.page--items .item-interaction {
+  border-left: 3px solid var(--color-emerald);
+  background: var(--color-raised);
+  border-radius: var(--radius-sm);
+  padding: var(--space-2) var(--space-3);
+}
+
+.page--items .item-interaction + .item-interaction {
+  margin-top: var(--space-2);
+}
+
+.page--items .item-interaction__head {
+  margin: 0 0 var(--space-1);
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: var(--space-2);
+}
+
+.page--items .item-interaction__effect {
+  margin: 0;
+  font-size: var(--text-sm);
+  overflow-wrap: anywhere;
+}
+
+.page--items .item-interaction__source {
+  margin: var(--space-2) 0 0;
+  padding-top: var(--space-1);
+  border-top: 1px dashed var(--color-line);
+  font-family: var(--font-mono);
+  font-size: var(--text-xs);
+  color: var(--color-muted);
+  opacity: 0.75;
+}
+
+.page--items .item-interaction__source a {
+  word-break: break-word;
+}
+
+/* the "Potions" resolution — the Potion Cauldron unit (the four costs
+   as chips + the berry-potions prose) */
+.page--items .item-potions {
+  margin-top: var(--space-5);
+  border: 2px solid var(--color-line);
+  border-radius: var(--radius-md);
+  background: var(--color-raised);
+  padding: var(--space-3);
+}
+
+.page--items .item-potions__label {
+  display: block;
+  margin-bottom: var(--space-2);
+}
+
+.page--items .item-potions__cost {
+  margin-right: var(--space-2);
+}
+
+.page--items .item-potions .item-prose {
+  margin-top: var(--space-3);
+}
+
+/* the two empty states a section can render — slice-empty ("No
+   <Label> on this page — N in the list.") and stream-empty ("No
+   <Label> match."; a query wiping the category — none of the current
+   data does) */
+.page--items .item-empty {
+  color: var(--color-muted);
+  font-style: italic;
+  max-width: 70ch;
+}
+
 /* --- 404 ----------------------------------------------------------------------------- */
 
 .page--404 {
