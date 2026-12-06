@@ -43,6 +43,7 @@
     "safari",
     "routes",
     "pokedex",
+    "items",
     "mechanics"
   ],
   "pages": {
@@ -82,6 +83,10 @@
       "title": "Pokédex",
       "description": "Every Pokémon in both editions: stats, typing, evolution lines, learnable moves, forms, and which Pokédex variants include it."
     },
+    "items": {
+      "title": "Items",
+      "description": "Every item in both editions — consumables, held battle items, balls, training, field, evolution and move items — plus the berry and Pokéblock systems and their Rogue Hub mechanics, with prices, effects and the interactions that are not obvious."
+    },
     "mechanics": {
       "title": "Mechanics",
       "description": "Charms and curses, followmons, the Game Show, campaigns, and other systems."
@@ -89,6 +94,10 @@
   },
   "dex": {
     "_comment": "Pokedex page (site/pokedex.html): the site's tile-page size — the single source the on-page pager renders from (read via ROGUE.site().dex.pageSize by site/js/pages/pokedex.js). The in-game Overview draws 28 tiles a page; the site draws 24 (six-up columns with the larger 80px sprites — issue #98), so this is the site's page, not the in-game one.",
+    "pageSize": 24
+  },
+  "items": {
+    "_comment": "Items page (site/items.html): the site's item page size — the single source the sticky browse bar's pager renders from (read via ROGUE.site().items.pageSize by site/js/pages/items.js). It pages the WHOLE version-scoped item stream (all present categories in the page's fixed order, berries leading) — page 1 is the stream's first pageSize records, never per-section pages.",
     "pageSize": 24
   },
   "search": {

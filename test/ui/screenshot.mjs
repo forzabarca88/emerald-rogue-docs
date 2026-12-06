@@ -8,7 +8,7 @@
  * artifacts, never committed):
  *   every page × version × viewport width × state
  *   pages:   index, gameplay, versions, quests, config, hub, safari, routes,
- *            pokedex, mechanics, 404
+ *            pokedex, items, mechanics, 404
  *   version: vanilla, ex (passed as the ?version= one-time override)
  *   width:   1280, 360
  *   state:   plain        → <page>-<version>-<width>.png
@@ -24,7 +24,9 @@
  * SEARCH_QUERY is fixed so the grid is deterministic and comparable across
  * runs; it matches both titles and body text, and the result set is
  * site-wide, so it is the same healthy list on every page — only the
- * version scopes it (4 rows under EX, 2 under Vanilla with the current
+ * version scopes it (post-items: 97 entries under EX on the non-dex pages
+ * and 98 on pokedex.html — the lazy chunk adds one pokedex hit — both
+ * capped at search.maxResults 30 rows; 2 under Vanilla with the current
  * data, so the pair of captures also shows the version scoping). The
  * per-version expected count is DERIVED at startup by running the real
  * site index (site/js/data.js + render.js + search-index.js over the real
@@ -98,7 +100,7 @@ import { startServer, openPage, closeAll, resolvePlaywright, SKIP_MESSAGE } from
 const root = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..', '..');
 const outDir = path.join(root, 'test', 'ui', 'screenshots');
 
-const PAGES = ['index', 'gameplay', 'versions', 'quests', 'config', 'hub', 'safari', 'routes', 'pokedex', 'mechanics', '404'];
+const PAGES = ['index', 'gameplay', 'versions', 'quests', 'config', 'hub', 'safari', 'routes', 'pokedex', 'items', 'mechanics', '404'];
 const VERSIONS = ['vanilla', 'ex'];
 const WIDTHS = [1280, 360];
 const HEIGHT = 800;

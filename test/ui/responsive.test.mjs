@@ -5,32 +5,33 @@
  * DESIGN.md §9 rule: "the site must not break at 360px". DESIGN.md §4
  * rule (issue #90): the sticky header is TWO rows at EVERY width —
  * row 1 = brand + (JS-only) search trigger + version toggle, row 2 =
- * the full ten-link nav at full content width, which must never
- * horizontally scroll at ≥ 821px (821–839px tightens the links' padding
- * to fit; below 820px row 2 keeps the scrollable-nav allowance). This
+ * the full eleven-link nav at full content width, which must never
+ * horizontally scroll at ≥ 821px (the 821–899px padding bands tighten the
+ * links to fit; below 820px row 2 keeps the scrollable-nav allowance).
+ * This
  * suite pins that contract at the two canonical viewports:
  *
  *   1280×800 — desktop: two-row header, no hidden nav scroll, no overflow
  *   360×640  — mobile:   two-row header (row 2 may scroll), no overflow
  *
  * plus the 821px fit-threshold guard (the narrowest width at which the
- * ten links must already fit without any hidden horizontal scroll).
+ * eleven links must already fit without any hidden horizontal scroll).
  *
  * Coverage:
  *   1. No horizontal overflow — `document.documentElement.scrollWidth <=
- *      window.innerWidth` — on all 11 pages at both viewports, checked at
+ *      window.innerWidth` — on all 12 pages at both viewports, checked at
  *      the default version (data/site.json `defaultVersion`, "ex") AND,
  *      for the toggle-sensitive pages (TOGGLE_SENSITIVE), at the other
  *      version ("vanilla") too, since re-rendered content can differ in
  *      width.
  *   2. Header contract (base.css `#site-header` rules, DESIGN.md §4/§9):
  *      - 1280px: two rows — the nav sits strictly BELOW the brand +
- *        toggle row, spans the full content width, and its ten links
+ *        toggle row, spans the full content width, and its eleven links
  *        fit without any hidden horizontal scroll (the issue #90
  *        regression guard); the toggle is visible and clickable;
- *      - 821px (fit threshold): the ten-link nav fits without any
+ *      - 821px (fit threshold): the eleven-link nav fits without any
  *        hidden horizontal scroll at the narrowest width the contract
- *        covers — the no-invisible-scroll guard runs on all 11 pages,
+ *        covers — the no-invisible-scroll guard runs on all 12 pages,
  *        with the full two-row contract on the worst-case + best-case
  *        pair (config.html: "Configuration" is the longest nav label
  *        and the active-link bonus lands on the active page's own
@@ -43,9 +44,9 @@
  *   3. 404.html renders its static marker (the "Error 404" eyebrow and
  *      the "Page not found" h1 from site/404.html) at both viewports.
  *   4. No-JS fallback (harness `js: false`): the shells' static content —
- *      the static <h1> and the `<p class="page-fallback">` on all ten
+ *      the static <h1> and the `<p class="page-fallback">` on all eleven
  *      content pages (index included) — is visible, and the static no-JS
- *      header/footer renders: brand linking home, exactly the ten nav
+ *      header/footer renders: brand linking home, exactly the eleven nav
  *      links (href + label) from data/site.json, the page's own link
  *      marked current, both footer paragraphs, and NO JS-only controls
  *      (the search trigger / version toggle are omitted from the static
@@ -81,10 +82,10 @@ const VIEWPORTS = [
 ];
 
 /**
- * All 11 served pages. `h1` is the STATIC <h1> baked into the HTML shell
+ * All 12 served pages. `h1` is the STATIC <h1> baked into the HTML shell
  * (the no-JS fallback; with JS on, the page scripts replace
  * main.innerHTML — the smoke suite pins the same titles from
- * data/site.json). `fallback` marks the ten content pages that also
+ * data/site.json). `fallback` marks the eleven content pages that also
  * carry a static `<p class="page-fallback">` line (index included);
  * 404 is fully static with its own marker.
  */
@@ -98,6 +99,7 @@ const PAGES = [
   { stem: 'safari', file: 'safari.html', h1: site.pages.safari.title, fallback: true },
   { stem: 'routes', file: 'routes.html', h1: site.pages.routes.title, fallback: true },
   { stem: 'pokedex', file: 'pokedex.html', h1: site.pages.pokedex.title, fallback: true },
+  { stem: 'items', file: 'items.html', h1: site.pages.items.title, fallback: true },
   { stem: 'mechanics', file: 'mechanics.html', h1: site.pages.mechanics.title, fallback: true },
   { stem: '404', file: '404.html', h1: 'Page not found', fallback: false },
 ];
@@ -225,7 +227,7 @@ test('the default version is "ex" (the "other version" this suite checks is ther
 });
 
 for (const vp of VIEWPORTS) {
-  test(`no horizontal overflow at ${vp.width}×${vp.height} (default version ${VERSION}, all 11 pages)`, async (t) => {
+  test(`no horizontal overflow at ${vp.width}×${vp.height} (default version ${VERSION}, all 12 pages)`, async (t) => {
     if (skipIfNoPlaywright(t)) return;
     for (const spec of PAGES) {
       const { page, errors, close } = await openPage({ path: spec.file, width: vp.width, height: vp.height });
@@ -295,13 +297,13 @@ test('header at 1280×800: two rows (issue #90) — brand + toggle on row 1, the
       f.navWidth !== null && f.rowContentWidth !== null && Math.abs(f.navWidth - f.rowContentWidth) <= 2,
       `1280px: the second-row nav must span the full content width (nav ${f.navWidth}px vs row content ${f.rowContentWidth}px); DESIGN.md §4`
     );
-    // the issue #90 regression guard: the ten links must not sit in an
+    // the issue #90 regression guard: the eleven links must not sit in an
     // invisible horizontal scroll region — the nav's content fits its
     // rendered width (the old one-row layout clipped the last links
     // behind the hidden scrollbar)
     assert.ok(
       f.navScrollWidth <= f.navClientWidth + 1,
-      `1280px: the nav scrolls horizontally (scrollWidth ${f.navScrollWidth}px > clientWidth ${f.navClientWidth}px) — the ten links must fit without scrolling; issue #90`
+      `1280px: the nav scrolls horizontally (scrollWidth ${f.navScrollWidth}px > clientWidth ${f.navClientWidth}px) — the eleven links must fit without scrolling; issue #90`
     );
     // explicit header overflow check (the page-level rule covers the
     // document, but the header is the element §9 calls out)
@@ -333,15 +335,16 @@ test('header at 1280×800: two rows (issue #90) — brand + toggle on row 1, the
   }
 });
 
-test('header at 821×800 (the fit threshold): the ten-link nav fits without any hidden horizontal scroll on all 11 pages, with the full two-row contract on the worst-case + best-case pair (issue #90)', async (t) => {
+test('header at 821×800 (the fit threshold): the eleven-link nav fits without any hidden horizontal scroll on all 12 pages, with the full two-row contract on the worst-case + best-case pair (issue #90)', async (t) => {
   if (skipIfNoPlaywright(t)) return;
   // 821px is the narrowest width the DESIGN.md §4 contract covers (the
-  // two-row layout starts at 821px): the ten-link row's natural width is
-  // ≤ 792px ("Configuration" active), which the full content width
-  // (viewport − 2×gutter) only reaches from 840px up — the 821–839px
-  // band tightens the links' horizontal padding 10px → 8px to close the
-  // gap. The guard checks the threshold itself; the rest of this suite
-  // stays at the canonical 1280/360 viewports.
+  // two-row layout starts at 821px): the eleven-link row's natural width
+  // is ≤ 852px ("Configuration" active), which the full content width
+  // (viewport − 2×gutter) only reaches from 900px up — the 821–855px
+  // band tightens the links' horizontal padding 10px → 6px and the
+  // 856–899px band 10px → 8px to close the gap. The guard checks the
+  // threshold itself; the rest of this suite stays at the canonical
+  // 1280/360 viewports.
   //
   // Coverage at the threshold: the no-invisible-scroll guard runs on
   // EVERY page — the same PAGES list the all-pages overflow loops use
@@ -399,18 +402,19 @@ test('header at 821×800 (the fit threshold): the ten-link nav fits without any 
           `${ctx}: the second-row nav must span the full content width (nav ${f.navWidth}px vs row content ${f.rowContentWidth}px); DESIGN.md §4`
         );
       }
-      // the issue #90 regression guard (EVERY page): the ten links must
+      // the issue #90 regression guard (EVERY page): the eleven links must
       // not sit in an invisible horizontal scroll region — the nav's
       // content fits its rendered width (the old one-row layout clipped
       // the last links behind the hidden scrollbar). At 821px this is
-      // the tight case: only the 821–839px padding band keeps it true.
+      // the tight case: only the 821–855px padding band (10px → 6px)
+      // keeps it true.
       assert.ok(
         f.navScrollWidth !== null && f.navClientWidth !== null,
         `${ctx}: missing .site-nav scroll geometry (nav.js markup changed?)`
       );
       assert.ok(
         f.navScrollWidth <= f.navClientWidth + 1,
-        `821px ${ctx}: the nav scrolls horizontally (scrollWidth ${f.navScrollWidth}px > clientWidth ${f.navClientWidth}px) — the ten links must fit without scrolling; issue #90`
+        `821px ${ctx}: the nav scrolls horizontally (scrollWidth ${f.navScrollWidth}px > clientWidth ${f.navClientWidth}px) — the eleven links must fit without scrolling; issue #90`
       );
       if (full) {
         // explicit header overflow check (the page-level rule covers the
@@ -521,7 +525,7 @@ for (const spec of PAGES) {
     const { page, errors, close } = await openPage({ path: spec.file, width: 360, height: 640, js: false });
     try {
       assert.deepEqual(errors, [], `${spec.file} (no-JS): unexpected page errors: ${errors.join('; ')}`);
-      // the static nav must carry exactly the ten sections from
+      // the static nav must carry exactly the eleven sections from
       // data/site.json (href + label); 404 is not a nav page, so no link
       // is marked current on it
       const expectedLinks = site.nav.map((id) => [`./${id}.html`, site.pages[id].title]);
@@ -565,7 +569,7 @@ for (const spec of PAGES) {
       }
       // the static no-JS header/footer live in the shells (nav.js
       // replaces them in place when JS runs): the brand links home, the
-      // nav carries exactly the ten sections, and the page's own link is
+      // nav carries exactly the eleven sections, and the page's own link is
       // the single one marked current
       assert.ok(f.brandVisible, `${spec.file} (no-JS): the static header brand must be visible`);
       assert.equal(
@@ -576,7 +580,7 @@ for (const spec of PAGES) {
       assert.deepEqual(
         f.navLinks,
         expectedLinks,
-        `${spec.file} (no-JS): the static nav must carry exactly the ten sections from data/site.json (href + label), got ${JSON.stringify(f.navLinks)}`
+        `${spec.file} (no-JS): the static nav must carry exactly the eleven sections from data/site.json (href + label), got ${JSON.stringify(f.navLinks)}`
       );
       assert.deepEqual(
         f.currentHrefs,

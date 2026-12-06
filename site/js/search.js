@@ -59,7 +59,12 @@
  *      section), else the page top — EXCEPT a Pokédex species deep link
  *      whose detail panel is not rendered (no selection): it sets the
  *      deep-link hash and lets pokedex.js open the detail on hashchange
- *      (issue #123). Prose entries anchor at their section id directly.
+ *      (issue #123), and an item record deep link whose card is not on
+ *      the current page of the items page's paged stream: it calls
+ *      ROGUE.itemsNavigate(id) (items.js re-pages and scrolls; a record
+ *      the active version excludes falls back to its category section)
+ *      — guarded by typeof, the function exists only on the items page.
+ *      Prose entries anchor at their section id directly.
  *      Cross-page targets set location.href (the browser scrolls to the
  *      anchor on load). Escape closes.
  *      While open, Tab is swallowed — the APG dialog focus trap: the input
@@ -446,6 +451,14 @@
      *  hidden one. */
     var DEX_SPECIES_ANCHOR = /^#rec-pokedex-/;
 
+    /** An item record deep link (#rec-items-<id>): the card is in the
+     *  DOM only while it sits on the current page of the items page's
+     *  version-scoped, filtered stream, so an absent card means "another
+     *  page", not a hidden one — items.js re-pages through
+     *  ROGUE.itemsNavigate (loaded only on the items page — callers
+     *  guard with typeof === 'function'). */
+    var ITEMS_ANCHOR = /^#rec-items-[a-z0-9-]+$/;
+
     /** The cross-page target WITH the active version (issue #122): the
      *  page + anchor plus ?version=<active> — ? when the page carries no
      *  query, & when it does — inserted before any # fragment. */
@@ -476,7 +489,17 @@
         var section = sectionId ? anchorEl(sectionId) : null;
         if (el) el.scrollIntoView();
         else if (result.anchor && DEX_SPECIES_ANCHOR.test(result.anchor)) window.location.hash = result.anchor;
-        else if (section) section.scrollIntoView();
+        else if (result.anchor && ITEMS_ANCHOR.test(result.anchor) && typeof ROGUE.itemsNavigate === 'function') {
+          // the items page owns these anchors: the card renders only on
+          // its current page of the (version-scoped, filtered) stream —
+          // itemsNavigate re-pages (the query clears, the deep-link
+          // transition) and scrolls; a record the active version excludes
+          // falls back to its category section. Not handled only for an
+          // id the items data does not know (the section fallback below
+          // still applies). itemsNavigate takes the BARE record id (its
+          // byId key) — strip the "rec-items-" prefix the anchor carries.
+          if (!ROGUE.itemsNavigate(result.anchor.slice('#rec-items-'.length)) && section) section.scrollIntoView();
+        } else if (section) section.scrollIntoView();
         else window.scrollTo(0, 0);
       } else {
         // cross-page: the relative deep link (issue #45) — the active

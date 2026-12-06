@@ -173,7 +173,7 @@ img {
   border-bottom: 2px solid var(--color-line);
 }
 
-/* Two rows at EVERY width (issue #90 — the ten nav links must never sit
+/* Two rows at EVERY width (issue #90 — the eleven nav links must never sit
    in an invisible horizontal scroll region): row 1 = brand + (JS-only)
    search trigger + version toggle (the toggle's margin-left: auto
    right-aligns it), row 2 = the full nav at full content width.
@@ -225,7 +225,7 @@ img {
                precedes them in the DOM (js/nav.js) */
   gap: 2px;
   min-width: 0; /* allow the row to scroll instead of breaking the header */
-  overflow-x: auto; /* the ≤820px (360px) safety net — the ten links must
+  overflow-x: auto; /* the ≤820px (360px) safety net — the eleven links must
                        fit without scrolling at content widths ≥821px */
   scrollbar-width: none;
   padding-block: 2px;
@@ -422,13 +422,23 @@ img {
 /* --- Responsive ------------------------------------------------------------
    1024px (lg) · 820px (md) · 560px (sm) — see tokens.css + DESIGN.md §9. */
 
-/* 821–839px: the ten-link nav row's natural width (worst case 792px
-   with the "Configuration" active link, measured) is still a few px
-   wider than the full content width here (viewport − 2×gutter, 773–791px)
-   — tighten the links' horizontal padding 10px → 8px (40px total) so
-   the row fits without any horizontal scroll (issue #90). From 840px
-   up (content ≥ 792px) the full 10px padding holds. */
-@media (min-width: 821px) and (max-width: 839px) {
+/* 821–899px: the eleven-link nav row's natural width (worst case 852px
+   with the "Configuration" active link, measured) is wider than the full
+   content width here (viewport − 2×gutter, 773–851px) — tighten the
+   links' horizontal padding so the row fits without any horizontal
+   scroll (issue #90; the band re-measured and widened when the 11th nav
+   link — Items — landed, issue #172): 821–855px (content 773–807px)
+   tightens 10px → 6px (the row is 764px — 9px of margin at 821), and
+   856–899px (content 808–851px) tightens 10px → 8px (the row is 808px).
+   From 900px up (content ≥ 852px) the full 10px padding holds. */
+@media (min-width: 821px) and (max-width: 855px) {
+  .site-nav__link {
+    padding-left: 6px;
+    padding-right: 6px;
+  }
+}
+
+@media (min-width: 856px) and (max-width: 899px) {
   .site-nav__link {
     padding-left: 8px;
     padding-right: 8px;

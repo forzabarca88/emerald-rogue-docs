@@ -30,7 +30,7 @@ import { fileURLToPath } from 'node:url';
 
 const root = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..');
 
-/** The 15 content data files — every data/*.json except site.json. */
+/** The 16 content data files — every data/*.json except site.json. */
 const CONTENT_FILES = [
   'adventure',
   'campaigns',
@@ -39,6 +39,7 @@ const CONTENT_FILES = [
   'game-modes',
   'gameshow',
   'hub',
+  'items',
   'pokedex',
   'quests',
   'routes',
@@ -114,6 +115,8 @@ function expectedPage(fileId, record) {
       return './config.html';
     case 'hub':
       return './hub.html';
+    case 'items':
+      return './items.html';
     case 'pokedex':
       return './pokedex.html';
     case 'quests':
@@ -186,7 +189,7 @@ test('the index has exactly one entry per record, per prose block and per nav pa
     assert.ok(e.text.includes(p.text.toLowerCase()), `site.json "${p.id}" text must be in the haystack`);
   }
 
-  // ASSERT — records: exactly one rec- entry per record of each of the 15 files,
+  // ASSERT — records: exactly one rec- entry per record of each of the 16 files,
   // carrying the record's own versions array and the page that renders it
   let expectedRecs = 0;
   for (const f of CONTENT_FILES) {
@@ -261,6 +264,11 @@ test('record entries anchor at the per-card deep-link id (issue #45); prose entr
         return undefined;
       case 'quests':
         return '#quest-log';
+      case 'items':
+        // the card renders in its record's category section (the page is
+        // paged — search.js re-pages via ROGUE.itemsNavigate when the card
+        // is off the current page)
+        return '#items-' + r.category;
       case 'pokedex':
         // the species detail panel renders into the overview section
         return '#dex-overview';
@@ -305,6 +313,7 @@ test('record entries anchor at the per-card deep-link id (issue #45); prose entr
   // ASSERT — prose entries keep their section anchors (unchanged by the
   // per-card deep links) and carry no section fallback
   const proseAnchors = {
+    'prose-items-intro': '#intro',
     'prose-quests-display-groups': '#quest-log',
     'prose-hub-what-the-hub-is': '#what-the-hub-is',
     'prose-hub-wander-mons': '#hub-wander',
@@ -639,6 +648,103 @@ test('the pokedex entries land on the Pokedex page with the shared on-page hayst
   }
 });
 
+test('the items entries land on the Items page with the shared on-page haystack (issue #172 parity)', () => {
+  // ARRANGE — unlike the LAZY pokedex chunk, items sits in the shared
+  // bundle: every page (incl. 404) loads it, so every palette index
+  // carries the item entries. The palette contract: one entry per record
+  // that anchors at the per-card DOM id (issue #45) with the record's
+  // category section as the same-page fallback (the page is PAGED —
+  // search.js re-pages through ROGUE.itemsNavigate when the card is off
+  // the current page)
+  const byItem = (id) => byId.get('rec-items-' + id);
+  const wiki = byItem('wiki-berry');
+  assert.ok(wiki, 'fixture: the wiki-berry record is expected');
+  assert.equal(wiki.page, './items.html', 'the palette entry deep-links the Items page');
+  assert.equal(wiki.anchor, '#rec-items-wiki-berry', 'the entry anchors at the per-card DOM id');
+  assert.equal(wiki.section, '#items-berries', 'the record\'s category section rides along as the same-page fallback');
+
+  // ASSERT — one entry per record, carrying the record's own versions,
+  // and the entry text IS ROGUE.itemsSearchText — the byte-identical
+  // string items.js writes into the card's data-search
+  assert.equal(data.items.records.length, 672, 'fixture: the items record set (data/items.json)');
+  for (const r of data.items.records) {
+    const e = byItem(r.id);
+    assert.ok(e, `missing rec entry for ${r.id}`);
+    const expectedVersions = Array.isArray(r.versions) ? [...r.versions] : ['vanilla', 'ex'];
+    assert.deepEqual([...e.versions], expectedVersions, `${r.id} versions`);
+    assert.equal(e.page, './items.html', r.id);
+    assert.equal(e.anchor, '#rec-items-' + r.id, r.id + ': the per-card deep link (issue #45)');
+    assert.equal(e.section, '#items-' + r.category, r.id + ': the category section as the same-page fallback');
+    assert.equal(e.text, rogue.itemsSearchText(r), r.id + ': palette text must equal the on-page data-search');
+  }
+
+  // ASSERT — every items prose block targets the items page at its own
+  // DOM id (PROSE_TARGETS.items self: true — the page renders each
+  // block through its page-local proseBlockHtml)
+  assert.equal((data.items.prose || []).length, 14, 'fixture: the items prose blocks (data/items.json)');
+  for (const b of data.items.prose || []) {
+    const e = byId.get('prose-items-' + b.id);
+    assert.ok(e, `missing prose entry for ${b.id}`);
+    assert.equal(e.page, './items.html', `${b.id} targets the items page`);
+    assert.equal(e.anchor, '#' + b.id, `${b.id} anchors at its own DOM id`);
+  }
+
+  // ASSERT — the haystack's price wording is the shared ROGUE.yen
+  // formatter (¥ with thousands separators — the same string the card
+  // displays), present only when the price is > 0 (the data convention)
+  assert.equal(rogue.yen(2500), '\u00A52,500', 'the shared yen formatter thousands-separates');
+  const priced = data.items.records.filter((r) => typeof r.price === 'number' && r.price > 0);
+  assert.ok(priced.some((r) => r.price >= 1000), 'fixture: a ¥1,000+ price is expected (the thousands separator)');
+  for (const r of priced) {
+    assert.ok(byItem(r.id).text.includes(rogue.yen(r.price).toLowerCase()), `${r.id}: the ¥<thousands> price wording is in the haystack`);
+  }
+  // a ¥0 price contributes nothing to the haystack (the card renders
+  // the price only when > 0) — a bare "¥0" substring probe is unsound
+  // (safari-ball's own effect prose says "table price ¥0"), so compare
+  // the shared formatter directly with and without the price slot
+  const zeroPriced = data.items.records.filter((r) => typeof r.price === 'number' && r.price === 0);
+  assert.ok(zeroPriced.length > 0, 'fixture: the data carries ¥0 prices that never render');
+  for (const r of zeroPriced) {
+    assert.equal(rogue.itemsSearchText(r), rogue.itemsSearchText({ ...r, price: undefined }), `${r.id}: a ¥0 price is not a haystack segment`);
+  }
+
+  // ASSERT — version scoping: the EX-only mega-ring (the Mega Evolution
+  // gate, data/items.json versions ["ex"]) never surfaces under Vanilla
+  // and ranks first for its name under EX (tier 0)
+  const ring = data.items.records.find((r) => r.id === 'mega-ring');
+  assert.ok(ring, 'fixture: the mega-ring record is expected');
+  assert.deepEqual([...ring.versions], ['ex'], 'fixture: mega-ring is EX-only');
+  assert.ok(
+    !rogue.searchQuery(entries, 'mega ring', 'vanilla').results.some((e) => e.id === 'rec-items-mega-ring'),
+    'the EX-only mega-ring must not surface under Vanilla'
+  );
+  assert.equal(rogue.searchQuery(entries, 'mega ring', 'ex').results[0].id, 'rec-items-mega-ring', '"mega ring" under EX ranks the mega-ring card first');
+
+  // ASSERT — string-form per-build notes ride on edition-scoped
+  // (issue #151): revive's EX-only note ("In a run it only spawns when
+  // fainted Pokémon are released to the hub…") — the entry text is the
+  // union (note included), each edition's haystack carries only its own
+  // side, and a match that lives ONLY in the other build's note is
+  // labeled cross-version
+  const revive = data.items.records.find((r) => r.id === 'revive');
+  assert.ok(revive && revive.differences && typeof revive.differences.ex === 'string' && revive.differences.vanilla === undefined, 'fixture: revive carries an EX-only string note');
+  assert.deepEqual([...revive.versions], VERSIONS, 'fixture: revive is shared by both editions');
+  const eRevive = byItem('revive');
+  assert.ok(eRevive.editions && eRevive.editions.vanilla && eRevive.editions.ex, 'the revive entry carries per-edition haystacks');
+  assert.equal(eRevive.editions.vanilla.text, rogue.itemsSearchText(revive, 'vanilla'), 'the Vanilla edition haystack is the edition-scoped search text');
+  assert.equal(eRevive.editions.ex.text, rogue.itemsSearchText(revive, 'ex'), 'the EX edition haystack is the edition-scoped search text');
+  const phrase = 'in a run it'; // the note's first three words — absent from every shared field
+  assert.ok(!eRevive.editions.vanilla.text.includes(phrase), 'the Vanilla haystack carries no EX-only note text');
+  assert.ok(eRevive.editions.ex.text.includes(phrase), 'the EX haystack carries the note');
+  assert.ok(eRevive.text.includes(phrase), 'the union haystack keeps the note indexed');
+  const reviveUnderVanilla = rogue.searchQuery(entries, phrase, 'vanilla').results.find((e) => e.id === 'rec-items-revive');
+  assert.ok(reviveUnderVanilla, 'the EX-only note phrase still finds the record under Vanilla (issue #50 coverage)');
+  assert.equal(reviveUnderVanilla.crossVersion, 'ex', '…and the match is labeled as an EX cross-version match');
+  const reviveUnderEx = rogue.searchQuery(entries, phrase, 'ex').results.find((e) => e.id === 'rec-items-revive');
+  assert.ok(reviveUnderEx, 'the note phrase finds the record under EX');
+  assert.equal(reviveUnderEx.crossVersion, undefined, 'under EX the note is the active edition\'s own → no label');
+});
+
 test('the #31 structured diagram fields are searchable (trimmed-but-rendered text)', () => {
   // ARRANGE — queries that are user-visible strings the #31 batch moved
   // into structured fields. The first four are absent from the owning
@@ -694,8 +800,10 @@ test('the #31 structured diagram fields are searchable (trimmed-but-rendered tex
 
   // ASSERT — "shiny" on the safari priority entry: its score term
   // "30 if shiny" is the new text (the prose says "shinies", which does
-  // not contain "shiny"). The query hits 57 entries under EX — past the
-  // 30 cap — so the entry's haystack is checked directly.
+  // not contain "shiny"). The query hits 66 entries under EX (61
+  // pre-items + the shiny-stone/starf-berry/rogue-pokeblocks records +
+  // the berry-pokeblocks & pokeblock-anatomy prose) — past the 30 cap —
+  // so the entry's haystack is checked directly.
   assert.ok(
     byId.get('rec-safari-priority-eviction').text.includes('shiny'),
     'the safari priority record\'s haystack carries "shiny" (from the structured score term)'
@@ -975,7 +1083,11 @@ test('known words never gain fuzzy matches (the unknown-word guard, issue #46)',
   // neighbours ("mega"→"meta", "spring"→"string") must NOT count, or
   // every broad query would flood tier 3 and break the pinned counts
   const pinned = [
-    ['mega evolution', 5], // the screenshot literal (EX, pokedex page; 4 on the pages without the lazy chunk)
+    // pre-items this was the screenshot literal (5 EX = 4 on the pages
+    // without the lazy dex chunk + 1 pokedex record); post-items the 93
+    // EX-only mega-stone/mega-ring records (effect names Mega Evolution)
+    // join it: 98 EX = 97 non-dex + 1 pokedex
+    ['mega evolution', 98],
     // issue #153: the versions quest-availability record now names the quest
     // ("…e.g. Iron Kaizo and The Final Run…"), one more body match than the
     // old 2 — the tier-0 title match (the quest) still ranks first
@@ -1058,7 +1170,9 @@ test('searchQuery reports the pre-cap total alongside the capped results', () =>
   const totalMatches = (query, version) =>
     entries.filter((e) => e.versions.includes(version) && fold(e.text).includes(fold(query))).length;
   assert.ok(totalMatches('masteries', 'ex') > maxResults, 'fixture: "masteries" must overflow the cap under EX');
-  assert.ok(totalMatches('mega evolution', 'ex') <= maxResults, 'fixture: "mega evolution" must stay within the cap');
+  // 'the final run' (3 EX entries) stays within the cap — post-items the
+  // former narrow fixture ('mega evolution') overflowed to 98 EX entries
+  assert.ok(totalMatches('the final run', 'ex') <= maxResults, 'fixture: "the final run" must stay within the cap');
 
   // ACT + ASSERT — the broad query: the list stays capped, and total is the
   // full pre-cap match count (the UI can distinguish "30 of 135" from "30 of 30")
@@ -1068,9 +1182,9 @@ test('searchQuery reports the pre-cap total alongside the capped results', () =>
   assert.ok(broad.total > broad.results.length, '"masteries": total must exceed the rows shown');
 
   // ACT + ASSERT — the narrow query: no overflow — total === rows shown
-  const narrow = rogue.searchQuery(entries, 'mega evolution', 'ex');
-  assert.equal(narrow.total, totalMatches('mega evolution', 'ex'), '"mega evolution": total matches the real index');
-  assert.equal(narrow.results.length, narrow.total, '"mega evolution": uncapped — every match is shown');
+  const narrow = rogue.searchQuery(entries, 'the final run', 'ex');
+  assert.equal(narrow.total, totalMatches('the final run', 'ex'), '"the final run": total matches the real index');
+  assert.equal(narrow.results.length, narrow.total, '"the final run": uncapped — every match is shown');
 });
 
 test('ROGUE.effective applies the active version side over the quest keys for every quest', () => {

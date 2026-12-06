@@ -65,8 +65,8 @@
  * description, anchor ''), data/site.json's own home-page content — the
  * `hero` block (eyebrow, title, subtitle, the stat value+label pairs)
  * and every `prose` block (heading + text; issue #50) — every `prose`
- * block of the 15 content data files (heading + text + the structured
- * diagram fields), and every record of the 15 content files (name +
+ * block of the 16 content data files (heading + text + the structured
+ * diagram fields), and every record of the 16 content files (name +
  * description + the per-version variant fields + the data-specific chip
  * text the rendering page emits + the structured diagram fields + both
  * string-form `differences` notes). The pokedex file is a LAZY chunk
@@ -216,9 +216,10 @@
  * over all entries' token lists to build the presence set (≈ the index's
  * total token count), ≤ ~1100 candidate-variant lookups per unknown query
  * token, then one candidate scan per entry's token list — linear in the
- * index size, no entries×tokens×tokens blowup (the full index — all 15
- * files incl. the ~1025 pokedex records — is ~1600 entries, and the
- * pokedex page is the only one that ever loads that many).
+ * index size, no entries×tokens×tokens blowup (the full index — all 16
+ * files incl. the ~1025 pokedex records and the ~672 item records — is
+ * ~2300 entries, and the pokedex page is the only one that ever loads
+ * that many).
  *
  * Config: data/site.json `search` block — searchQuery caps the returned
  * list at `search.maxResults` (and reports the pre-cap `total`);
@@ -235,7 +236,7 @@
   var VERSION_IDS = ['vanilla', 'ex'];
   var BOTH_VERSIONS = ['vanilla', 'ex'];
 
-  /** The 15 content data files (every data/*.json except site.json). */
+  /** The 16 content data files (every data/*.json except site.json). */
   var CONTENT_FILES = [
     'adventure',
     'campaigns',
@@ -244,6 +245,7 @@
     'game-modes',
     'gameshow',
     'hub',
+    'items',
     'pokedex',
     'quests',
     'routes',
@@ -530,6 +532,11 @@
       self: true,
       map: { 'wander-mons': '#hub-wander', 'time-weather-season': '#hub-time', 'hub-in-the-loop': '#hub-loop' }
     },
+    // the items page renders every prose block via its page-local
+    // proseBlockHtml (pages/items.js) — each block keeps its own DOM id
+    // (intro, berry-field, berry-treats, berry-pokeblocks, berry-potions,
+    // pokeblock-anatomy, and one per non-berry category)
+    items: { page: './items.html', self: true },
     quests: { page: './quests.html', self: true, map: { 'display-groups': '#quest-log' } },
     // the pokedex page renders its four prose blocks via the page-local
     // proseBlockHtml (pages/pokedex.js) — each block keeps its own DOM id
@@ -615,6 +622,12 @@
         if (record.category === 'hub-upgrade') return { page: './hub.html', anchor: card, section: '#hub-upgrades' };
         if (record.category === 'home-decor') return { page: './hub.html', anchor: card, section: '#hub-decor' };
         return { page: './hub.html', anchor: card };
+      case 'items':
+        // the card renders in the record's category section (the page is
+        // paged — search.js re-pages through ROGUE.itemsNavigate when the
+        // card is not on the current page); the section anchor is the
+        // same-page fallback for a record the active version excludes
+        return { page: './items.html', anchor: card, section: '#items-' + record.category };
       case 'quests':
         // the card id is version-independent: The Final Run. moves between
         // its per-build display groups, but the card keeps the same id in
@@ -709,6 +722,28 @@
     // text (the module's rule).
     pokedex: function (r, edition) {
       return pokedexParts(r, edition);
+    },
+
+    // the item record's haystack — the SAME field union items.js writes
+    // into each card's data-search via ROGUE.itemsSearchText below (name
+    // is added centrally by recordParts): the one-line effect, the price
+    // wording (ROGUE.yen — only when the price is > 0, the cards render
+    // it only then) and every interaction's `with` name + effect in
+    // data order. Nothing the card does not display. The string-form
+    // per-build `differences` notes ride on centrally (recordParts) —
+    // the cards render them via ROGUE.diffNote, the edition-scoped
+    // haystacks carry only the active build's note (issue #151).
+    items: function (r) {
+      var parts = [];
+      if (typeof r.effect === 'string' && r.effect) parts.push(r.effect);
+      if (typeof r.price === 'number' && r.price > 0) parts.push(ROGUE.yen(r.price));
+      var ixs = Array.isArray(r.interactions) ? r.interactions : [];
+      for (var i = 0; i < ixs.length; i++) {
+        var ix = ixs[i];
+        if (!ix) continue;
+        parts.push(ix.with, ix.effect);
+      }
+      return parts;
     },
 
     quests: function (r, edition) {
@@ -1014,6 +1049,34 @@
     return ROGUE.resolvePlaceholders(recordParts('pokedex', record, edition).join(' ')).toLowerCase();
   };
 
+  /**
+   * ¥ with thousands separators ("¥2,500") — the single source of the
+   * price wording, used both for the on-page price display (items.js
+   * itemCard) and for the item haystack's price part, so the two can
+   * never drift apart. The data's convention: the price renders only
+   * when it is > 0.
+   */
+  ROGUE.yen = function (n) {
+    return '\u00A5' + String(n).replace(/\B(?=(\d{3})+(?!\d))/g, ',');
+  };
+
+  /**
+   * An item record's search haystack, lowercased — BYTE-IDENTICAL to the
+   * string items.js writes into each card's data-search (the issue-#50
+   * on-page/palette parity for items): the record's name, then the
+   * one-line effect, then the price as ¥<thousands> when the price is
+   * > 0 (ROGUE.yen — the same formatter the card displays), then each
+   * interaction's `with` name + effect in data order, then the
+   * string-form `differences` notes (both in the union; the edition's
+   * own when scoped — the cards render them via ROGUE.diffNote).
+   * `edition` null/absent: the palette's entry text; `edition` set:
+   * that build's own note only (issue #151 — a per-build berry note
+   * matched from the other build is labeled "Match in …").
+   */
+  ROGUE.itemsSearchText = function (record, edition) {
+    return ROGUE.resolvePlaceholders(recordParts('items', record, edition).join(' ')).toLowerCase();
+  };
+
   /* ------------------------------------------------------------------ *
    * Entry + index construction
    * ------------------------------------------------------------------ */
@@ -1114,7 +1177,7 @@
   /**
    * Build the full site search index (version-independent — see the
    * header doc). Every nav page, data/site.json's own hero + prose
-   * blocks, and every prose block and record of the 15 content data
+   * blocks, and every prose block and record of the 16 content data
    * files gets one entry (three prose blocks also render on the gameplay
    * page and get a second entry there).
    */
@@ -1195,9 +1258,18 @@
         // the exact string the Quests page writes into each card's
         // data-search (issue #50 on-page/palette parity); the pokedex
         // entry's IS ROGUE.pokedexSearchText — the exact string the
-        // Pokedex page's on-page filter uses; the record entry's anchor
-        // is the per-card DOM id (issue #45)
-        var sharedHaystack = fileId === 'quests' ? ROGUE.questSearchText(record) : fileId === 'pokedex' ? ROGUE.pokedexSearchText(record) : undefined;
+        // Pokedex page's on-page filter uses; the items entry's IS
+        // ROGUE.itemsSearchText — the exact string the Items page writes
+        // into each card's data-search; the record entry's anchor is the
+        // per-card DOM id (issue #45)
+        var sharedHaystack =
+          fileId === 'quests'
+            ? ROGUE.questSearchText(record)
+            : fileId === 'pokedex'
+              ? ROGUE.pokedexSearchText(record)
+              : fileId === 'items'
+                ? ROGUE.itemsSearchText(record)
+                : undefined;
         var entry = makeEntry(
           'rec-' + fileId + '-' + recKey,
           str(record.name),
