@@ -27,11 +27,12 @@
  *     committed data/pokedex.json form.sprite set == the on-disk
  *     form-PNG set (base pipeline files classified out via the vanilla
  *     working tree's top-level dirs — egg.png & co. excluded properly)
- *     == the EX ground truth's own forms referenced by some record's form
- *     roster (formSpriteManifest ∩ formRosterDomain) or by an EX
- *     evolution branch/prev (the shared exEvoRosters evoLinks pass — the
- *     identical additions both extractors ship, so its referenced forms
- *     get their <formEntryId>.png files too).
+ *     == the EX ground truth's own forms referenced by the adjusted
+ *     rosters — formRosterDomain + the shared exEvoRosters evoLinks
+ *     additions + the shared mega-availability rule (parseMegaAvailability
+ *     + applyMegaAvailabilityToDomain, the identical parse + apply
+ *     sprites.mjs runs in the same order, so its referenced forms get
+ *     their <formEntryId>.png files too).
  */
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
@@ -39,8 +40,9 @@ import { spawnSync } from 'node:child_process';
 import { existsSync, readdirSync, readFileSync, statSync } from 'node:fs';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
-import { formRosterDomain, formSpriteFile, formSpriteManifest } from '../scripts/extract/sprite-forms.mjs';
+import { addExtraRosters, formRosterDomain, formSpriteFile, formSpriteManifest } from '../scripts/extract/sprite-forms.mjs';
 import { exEvoRosters } from '../scripts/extract/evolutions.mjs';
+import { applyMegaAvailabilityToDomain, parseMegaAvailability } from '../scripts/extract/mega-availability.mjs';
 
 const root = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..');
 const repoDir = path.join(root, 'references', 'pokeemerald-rogue');
@@ -254,17 +256,20 @@ test('committed data form.sprite set == on-disk form-PNG set == roster- or evo-r
     .map((f) => f.slice(0, -'.png'.length))
     .filter((stem) => !recordIds.has(stem) && !(stem.endsWith('-ex') && recordIds.has(stem.slice(0, -3))) && !vanillaBaseDirs.has(stem));
 
-  // the EX ground truth: own forms that some record's form roster
-  // references, or that an EX evolution branch/prev references (the shared
-  // exEvoRosters evoLinks pass — the identical additions sprites.mjs
-  // ships, re-derived here from the game source)
+  // the EX ground truth: own forms referenced by the adjusted rosters —
+  // the base formRosterDomain plus the shared exEvoRosters evoLinks
+  // additions, then the shared mega-availability rule (the identical
+  // parse + apply sprites.mjs runs, in the same order, re-derived here
+  // from the game source)
   const provider = {
     fetch: (f) => git(`show`, `origin/expansion:${f}`),
     has: (f) => spawnSync('git', ['-C', repoDir, 'cat-file', '-e', `origin/expansion:${f}`], { stdio: 'ignore' }).status === 0,
   };
-  const evoExtra = new Set([...exEvoRosters({ provider, genTableTexts, baseDomain: rosters, profiles }).values()].flat());
+  const megaAvailability = parseMegaAvailability({ provider, label: 'test' });
+  const evoRefRosters = exEvoRosters({ provider, genTableTexts, baseDomain: rosters, profiles });
+  const adjusted = applyMegaAvailabilityToDomain(addExtraRosters(rosters, evoRefRosters), { available: megaAvailability.available, label: 'test' });
   const ownReferenced = new Set(
-    [...manifest.forms.keys()].filter((id) => manifest.forms.get(id).cls === 'own' && (rosters.referenced.has(id) || evoExtra.has(id)))
+    [...manifest.forms.keys()].filter((id) => manifest.forms.get(id).cls === 'own' && adjusted.referenced.has(id))
   );
 
   // ASSERT — the three sets are one set (data ↔ assets ↔ game truth)

@@ -24,7 +24,7 @@
  * pagination; the count line keeps its exact "N entries · page X of Y"
  * shape (issue #174: the listing is ENTRIES — each record's base entry
  * plus one entry per form the data flags `functional: true`, so the EX
- * full line is 1308 entries) and the search haystack is untouched (it
+ * full line is 1296 entries) and the search haystack is untouched (it
  * stays record-keyed — a matching record surfaces its base entry AND
  * its functional forms).
  *
@@ -144,7 +144,7 @@ const countLine = (n) => n + ' entries · page 1 of ' + Math.max(1, Math.ceil(n 
  * load so a drifted extraction fails HERE, not as a stale literal. */
 const FULL_EX_LINE = countLine(exEntries.length);
 const FULL_VANILLA_LINE = countLine(vanillaEntries.length);
-assert.equal(FULL_EX_LINE, '1308 entries · page 1 of 55', 'the pinned EX full count line drifted');
+assert.equal(FULL_EX_LINE, '1296 entries · page 1 of 54', 'the pinned EX full count line drifted');
 assert.equal(FULL_VANILLA_LINE, '386 entries · page 1 of 17', 'the pinned Vanilla full count line drifted');
 
 /* The sort select's exact option list (the page's SORT_KEYS, one
@@ -355,7 +355,7 @@ test('default: both selects render their exact option lists and every pinned def
     assert.equal(facts.type.value, 'all', 'the default type filter is "All types"');
 
     // ASSERT — every pinned default is untouched by the new controls
-    assert.equal(facts.count, FULL_EX_LINE, 'the pinned full EX count line (1308 entries — records + functional forms)');
+    assert.equal(facts.count, FULL_EX_LINE, 'the pinned full EX count line (1296 entries — records + functional forms)');
     assert.equal(facts.tiles.length, PAGE_SIZE, 'the first (full) page of tiles');
     assert.deepEqual(facts.tiles.slice(0, 3), FIRST_TILES, 'the default sort is the entry list order — the first tiles are #1–#3 (byte-identical view)');
     assert.equal(facts.regionButtons, 10, 'the 10 region buttons — the selects are not among them');
