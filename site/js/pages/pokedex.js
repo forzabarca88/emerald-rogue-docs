@@ -25,7 +25,7 @@
  *      plus one entry per form the data flags `functional: true` (a
  *      stats/abilities/typing difference vs the record's top-level
  *      values — the extractor owns the rule, the page reads the flag
- *      and never re-derives it), so the EX default is 1308 entries
+ *      and never re-derives it), so the EX default is 1296 entries
  *      while Vanilla's `forms: []` overlays keep it at 386 base
  *      entries (the invariant). The live
  *      #dex-count line ("<N> entries · page <x> of <y>") and the
@@ -643,7 +643,7 @@
      * Version-scoped through dexVariant(): Vanilla's `forms: []`
      * overlays expand to base entries only (386 entries, zero form
      * tiles). Rebuilt on every render (load, hashchange, version
-     * re-render) — trivial at 1308 entries. */
+     * re-render) — trivial at 1296 entries. */
     var entries = buildEntries();
 
     function buildEntries() {
