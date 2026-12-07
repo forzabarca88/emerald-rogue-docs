@@ -58,7 +58,7 @@
       "list": [
         "a record's art is <id>.png (128×128 RGBA)",
         "spriteEx — 385 species also ship <id>-ex.png, used under Expansion",
-        "structured forms that own their art carry form.sprite = <formEntryId> — their art ships as <formEntryId>.png (421 forms), through the same composite pipeline",
+        "structured forms that own their art carry form.sprite = <formEntryId> — their art ships as <formEntryId>.png (423 forms), through the same composite pipeline",
         "palette-swap forms composite the base bitmap with the form palette (Arceus plates, Silvally, Genesect, Alcremie, Minior, …)",
         "base-identical forms and the one ternary-macro form (Silvally (Fairy)) use the base art",
         "the custom forms without their own art fall back to the base sprite",
@@ -126852,10 +126852,6 @@
           "description": "As the energy of Mega Evolution fills it,\nits fur bristles. What you see on its back\nare not true wings, and this Pokémon isn't\nable to fly.",
           "sprite": "absol_mega",
           "functional": true
-        },
-        {
-          "name": "Mega Absol Z",
-          "functional": true
         }
       ],
       "dexVariants": [
@@ -146537,10 +146533,6 @@
           "description": "Excess energy melted its arms and wings\ninto giant scythes, sending it mad with\nrage. It swings its scythes wildly and\nslices the ground to pieces.",
           "sprite": "garchomp_mega",
           "functional": true
-        },
-        {
-          "name": "Mega Garchomp Z",
-          "functional": true
         }
       ],
       "dexVariants": [
@@ -147238,10 +147230,6 @@
           "weight": "57.5 kg",
           "description": "It readies itself to face its enemies by\nfocusing its mental energies. Its fighting\nstyle can be summed up in a single word:\nheartless.",
           "sprite": "lucario_mega",
-          "functional": true
-        },
-        {
-          "name": "Mega Lucario Z",
           "functional": true
         }
       ],
@@ -155016,12 +155004,6 @@
           "Sunny Day"
         ]
       },
-      "forms": [
-        {
-          "name": "Mega Heatran",
-          "functional": true
-        }
-      ],
       "dexVariants": [
         "Legends (Arceus)",
         "National (Gen. 4)",
@@ -155039,7 +155021,7 @@
       "notes": [
         "Spawns only as a legendary encounter"
       ],
-      "source": "src/data/pokemon/species_info/gen_4.h @origin/expansion; src/data/pokemon/form_species_tables.h @origin/expansion; src/data/rogue/pokemon/expansion/heatran/expansion_profile.json @origin/expansion; graphics/pokemon/heatran/anim_front.png @origin/expansion; src/data/rogue_pokedex.h @origin/expansion; src/data/rogue_ridemon_infos.h @origin/expansion; src/data/rogue_routes.h @origin/expansion; src/data/party_menu.h @origin/expansion"
+      "source": "src/data/pokemon/species_info/gen_4.h @origin/expansion; src/data/rogue/pokemon/expansion/heatran/expansion_profile.json @origin/expansion; graphics/pokemon/heatran/anim_front.png @origin/expansion; src/data/rogue_pokedex.h @origin/expansion; src/data/rogue_ridemon_infos.h @origin/expansion; src/data/rogue_routes.h @origin/expansion; src/data/party_menu.h @origin/expansion"
     },
     {
       "id": "regigigas",
@@ -156093,12 +156075,6 @@
           "Thunder Wave"
         ]
       },
-      "forms": [
-        {
-          "name": "Mega Darkrai",
-          "functional": true
-        }
-      ],
       "dexVariants": [
         "Rogue (Modern)",
         "Legends (Arceus)",
@@ -156117,7 +156093,7 @@
       "notes": [
         "Spawns only as a legendary encounter"
       ],
-      "source": "src/data/pokemon/species_info/gen_4.h @origin/expansion; src/data/pokemon/form_species_tables.h @origin/expansion; src/data/rogue/pokemon/expansion/darkrai/expansion_profile.json @origin/expansion; graphics/pokemon/darkrai/anim_front.png @origin/expansion; src/data/rogue_pokedex.h @origin/expansion; src/data/rogue_ridemon_infos.h @origin/expansion; src/data/rogue_routes.h @origin/expansion; src/data/party_menu.h @origin/expansion"
+      "source": "src/data/pokemon/species_info/gen_4.h @origin/expansion; src/data/rogue/pokemon/expansion/darkrai/expansion_profile.json @origin/expansion; graphics/pokemon/darkrai/anim_front.png @origin/expansion; src/data/rogue_pokedex.h @origin/expansion; src/data/rogue_ridemon_infos.h @origin/expansion; src/data/rogue_routes.h @origin/expansion; src/data/party_menu.h @origin/expansion"
     },
     {
       "id": "shaymin",
@@ -190984,6 +190960,31 @@
               }
             ]
           }
+        },
+        {
+          "name": "Mega Floette",
+          "types": [
+            "Fairy"
+          ],
+          "stats": {
+            "hp": 74,
+            "atk": 85,
+            "def": 87,
+            "spa": 155,
+            "spd": 148,
+            "spe": 102,
+            "total": 651
+          },
+          "abilities": [
+            "Fairy Aura",
+            "Fairy Aura",
+            "Fairy Aura"
+          ],
+          "height": "0.2 m",
+          "weight": "0.9 kg",
+          "description": "The flower it's holding can no\nlonger be found blooming anywhere. It's\nalso thought to contain terrifying\npower.",
+          "sprite": "floette_mega",
+          "functional": true
         }
       ],
       "dexVariants": [
@@ -190999,7 +191000,7 @@
         "Legends (Z-A)",
         "Legends (Z-A + DLC)"
       ],
-      "source": "src/data/pokemon/species_info/gen_6.h @origin/expansion; src/rogue_baked.c @origin/expansion; src/data/pokemon/form_species_tables.h @origin/expansion; graphics/pokemon/floette/anim_front.png @origin/expansion; graphics/pokemon/floette/yellow_flower/normal.pal @origin/expansion; graphics/pokemon/floette/orange_flower/normal.pal @origin/expansion; graphics/pokemon/floette/blue_flower/normal.pal @origin/expansion; graphics/pokemon/floette/white_flower/normal.pal @origin/expansion; src/data/rogue/pokemon/expansion/floette/expansion_profile.json @origin/expansion; src/data/rogue_pokedex.h @origin/expansion; src/data/party_menu.h @origin/expansion"
+      "source": "src/data/pokemon/species_info/gen_6.h @origin/expansion; src/rogue_baked.c @origin/expansion; src/data/pokemon/form_species_tables.h @origin/expansion; graphics/pokemon/floette/anim_front.png @origin/expansion; graphics/pokemon/floette/yellow_flower/normal.pal @origin/expansion; graphics/pokemon/floette/orange_flower/normal.pal @origin/expansion; graphics/pokemon/floette/blue_flower/normal.pal @origin/expansion; graphics/pokemon/floette/white_flower/normal.pal @origin/expansion; graphics/pokemon/floette/mega/front.png @origin/expansion; src/data/rogue/pokemon/expansion/floette/expansion_profile.json @origin/expansion; src/data/rogue_pokedex.h @origin/expansion; src/data/party_menu.h @origin/expansion"
     },
     {
       "id": "florges",
@@ -192766,7 +192767,7 @@
       },
       "forms": [
         {
-          "name": "Mega Meowstic",
+          "name": "Mega Meowstic (Male)",
           "types": [
             "Psychic"
           ],
@@ -192819,6 +192820,31 @@
               "method": "Level up at 25 (female)"
             }
           },
+          "functional": true
+        },
+        {
+          "name": "Mega Meowstic (Female)",
+          "types": [
+            "Psychic"
+          ],
+          "stats": {
+            "hp": 74,
+            "atk": 48,
+            "def": 76,
+            "spa": 143,
+            "spd": 101,
+            "spe": 124,
+            "total": 566
+          },
+          "abilities": [
+            "Trace",
+            "Trace",
+            "Trace"
+          ],
+          "height": "0.6 m",
+          "weight": "8.5 kg",
+          "description": "Females are a bit more selfish and\naggressive than males. If they\ndon't get what they want, they will\ntorment you with their psychic abilities.",
+          "sprite": "meowstic_female_mega",
           "functional": true
         }
       ],
@@ -200715,10 +200741,6 @@
           "height": "5.0 m",
           "weight": "305.0 kg",
           "description": "It's said to be monitoring the ecosystem\nfrom deep in the caves where it lives.\nThere are rumors that even greater power\nlies hidden within its cells.",
-          "functional": true
-        },
-        {
-          "name": "Mega Zygarde",
           "functional": true
         }
       ],
@@ -209750,12 +209772,6 @@
           "Surf"
         ]
       },
-      "forms": [
-        {
-          "name": "Mega Golisopod",
-          "functional": true
-        }
-      ],
       "dexVariants": [
         "Rogue (Modern)",
         "Alola (Sun/Moon)",
@@ -209772,7 +209788,7 @@
         "Ride",
         "Surf"
       ],
-      "source": "src/data/pokemon/species_info/gen_7.h @origin/expansion; src/rogue_baked.c @origin/expansion; src/data/pokemon/form_species_tables.h @origin/expansion; src/data/rogue/pokemon/expansion/golisopod/expansion_profile.json @origin/expansion; graphics/pokemon/golisopod/anim_front.png @origin/expansion; src/data/rogue_pokedex.h @origin/expansion; src/data/rogue_ridemon_infos.h @origin/expansion; src/data/party_menu.h @origin/expansion"
+      "source": "src/data/pokemon/species_info/gen_7.h @origin/expansion; src/rogue_baked.c @origin/expansion; src/data/rogue/pokemon/expansion/golisopod/expansion_profile.json @origin/expansion; graphics/pokemon/golisopod/anim_front.png @origin/expansion; src/data/rogue_pokedex.h @origin/expansion; src/data/rogue_ridemon_infos.h @origin/expansion; src/data/party_menu.h @origin/expansion"
     },
     {
       "id": "sandygast",
@@ -216212,10 +216228,6 @@
       },
       "forms": [
         {
-          "name": "Mega Magearna",
-          "functional": true
-        },
-        {
           "name": "Magearna (Original Color)",
           "types": [
             "Steel",
@@ -216237,10 +216249,6 @@
           "weight": "80.5 kg",
           "description": "This is its form from almost 500\nyears ago. Its body is nothing more\nthan a container-its artificial heart\nis the actual life-form.",
           "sprite": "magearna_original_color"
-        },
-        {
-          "name": "Mega Magearna (Original Color)",
-          "functional": true
         }
       ],
       "dexVariants": [
@@ -217318,12 +217326,6 @@
           "Volt Switch"
         ]
       },
-      "forms": [
-        {
-          "name": "Mega Zeraora",
-          "functional": true
-        }
-      ],
       "dexVariants": [
         "Rogue (Modern)",
         "Alola (UltraSun/UltraMoon)",
@@ -217339,7 +217341,7 @@
       "notes": [
         "Spawns only as a legendary encounter"
       ],
-      "source": "src/data/pokemon/species_info/gen_7.h @origin/expansion; src/data/pokemon/form_species_tables.h @origin/expansion; src/data/rogue/pokemon/expansion/zeraora/expansion_profile.json @origin/expansion; graphics/pokemon/zeraora/front.png @origin/expansion; src/data/rogue_pokedex.h @origin/expansion; src/data/rogue_ridemon_infos.h @origin/expansion; src/data/rogue_routes.h @origin/expansion; src/data/party_menu.h @origin/expansion"
+      "source": "src/data/pokemon/species_info/gen_7.h @origin/expansion; src/data/rogue/pokemon/expansion/zeraora/expansion_profile.json @origin/expansion; graphics/pokemon/zeraora/front.png @origin/expansion; src/data/rogue_pokedex.h @origin/expansion; src/data/rogue_ridemon_infos.h @origin/expansion; src/data/rogue_routes.h @origin/expansion; src/data/party_menu.h @origin/expansion"
     },
     {
       "id": "meltan",
@@ -248120,10 +248122,6 @@
       },
       "forms": [
         {
-          "name": "Mega Tatsugiri (Curly)",
-          "functional": true
-        },
-        {
           "name": "Tatsugiri (Droopy)",
           "types": [
             "Dragon",
@@ -248148,10 +248146,6 @@
           "sprite": "tatsugiri_droopy"
         },
         {
-          "name": "Mega Tatsugiri (Droopy)",
-          "functional": true
-        },
-        {
           "name": "Tatsugiri (Stretchy)",
           "types": [
             "Dragon",
@@ -248174,10 +248168,6 @@
           "weight": "8.0 kg",
           "description": "It's one of the most intelligent\ndragon Pokémon. It camouflages itself\nby inflating its throat sac.",
           "sprite": "tatsugiri_stretchy"
-        },
-        {
-          "name": "Mega Tatsugiri (Stretchy)",
-          "functional": true
         }
       ],
       "dexVariants": [
@@ -251881,12 +251871,6 @@
           "Snowscape"
         ]
       },
-      "forms": [
-        {
-          "name": "Mega Baxcalibur",
-          "functional": true
-        }
-      ],
       "dexVariants": [
         "Rogue (Modern)",
         "Paldea (Scarlet/Violet)",
@@ -251897,7 +251881,7 @@
       "ride": [
         "Ride"
       ],
-      "source": "src/data/pokemon/species_info/gen_9.h @origin/expansion; src/rogue_baked.c @origin/expansion; src/data/pokemon/form_species_tables.h @origin/expansion; src/data/rogue/pokemon/expansion/baxcalibur/expansion_profile.json @origin/expansion; graphics/pokemon/baxcalibur/front.png @origin/expansion; src/data/rogue_pokedex.h @origin/expansion; src/data/rogue_ridemon_infos.h @origin/expansion; src/data/party_menu.h @origin/expansion"
+      "source": "src/data/pokemon/species_info/gen_9.h @origin/expansion; src/rogue_baked.c @origin/expansion; src/data/rogue/pokemon/expansion/baxcalibur/expansion_profile.json @origin/expansion; graphics/pokemon/baxcalibur/front.png @origin/expansion; src/data/rogue_pokedex.h @origin/expansion; src/data/rogue_ridemon_infos.h @origin/expansion; src/data/party_menu.h @origin/expansion"
     },
     {
       "id": "gimmighoul",
