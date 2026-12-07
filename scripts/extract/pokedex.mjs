@@ -102,6 +102,7 @@ import { Preprocessor, seedDefines, collectEnums, resolveConst } from './preproc
 import { makeEvoConsts, buildEvoDisplayList, parseEvoTuples, evoLinks, parseItemValues, parseMoveValues, EX_BUILD_SEEDS, VAN_BUILD_SEEDS, EX_CONSTANT_HEADERS } from './evolutions.mjs';
 import process from 'node:process';
 import { NON_SPECIES_DIRS, formSpriteManifest, parseSpriteTables } from './sprite-forms.mjs';
+import { isMegaFormId, parseMegaAvailability, applyMegaAvailability } from './mega-availability.mjs';
 import { fileURLToPath } from 'node:url';
 
 const PROJECT_ROOT = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..', '..');
@@ -1705,6 +1706,13 @@ function extract(repo) {
     return tables;
   })();
 
+  // #177/#180 — the game's playable-mega set (82 stone-wired + 2
+  // move-triggered), re-derived from the EX branch by the shared module
+  // both extractors apply, so the dex rosters and the shipped form PNGs
+  // can never drift. The roster rule (evoRosterOf) and the display-name
+  // pass below consume `megaAvailability.available`.
+  const megaAvailability = parseMegaAvailability({ provider: exProvider, label: 'mega availability' });
+
   function formDisplayName(entry, base) {
     const f = entry.flags;
     const baseName = base.name;
@@ -2452,12 +2460,85 @@ function extract(repo) {
 
   // the documented roster: the profile/form-table roster PLUS the forms the
   // in-game evolution lists reference (branch targets and prev sources —
-  // e.g. Meowth's Alolan/Galarian forms, Urshifu's Rapid Strike Style)
+  // e.g. Meowth's Alolan/Galarian forms, Urshifu's Rapid Strike Style),
+  // filtered/extended to the game's playable-mega set (#177/#180, the
+  // shared rule: the unplayable disabled-stone name-only megas drop and
+  // the playable megas the profile omits are added from the record's
+  // family form table — e.g. floette_mega / meowstic_female_mega)
   const evoRosterOf = (exId, profileId) => {
     const base = formRosterOf(exId, profileId);
     const extra = exEvoLinks.refs.get(exId) ?? [];
-    return extra.length > 0 ? [...base, ...extra] : base;
+    const roster = extra.length > 0 ? [...base, ...extra] : base;
+    return applyMegaAvailability(roster, {
+      recordId: exId,
+      candidates: exEntries.get(exId)?.formIds ?? [],
+      available: megaAvailability.available,
+      label: 'mega availability',
+    });
   };
+
+  // #177/#180 — the mega pass's gates + the Meowstic display-name
+  // disambiguation, run once the rosters are final (evoRosterOf).
+  // (a) the pokedex twin of applyMegaAvailabilityToDomain's GLOBAL gate
+  //     (the sprite side): every available mega must sit in exactly one
+  //     record's family form table — in none it would vanish from the
+  //     dex, in two it would be documented twice.
+  // (b) the game names BOTH meowstic megas "Meowstic" (the entries share
+  //     MEOWSTIC_MEGA_MISC_INFO's species name — no "(Female)" suffix
+  //     anywhere), so formDisplayName would render both "Mega Meowstic":
+  //     one record documenting both would carry two identically-named
+  //     forms. WHEN (and only when) a record's final roster has that
+  //     collision, disambiguate the colliding mega forms by the id
+  //     segment between the record's base prefix and the trailing
+  //     _mega(_[x]|_[y]|_[z])? suffix — derived from the game's enum ids,
+  //     never from names: meowstic_male_mega → "Mega Meowstic (Male)",
+  //     meowstic_female_mega → "Mega Meowstic (Female)". Every other
+  //     form's name is untouched; a collision the segment cannot break
+  //     (empty or repeated) hard-fails, as does any residual same-named
+  //     pair among a record's entry-backed forms.
+  {
+    const occurrence = new Map();
+    for (const [recordId, entry] of exEntries) {
+      for (const id of entry.formIds) {
+        if (!isMegaFormId(id)) continue;
+        if (!occurrence.has(id)) occurrence.set(id, []);
+        occurrence.get(id).push(recordId);
+      }
+    }
+    for (const id of megaAvailability.available) {
+      const owners = occurrence.get(id) ?? [];
+      if (owners.length !== 1) fail(`mega availability: available mega form ${id} sits in ${owners.length} records' family form tables (${owners.join(', ') || 'none'}) — expected exactly one`);
+    }
+    for (const [recordId, entry] of exEntries) {
+      const roster = evoRosterOf(recordId, profile('ex', recordId) ? recordId : entry.baseId);
+      const megaByName = new Map();
+      for (const f of roster) {
+        if (!isMegaFormId(f)) continue;
+        const name = exDisplayNames.get(f);
+        if (!name) fail(`mega availability: ${recordId} roster mega ${f} has no display name`);
+        if (!megaByName.has(name)) megaByName.set(name, []);
+        megaByName.get(name).push(f);
+      }
+      for (const [name, ids] of megaByName) {
+        if (ids.length < 2) continue;
+        const segments = new Set();
+        for (const id of ids) {
+          const rest = id.startsWith(`${recordId}_`) ? id.slice(recordId.length + 1) : id;
+          const segment = rest.replace(/_mega(?:_[a-z0-9]+)?$/, '');
+          if (!segment || segments.has(segment)) fail(`mega availability: cannot disambiguate the "${name}" collision in ${recordId} (${ids.join(', ')}) — no unique id segment`);
+          segments.add(segment);
+          exDisplayNames.set(id, `${name} (${titleCaseId(segment)})`);
+        }
+      }
+      const seen = new Map();
+      for (const f of roster) {
+        const name = exDisplayNames.get(f);
+        if (name === undefined) continue; // no-entry name-only forms: the name is a function of the (unique) id
+        if (seen.has(name)) fail(`mega availability: ${recordId} still carries two forms named "${name}" (${seen.get(name)}, ${f})`);
+        seen.set(name, f);
+      }
+    }
+  }
 
   // per-form data from the form's own species_info entry (dex-less forms —
   // the mega battle forms and regional variants — live in exNoDexMap); each
