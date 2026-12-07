@@ -46,8 +46,8 @@
  *   safari.html   — a version-identical page: stable counts, only the
  *                   Legends Cave roster note flips (data/safari.json).
  *   pokedex.html  — the lazy data/pokedex.json dex: the #dex-count line
- *                   flips "1308 entries · page 1 of 55" (EX: the 1025
- *                   records' base entries + their 283 functional forms —
+ *                   flips "1296 entries · page 1 of 54" (EX: the 1025
+ *                   records' base entries + their 271 functional forms —
  *                   issue #174) → "386 entries · page 1 of 17" (Vanilla:
  *                   the 386 shared records, base entries only), 24
  *                   .dex-tile tiles in both
@@ -713,7 +713,7 @@ test('config.html: the 7 EX-only settings disappear under Vanilla (19 → 12 tog
   }
 });
 
-test('pokedex.html: the count line flips EX → Vanilla (1308/55 → 386/17) and an EX-only selection closes to the overview under Vanilla, reopening on the round-trip', async (t) => {
+test('pokedex.html: the count line flips EX → Vanilla (1296/54 → 386/17) and an EX-only selection closes to the overview under Vanilla, reopening on the round-trip', async (t) => {
   if (skipIfNoPlaywright(t)) return;
   const { page, errors, close } = await openPage({ path: 'pokedex.html' });
   try {
@@ -722,8 +722,8 @@ test('pokedex.html: the count line flips EX → Vanilla (1308/55 → 386/17) and
 
     // EX initial state: 24 tiles (data/site.json dex.pageSize) and the
     // count line over all 1025 EX records (386 shared + 639 EX-only)
-    // plus their functional forms (issue #174: 283 functional-form
-    // entries) → 1308 entries; no selection at load → no detail panel
+    // plus their functional forms (issue #174: 271 functional-form
+    // entries) → 1296 entries; no selection at load → no detail panel
     assert.equal(await page.locator('.dex-tile').count(), 24, 'data/site.json dex.pageSize = 24 → 24 .dex-tile links on page 1 (pokedex.js)');
     assert.equal(
       (await page.locator('#dex-count').first().textContent())?.trim(),
@@ -790,7 +790,7 @@ test('pokedex.html: the count line flips EX → Vanilla (1308/55 → 386/17) and
     assert.equal(
       (await page.locator('#dex-count').first().textContent())?.trim(),
       EX_COUNT_LINE,
-      'the round-trip restores the full EX entry count line (1025 base entries + 283 functional-form entries)'
+      'the round-trip restores the full EX entry count line (1025 base entries + 271 functional-form entries)'
     );
   } finally {
     await close();

@@ -39,8 +39,8 @@
  *     loaded into a node:vm sandbox with the real data — the same
  *     no-mock setup as test/search.test.mjs), because the on-page filter
  *     indexes that exact string;
- *   - the two project-wide pinned count lines ("1308 entries · page 1 of
- *     55" EX / "386 entries · page 1 of 17" Vanilla — issue #174: the
+ *   - the two project-wide pinned count lines ("1296 entries · page 1 of
+ *     54" EX / "386 entries · page 1 of 17" Vanilla — issue #174: the
  *     listing is entries, records + their functional forms) are asserted
  *     as literals (they are pinned by smoke/version suites) and
  *     cross-checked against the data-derived value at load.
@@ -131,7 +131,7 @@ const countLine = (n) => n + ' entries · page 1 of ' + Math.max(1, Math.ceil(n 
  * load so a drifted extraction fails HERE, not as a stale literal. */
 const FULL_EX_LINE = countLine(entryN(exRecords));
 const FULL_VANILLA_LINE = countLine(vanillaRecords.length);
-assert.equal(FULL_EX_LINE, '1308 entries · page 1 of 55', 'data/pokedex.json: the pinned EX full count line drifted — update the pinned literal');
+assert.equal(FULL_EX_LINE, '1296 entries · page 1 of 54', 'data/pokedex.json: the pinned EX full count line drifted — update the pinned literal');
 assert.equal(FULL_VANILLA_LINE, '386 entries · page 1 of 17', 'data/pokedex.json: the pinned Vanilla full count line drifted — update the pinned literal');
 
 /* #91 fixture: a region with a non-trivial EX count (the issue's own

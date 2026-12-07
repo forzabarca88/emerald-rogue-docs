@@ -6,7 +6,7 @@
  * base entry plus one entry per form the data flags `functional: true`
  * (the extractor's pinned diff rule — types/stats/abilities differing
  * from the record's top-level values; the page reads the flag and never
- * re-derives it). The EX default is 1308 entries; Vanilla's `forms: []`
+ * re-derives it). The EX default is 1296 entries; Vanilla's `forms: []`
  * overlays keep it at 386 base entries (the invariant).
  *
  * The DOM contract (site/js/pages/pokedex.js dexTile):
@@ -141,7 +141,7 @@ const vanEntries = entriesOf('vanilla');
 const countLine = (n) => n + ' entries \u00B7 page 1 of ' + Math.max(1, Math.ceil(n / PAGE_SIZE));
 const EX_FULL_LINE = countLine(exEntries.length);
 const VAN_FULL_LINE = countLine(vanEntries.length);
-assert.equal(EX_FULL_LINE, '1308 entries \u00B7 page 1 of 55', 'data/pokedex.json: the pinned EX full count line drifted — re-derive the fixture');
+assert.equal(EX_FULL_LINE, '1296 entries \u00B7 page 1 of 54', 'data/pokedex.json: the pinned EX full count line drifted — re-derive the fixture');
 assert.equal(VAN_FULL_LINE, '386 entries \u00B7 page 1 of 17', 'data/pokedex.json: the pinned Vanilla full count line drifted — re-derive the fixture');
 assert.equal(exEntries.length, recordsOf('ex').length + functionalCount, 'EX entries = the EX records + their functional forms (the drift guard invariant)');
 assert.equal(vanEntries.length, recordsOf('vanilla').length, 'Vanilla entries = its records (the 386-entry invariant — its forms overlays are all empty)');

@@ -50,7 +50,7 @@ if (DEX_RECORDS.length === 0) throw new Error('data/pokedex.json: no records');
 const versionRecords = DEX_RECORDS.filter((r) => Array.isArray(r.versions) && r.versions.includes(VERSION));
 const EX_ENTRY_COUNT = versionRecords.length + versionRecords.reduce((n, r) => n + (r.forms ?? []).filter((f) => f.functional === true).length, 0);
 const EX_COUNT_LINE = EX_ENTRY_COUNT + ' entries \u00B7 page 1 of ' + Math.max(1, Math.ceil(EX_ENTRY_COUNT / site.dex.pageSize));
-if (EX_ENTRY_COUNT !== 1308 || EX_COUNT_LINE !== '1308 entries \u00B7 page 1 of 55') {
+if (EX_ENTRY_COUNT !== 1296 || EX_COUNT_LINE !== '1296 entries \u00B7 page 1 of 54') {
   throw new Error(`data/pokedex.json: the pinned EX entry count drifted (${EX_ENTRY_COUNT}) — re-derive the smoke fixture (it is derived for the ${JSON.stringify(VERSION)} default version)`);
 }
 
@@ -389,7 +389,7 @@ const PAGES = [
       dexCount: {
         sel: '#dex-count',
         text: EX_COUNT_LINE,
-        why: `data/pokedex.json: all 1025 records include version ${VERSION} (386 shared + 639 EX-only), each yielding its base entry + one entry per form the data flags functional: true (283 forms) → ${EX_ENTRY_COUNT} entries; ceil(${EX_ENTRY_COUNT} / dex.pageSize 24) = ${Math.ceil(EX_ENTRY_COUNT / site.dex.pageSize)} → “page 1 of ${Math.ceil(EX_ENTRY_COUNT / site.dex.pageSize)}” (pokedex.js updateBrowse, issue #174)`,
+        why: `data/pokedex.json: all 1025 records include version ${VERSION} (386 shared + 639 EX-only), each yielding its base entry + one entry per form the data flags functional: true (271 forms) → ${EX_ENTRY_COUNT} entries; ceil(${EX_ENTRY_COUNT} / dex.pageSize 24) = ${Math.ceil(EX_ENTRY_COUNT / site.dex.pageSize)} → “page 1 of ${Math.ceil(EX_ENTRY_COUNT / site.dex.pageSize)}” (pokedex.js updateBrowse, issue #174)`,
       },
       regionButtons: {
         sel: '.dex-filter__btn',

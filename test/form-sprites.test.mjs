@@ -12,9 +12,11 @@
  *   - every name-only form (no per-form data fields — the site's
  *     formHtml() plain branch) carries NO `sprite` — the base-sprite
  *     fallback the page renders for the no-art forms;
- *   - the no-entry rogue custom megas (the name-only forms under
- *     heatran / darkrai / zygarde / golisopod / magearna / zeraora /
- *     baxcalibur) all fall back — no sprite field;
+ *   - zero name-only form carries a "Mega" name (since the #177/#180
+ *     mega-availability pass the dex documents EXACTLY the game's
+ *     playable mega set — the unplayable disabled-stone megas are
+ *     absent entirely, every remaining mega is entry-backed with its
+ *     own art);
  *   - charizard's two megas reference the plan-named ids
  *     charizard_mega_x / charizard_mega_y (located by their data names),
  *     and the flat naming convention (formSpriteFile(id) === id + '.png')
@@ -114,25 +116,30 @@ test('every name-only form (no per-form data) carries no sprite', () => {
       }
     }
   }
-  // ASSERT — the no-art set is non-trivial (the plain rows + the
-  // base-identical data-carrying forms both exist in the data)
+  // ASSERT — the no-art set is non-trivial: the 21 Minior/Alcremie
+  // name-only rows are still in the data (the #177/#180 mega pass left
+  // them untouched — none of them is a mega)
   assert.ok(plain > 0, 'no name-only forms found in the data');
 });
 
-test('the no-entry rogue custom megas fall back to the base sprite (no sprite field)', () => {
-  // ARRANGE — the plan-named no-entry records (their Mega forms are plain
-  // {name} objects: no species entry, no art). Note mareep is NOT here —
-  // its "Mega Mareep" IS entry-backed (the EX SPECIES_PIKIN_MEGA
-  // initializer, verified in src/data/pokemon/species_info/gen_2.h) and
-  // carries sprite pikin_mega + full per-form data.
-  const noEntry = ['heatran', 'darkrai', 'zygarde', 'golisopod', 'magearna', 'zeraora', 'baxcalibur'];
-
-  for (const id of noEntry) {
-    assert.ok(byId[id], `data/pokedex.json: no record "${id}"`);
-    const plain = (byId[id].forms || []).filter(isNameOnly);
-    assert.ok(plain.length > 0, `${id}: expected at least one name-only form (the no-entry custom form)`);
-    for (const f of plain) assert.equal(f.sprite, undefined, `${id}: ${f.name} must not carry a sprite`);
+test('zero name-only form in the dex carries a "Mega" name (the playable-mega set is entry-backed)', () => {
+  // ARRANGE — walk every form object of every record. Since the #177/#180
+  // mega-availability pass the dex documents EXACTLY the game's playable
+  // mega set: the unplayable disabled-stone megas are absent entirely and
+  // every remaining mega is entry-backed with full per-form data, so a
+  // name-only "Mega X" row would be a drift from the game's playable set.
+  // (mareep's "Mega Mareep" is the move-mega case — entry-backed via the
+  // EX SPECIES_PIKIN_MEGA initializer, verified in
+  // src/data/pokemon/species_info/gen_2.h, sprite pikin_mega + full
+  // per-form data; the name-only rows that DO exist — the 21 Minior/
+  // Alcremie forms — are not megas.)
+  const plainMegas = [];
+  for (const r of records) {
+    for (const f of Array.isArray(r.forms) ? r.forms : []) {
+      if (isNameOnly(f) && /Mega/.test(f.name)) plainMegas.push(`${r.id}: ${f.name}`);
+    }
   }
+  assert.deepEqual(plainMegas, [], `name-only forms with a "Mega" name (the dex documents unplayable megas — the #177/#180 rule drops them): ${plainMegas.join(', ')}`);
 });
 
 test('charizard\'s megas reference charizard_mega_x / charizard_mega_y', () => {

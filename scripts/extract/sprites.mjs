@@ -86,6 +86,7 @@ import { fileURLToPath } from 'node:url';
 import { deflateSync, inflateSync } from 'node:zlib';
 import { exEvoRosters } from './evolutions.mjs';
 import { BASE_CANDIDATES, NON_SPECIES_DIRS, addExtraRosters, formRosterDomain, formSpriteFile, formSpriteManifest } from './sprite-forms.mjs';
+import { parseMegaAvailability, applyMegaAvailabilityToDomain } from './mega-availability.mjs';
 
 const ROOT = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..', '..');
 
@@ -609,15 +610,20 @@ const baseRosters = formRosterDomain({
   label: 'sprites',
 });
 
+// The git-show provider over origin/expansion — the same { fetch, has }
+// shape pokedex.mjs's exProvider carries; one object, reused by the
+// evo-refs pass below and the shared mega-availability parse (#177/#180)
+const exProvider = {
+  fetch: (f) => git(`show`, `origin/expansion:${f}`),
+  has: (f) => spawnSync('git', ['-C', repoPath, 'cat-file', '-e', `origin/expansion:${f}`], { stdio: 'ignore' }).status === 0,
+};
+
 // Plus the evo-referenced forms (the shared evoLinks pass — the identical
 // refs pokedex.mjs applies to the same base rosters, so the two
 // extractors' form lists can never drift and pokedex.mjs's missing-form-art
 // gate enforces that every referenced own form has its file on disk).
 const evoRefRosters = exEvoRosters({
-  provider: {
-    fetch: (f) => git(`show`, `origin/expansion:${f}`),
-    has: (f) => spawnSync('git', ['-C', repoPath, 'cat-file', '-e', `origin/expansion:${f}`], { stdio: 'ignore' }).status === 0,
-  },
+  provider: exProvider,
   genTableTexts: exGenTableTexts,
   baseDomain: baseRosters,
   profiles,
@@ -625,7 +631,20 @@ const evoRefRosters = exEvoRosters({
 for (const [rec, extra] of evoRefRosters) {
   console.log(`evo-referenced forms: ${rec} += ${extra.join(', ')}`);
 }
-const formRosters = addExtraRosters(baseRosters, evoRefRosters);
+let formRosters = addExtraRosters(baseRosters, evoRefRosters);
+
+// #177/#180 — the playable-mega rule (the shared module; the identical
+// per-record rule the pokedex extractor applies to its rosters, so the
+// shipped <formEntryId>.png set and the dex's forms can never drift):
+// the unplayable disabled-stone name-only megas drop out of every roster
+// (their own-classified form entries then get no file, and the stale-
+// output cleanup below removes any prior generation's PNG) and the
+// playable megas the profiles omit are added (their own-classified form
+// entries gain <formEntryId>.png). The module's GLOBAL gate hard-fails
+// if any available mega is missing from — or shared between — records'
+// family form tables.
+const megaAvailability = parseMegaAvailability({ provider: exProvider, label: 'mega availability (sprites)' });
+formRosters = applyMegaAvailabilityToDomain(formRosters, { available: megaAvailability.available, label: 'mega availability (sprites)' });
 
 const union = [...new Set([...vanillaDirs, ...exp.ids])].sort();
 const skipped = [];

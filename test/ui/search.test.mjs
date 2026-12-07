@@ -142,7 +142,7 @@
  *                       data/items.json); the SAME 255 records on-page (the
  *                       dex filter shares ROGUE.pokedexSearchText with the
  *                       palette — the on-page/palette parity), which render
- *                       as 368 ENTRIES (issue #174: each matching record plus
+ *                       as 365 ENTRIES (issue #174: each matching record plus
  *                       its functional forms; the palette stays record-based),
  *                       first grid tile Rattata (#19, the first TM-86 learner
  *                       in dex order).
@@ -165,11 +165,11 @@
  *   "wobbuffet" (issue #50 parity) → 1 card ("The Final Run." — the word is
  *   in its REWARD, absent from every quest's name + description);
  *   hub.html "unique" → 8 of 48 upgrades; routes.html Hoenn → 12 of 36;
- *   pokedex.html EX "thunderbolt" → "368 entries · page 1 of 16" (the
+ *   pokedex.html EX "thunderbolt" → "365 entries · page 1 of 16" (the
  *   count line — the 255-record match of the palette's "thunderbolt"
  *   expanded to its functional forms; issue #174), first tile Rattata;
  *   "pikachu" → "1 entries · page 1 of 1"; clearing restores
- *   "1308 entries · page 1 of 55" (EX) / "386 entries · page 1 of 17"
+ *   "1296 entries · page 1 of 54" (EX) / "386 entries · page 1 of 17"
  *   (Vanilla — its `forms: []` overlays keep it at 386 base entries).
  *
  * Waiting is always on a DOM state (the count line, aria-activedescendant,
