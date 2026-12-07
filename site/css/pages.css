@@ -2177,8 +2177,11 @@
    display-face name + the in-game description from the active
    build's top-level catalog, catalog.vanilla under Vanilla; a
    name-only block when the build's catalog has no entry, never a
-   fake dash), the .dex-evo line (neighbors as hash links with mono
-   method captions; --absent for a species the active build lacks),
+   fake dash), the .dex-evo line (every .dex-evo__branch row states its
+   direction in a leading .dex-evo__dir label — "→ EVOLVES INTO" /
+   "← EVOLVES FROM" — beside the neighbor's hash link and its bare mono
+   method caption; --absent for a species the active build lacks; issue
+   #178 — the direction is stated, never implied by the arrow's position),
    the structured forms section ABOVE the move groups (reopened #98 —
    the forms must not hide behind up to 292 move rows; issue #85 —
    one .dex-form block per form: the form’s sprite (.dex-form__sprite
@@ -2854,10 +2857,12 @@
   max-width: 70ch;
 }
 
-/* the evolution field (issue #97): the current species' cell on top,
-   then one row per branch the in-game Pokédex shows — the mono method
-   caption + the target cell (the prev row reverses the two). A link
-   cell lifts on hover (the same pattern as .card--link, motion-gated) */
+/* the evolution field (issue #97): the current species' cell on top, then
+   one row per branch the in-game Pokédex shows. Each row STATES its
+   direction (issue #178) — a leading .dex-evo__dir label ("→ EVOLVES INTO"
+   / "← EVOLVES FROM", uppercased here) plus the mono method caption and the
+   target cell; the prev row keeps the cell first. A link cell lifts on
+   hover (the same pattern as .card--link, motion-gated) */
 .page--pokedex .dex-evo {
   display: flex;
   flex-direction: column;
@@ -2913,8 +2918,11 @@
   opacity: 0.6;
 }
 
-/* the per-form evo field: the block's name is the implicit center, so
-   the rows sit directly under the label (no current cell) */
+/* the per-form evo field: the block's name is the implicit center, so the
+   rows sit directly under the label (no current cell) — they carry the same
+   stated direction as the record field's rows (issue #178), which is the
+   whole point here: a terminal flower form's only row is a labelled
+   "← EVOLVES FROM", never a trailing arrow under a neutral label */
 .page--pokedex .dex-form__evo {
   margin-top: var(--space-2);
 }
@@ -2923,6 +2931,20 @@
   font-family: var(--font-mono);
   font-size: var(--text-xs);
   color: var(--color-muted);
+}
+
+/* the row's stated direction (issue #178) — one rule for BOTH directions:
+   --into / --from are semantic + test hooks only, never styled apart. Tokens
+   only, no new hue and no animation; nowrap keeps the label on one line at
+   360px (§9) */
+.page--pokedex .dex-evo__dir {
+  font-family: var(--font-mono);
+  font-size: var(--text-xs);
+  font-weight: 700;
+  letter-spacing: 0.06em;
+  text-transform: uppercase;
+  color: var(--color-ink);
+  white-space: nowrap;
 }
 
 /* the abilities field (issue #99): one .dex-ability block per ability —

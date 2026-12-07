@@ -34232,12 +34232,12 @@
             "evos": [
               {
                 "id": "slowbro",
-                "method": "Use GalaricaCuff",
+                "method": "Use Galarica Cuff",
                 "form": "Galarian Slowbro (Galarian)"
               },
               {
                 "id": "slowking",
-                "method": "Use GalrcaWreath",
+                "method": "Use Galarica Wreath",
                 "form": "Galarian Slowking (Galarian)"
               }
             ]
@@ -34676,7 +34676,7 @@
           "evo": {
             "prev": {
               "id": "slowpoke",
-              "method": "Use GalaricaCuff",
+              "method": "Use Galarica Cuff",
               "form": "Galarian Slowpoke (Galarian)"
             }
           },
@@ -49141,7 +49141,7 @@
         "evos": [
           {
             "id": "kleavor",
-            "method": "Use BlackAugurite"
+            "method": "Use Black Augurite"
           },
           {
             "id": "scizor",
@@ -74584,7 +74584,7 @@
           "evo": {
             "prev": {
               "id": "slowpoke",
-              "method": "Use GalrcaWreath",
+              "method": "Use Galarica Wreath",
               "form": "Galarian Slowpoke (Galarian)"
             }
           },
@@ -128853,11 +128853,11 @@
         "evos": [
           {
             "id": "huntail",
-            "method": "Use DeepSeaTooth"
+            "method": "Use Deep Sea Tooth"
           },
           {
             "id": "gorebyss",
-            "method": "Use DeepSeaScale"
+            "method": "Use Deep Sea Scale"
           }
         ]
       },
@@ -129083,7 +129083,7 @@
       "evo": {
         "prev": {
           "id": "clamperl",
-          "method": "Use DeepSeaTooth"
+          "method": "Use Deep Sea Tooth"
         }
       },
       "moves": {
@@ -129358,7 +129358,7 @@
       "evo": {
         "prev": {
           "id": "clamperl",
-          "method": "Use DeepSeaScale"
+          "method": "Use Deep Sea Scale"
         }
       },
       "moves": {
@@ -234427,7 +234427,7 @@
       "evo": {
         "prev": {
           "id": "scyther",
-          "method": "Use BlackAugurite"
+          "method": "Use Black Augurite"
         }
       },
       "moves": {
@@ -240761,11 +240761,11 @@
         "evos": [
           {
             "id": "armarouge",
-            "method": "Use AuspciousArmr"
+            "method": "Use Auspicious Armor"
           },
           {
             "id": "ceruledge",
-            "method": "Use MaliciousArmr"
+            "method": "Use Malicious Armor"
           }
         ]
       },
@@ -240891,7 +240891,7 @@
       "evo": {
         "prev": {
           "id": "charcadet",
-          "method": "Use AuspciousArmr"
+          "method": "Use Auspicious Armor"
         }
       },
       "moves": {
@@ -241082,7 +241082,7 @@
       "evo": {
         "prev": {
           "id": "charcadet",
-          "method": "Use MaliciousArmr"
+          "method": "Use Malicious Armor"
         }
       },
       "moves": {
@@ -251920,7 +251920,7 @@
         "evos": [
           {
             "id": "gholdengo",
-            "method": "Use Gimighoul Coin"
+            "method": "Use Gimmighoul Coin"
           }
         ]
       },
@@ -251985,7 +251985,7 @@
             "evos": [
               {
                 "id": "gholdengo",
-                "method": "Use Gimighoul Coin"
+                "method": "Use Gimmighoul Coin"
               }
             ]
           }
@@ -252059,7 +252059,7 @@
       "evo": {
         "prev": {
           "id": "gimmighoul",
-          "method": "Use Gimighoul Coin"
+          "method": "Use Gimmighoul Coin"
         }
       },
       "moves": {
@@ -254210,7 +254210,7 @@
         "evos": [
           {
             "id": "sinistcha",
-            "method": "Use UnrmkblTeacup"
+            "method": "Use Unremarkable Teacup"
           }
         ]
       },
@@ -254339,7 +254339,7 @@
             "evos": [
               {
                 "id": "sinistcha",
-                "method": "Use UnrmkblTeacup"
+                "method": "Use Unremarkable Teacup"
               }
             ]
           }
@@ -254370,7 +254370,7 @@
             "evos": [
               {
                 "id": "sinistcha",
-                "method": "Use MstrpceTeacup",
+                "method": "Use Masterpiece Teacup",
                 "form": "Sinistcha (Masterpiece)"
               }
             ]
@@ -254423,7 +254423,7 @@
       "evo": {
         "prev": {
           "id": "poltchageist",
-          "method": "Use UnrmkblTeacup"
+          "method": "Use Unremarkable Teacup"
         }
       },
       "moves": {
@@ -254555,7 +254555,7 @@
           "evo": {
             "prev": {
               "id": "poltchageist",
-              "method": "Use UnrmkblTeacup"
+              "method": "Use Unremarkable Teacup"
             }
           }
         },
@@ -254584,7 +254584,7 @@
           "evo": {
             "prev": {
               "id": "poltchageist",
-              "method": "Use MstrpceTeacup",
+              "method": "Use Masterpiece Teacup",
               "form": "Poltchageist (Artisan)"
             }
           }

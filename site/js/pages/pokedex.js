@@ -128,10 +128,14 @@
  *      active version (catalog.vanilla under Vanilla); name-only when the
  *      build's catalog has no entry — the catalog details are visible
  *      but NOT indexed by the site search, the documented #99
- *      trade-off), the .dex-evo evolution line (prev / current / next —
- *      the neighbors are hash links with mono method captions, the
- *      "easy to navigate" requirement; a target missing from the active
- *      build renders as a plain non-link cell), the structured forms
+ *      trade-off), the .dex-evo evolution line (issue #178 — every branch
+ *      row STATES its direction in a mono label, “→ Evolves into” /
+ *      “← Evolves from”, because the in-game Pokédex shows only forward
+ *      branches and a terminal species’ or form’s prev-only row used to
+ *      read as an evolution source; the neighbors are hash links beside a
+ *      BARE method caption (the row’s one arrow lives in the label), which
+ *      keeps the #86 "easy to navigate" requirement; a target missing from
+ *      the active build renders as a plain non-link cell), the structured forms
  *      section ABOVE the move groups (reopened #98 — the owner had to
  *      scroll through up to 292 move rows to see their forms; issue
  *      #85 — one .dex-form block per form: the form’s sprite
@@ -1845,15 +1849,15 @@
 
     /**
      * The evolution line — prev / current / next. Each neighbor is a
-     * hash link to its own detail (#rec-pokedex-<id>) with the mono
+     * hash link to its own detail (#rec-pokedex-<id>) beside its mono
      * method caption; a neighbor that does not exist in the active
      * build (e.g. a Gen 4 pre-ev of a Vanilla species) renders as a
      * plain, non-link cell instead of a dead link. The data shape
      * (issue #97): { prev?: {id, method, form?}, evos?: [{id, method,
      * form?}] } — the record's own cell renders once, then one
-     * .dex-evo__branch row per evo (method caption + target link), then
-     * the prev row when present (the pre-evo link + the method that
-     * leads to this species). evos are the branches the in-game
+     * .dex-evo__branch row per branch, each row stating its direction
+     * (issue #178): the `evos` rows read “→ Evolves into”, the `prev` row
+     * “← Evolves from”. evos are the branches the in-game
      * Pokédex shows after the game's own rewrite pass, so a species can
      * carry several (Eevee's eight) — and the same method can appear
      * twice with different targets (Kubfu's two stones). `form` names
@@ -1875,30 +1879,40 @@
       return '<span class="dex-evo__cell dex-evo__cell--absent"><span class="dex-evo__name">' + name + '</span></span>';
     }
 
-    /** One .dex-evo__branch row: the mono method caption and the target
-     *  cell (the evo direction puts the caption first; the prev row
-     *  puts the pre-evo cell first, the caption trailing it toward the
-     *  species the branch belongs to). When the branch's entry carries a
-     *  form (issue #97 — Hisuian Typhlosion, Basculegion (Male), ...),
-     *  the cell shows that form's name instead of the record's. */
+    /** One .dex-evo__branch row (issue #178): the direction label FIRST,
+     *  then the branch's own bits — the forward row reads label, caption,
+     *  cell; the prev row keeps its cell first (label, cell, caption), the
+     *  pre-evolution sitting beside the label that names it. The label
+     *  STATES the direction (“→ Evolves into” / “← Evolves from”,
+     *  uppercased by CSS, source case in the DOM) and holds the row's ONLY
+     *  arrow: `.dex-evo__method` is a bare caption, which is what stops a
+     *  terminal species' or form's prev-only row from reading as a forward
+     *  evolution. When the branch's entry carries a form (issue #97 —
+     *  Hisuian Typhlosion, Basculegion (Male), ...), the cell shows that
+     *  form's name instead of the record's. */
     function evoBranchHtml(evo, isPrev) {
-      var bits = [];
-      var caption = '';
-      if (evo && typeof evo.method === 'string') caption = '<span class="dex-evo__method">' + (isPrev ? ROGUE.esc(evo.method) + ' \u2192' : '\u2192 ' + ROGUE.esc(evo.method)) + '</span>';
+      var dirClass = isPrev ? 'dex-evo__dir dex-evo__dir--from' : 'dex-evo__dir dex-evo__dir--into';
+      var dirText = isPrev ? '\u2190 Evolves from' : '\u2192 Evolves into';
+      var dirLabel = '<span class="' + dirClass + '">' + dirText + '</span>';
+      var caption = evo && typeof evo.method === 'string' ? '<span class="dex-evo__method">' + ROGUE.esc(evo.method) + '</span>' : '';
       var formName = evo && typeof evo.form === 'string' ? ROGUE.esc(evo.form) : '';
       var cell = evoCellHtml(evo.id, formName);
-      if (isPrev) {
-        if (cell) bits.push(cell);
-        if (caption) bits.push(caption);
-      } else {
-        if (caption) bits.push(caption);
-        if (cell) bits.push(cell);
-      }
+      /* no wrappers — .dex-evo__branch stays a direct child of .dex-evo (the
+       * detail-nav's and the UI suite's :scope > selectors read it there) */
+      var bits = isPrev ? [dirLabel, cell, caption] : [dirLabel, caption, cell];
       return '<div class="dex-evo__branch">' + bits.join('') + '</div>';
     }
 
-    /** The branch rows for an evo value (used by the detail's
-     *  Evolutions field and the per-form evo lines). */
+    /** The branch rows for an evo value — the ONE renderer both call sites
+     *  share (the record's Evolutions field and the per-form evo lines), so
+     *  the row copy and DOM are identical in both and never branch on the
+     *  version (the form half is EX-only by DATA: a Vanilla overlay carries
+     *  forms: []).
+     *
+     *  Known limitation (issue #178): the 6 name-only Alcremie forms get no
+     *  evo row because the extractor's prev fixpoint can only claim a form
+     *  that has a species entry to match against — a derivation gap, not a
+     *  render one. */
     function evoRowsHtml(evo) {
       var rows = [];
       if (evo && Array.isArray(evo.evos)) {
@@ -2107,7 +2121,10 @@
        * rewrite is keyed by the species value held, so a form like
        * Basculin (White Striped) or Galarian Yamask carries branches
        * of its own; the block's name is the implicit center, so only
-       * the branch rows render (no current cell) */
+       * the branch rows render (no current cell) — and every row states
+       * its own direction (issue #178), which is what lets a terminal
+       * form's prev-only block read as a pre-evolution instead of an
+       * evolution the form never undergoes */
       var formEvoRows = f && f.evo && typeof f.evo === 'object' ? evoRowsHtml(f.evo) : '';
       if (formEvoRows) html += '<div class="dex-form__evo"><span class="field-label">Evolutions</span><div class="dex-evo">' + formEvoRows + '</div></div>';
       html += '</div>';

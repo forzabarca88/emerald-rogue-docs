@@ -1404,14 +1404,61 @@ function extract(repo) {
     if (out.size < 200) fail(`${where}: only ${out.size} named items resolved`);
     return out;
   };
-  // The EX table (src/data/items.h @origin/expansion) enters two item
-  // names without their space ("GimighoulCoin" L10066, "Leader'sCrest"
-  // L10076 at the baseline — upstream typos; the in-game pokedex shows
-  // them verbatim). The site documents the intended display names; every
-  // other EX name passes through byte-identical (no case transform).
+  // The EX item table (src/data/items.h @origin/expansion) enters eleven item
+  // names as one word — spaces dropped, sometimes alongside a dropped letter
+  // ("AuspciousArmr", "GimighoulCoin") — and the in-game Pokédex prints that
+  // raw string, so the evolution copy would inherit it. This map overrides
+  // the display name for exactly those entries whose evo copy names them AND
+  // whose display name data/items.json carries, keyed by the ITEM_ const so a
+  // parsed .name can never win; every other EX name passes through
+  // byte-identical (no case transform). A wrong key here fails SILENTLY — the
+  // raw name comes back — so the regenerated dex strings are what the tests
+  // pin, never this map (all the table's line numbers are @origin/expansion):
+  //
+  //   .name            src/data/items.h   ITEM_ const              constants/items.h
+  //   "GalaricaCuff"   L2670              ITEM_GALARICA_CUFF       L316
+  //   "GalrcaWreath"   L2681              ITEM_GALARICA_WREATH     L317
+  //   "DeepSeaScale"   L5581              ITEM_DEEP_SEA_SCALE      L511
+  //   "DeepSeaTooth"   L5593              ITEM_DEEP_SEA_TOOTH      L513
+  //   "GimighoulCoin"  L10066             ITEM_GIMMIGHOUL_COIN     L936
+  //   "Leader'sCrest"  L10076             ITEM_LEADERS_CREST       L937
+  //   "AuspciousArmr"  L10032             ITEM_AUSPICIOUS_ARMOR    L933
+  //   "MaliciousArmr"  L10086             ITEM_MALICIOUS_ARMOR     L938
+  //   "BlackAugurite"  L10366             ITEM_BLACK_AUGURITE      L968
+  //   "UnrmkblTeacup"  L10435             ITEM_UNREMARKABLE_TEACUP L975
+  //   "MstrpceTeacup"  L10446             ITEM_MASTERPIECE_TEACUP  L976
+  //
+  // This is a CURATED list, not an exhaustive one: src/data/items.h holds 862
+  // .name entries, 310 of them a single word — most genuinely space-less
+  // ("Potion", "Iron", "Protector", "Sachet"), which the catalogue already
+  // spells the same way. What the eleven above cover is every EX evo-copy item
+  // name that disagrees with data/items.json: the Galarian
+  // Slowpoke/Slowking/Slowbro line, the Poltchageist/Sinistcha pair, the
+  // Clamperl → Huntail/Gorebyss trio, Scyther → Kleavor, Charcadet →
+  // Armarouge/Ceruledge and Gimmighoul → Gholdengo — each pinned against
+  // data/items.json by test/pokedex-evos.test.mjs. Nine of the eleven items
+  // are EX-only (the vanilla table holds no such const); the two Deep Sea
+  // items are shared.
+  //
+  // Known limitation (the Vanilla side): its all-caps table is only title-cased
+  // on the way out, so a word-joined name survives as a THIRD spelling the
+  // evo copy still prints — "Deepseatooth"/"Deepseascale"
+  // ("DEEPSEATOOTH"/"DEEPSEASCALE", src/data/items.h @vanilla L2351/L2363)
+  // and "Thunderstone" ("THUNDERSTONE", L1199; the catalogue's "Thunder
+  // Stone"). Fixing those needs a vanilla-side counterpart to this map, which
+  // the extractor does not have (future work).
   const exItemNameCorrections = new Map([
-    ['ITEM_GIMMIGHOUL_COIN', 'Gimighoul Coin'],
+    ['ITEM_GIMMIGHOUL_COIN', 'Gimmighoul Coin'],
     ['ITEM_LEADERS_CREST', "Leader's Crest"],
+    ['ITEM_GALARICA_CUFF', 'Galarica Cuff'],
+    ['ITEM_GALARICA_WREATH', 'Galarica Wreath'],
+    ['ITEM_UNREMARKABLE_TEACUP', 'Unremarkable Teacup'],
+    ['ITEM_MASTERPIECE_TEACUP', 'Masterpiece Teacup'],
+    ['ITEM_DEEP_SEA_SCALE', 'Deep Sea Scale'],
+    ['ITEM_DEEP_SEA_TOOTH', 'Deep Sea Tooth'],
+    ['ITEM_AUSPICIOUS_ARMOR', 'Auspicious Armor'],
+    ['ITEM_MALICIOUS_ARMOR', 'Malicious Armor'],
+    ['ITEM_BLACK_AUGURITE', 'Black Augurite'],
   ]);
   const exItemNames = parseItemNames(exPp, exPp.process('src/data/items.h', 'output'), exPp.process('src/data/rogue_items.h', 'output'), 'EX items.h', exItemNameCorrections);
   // the Vanilla item tables are all-caps ("THUNDERSTONE") — Title case them
