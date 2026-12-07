@@ -425,3 +425,78 @@ test('the know-move targets’ prev rows carry the same rewritten method', () =>
     'overqwil prev (the Hisuian Qwilfish form)',
   );
 });
+
+/* --- 4. the EX item-name copy (issue #178) ---------------------------------
+ *
+ * The evo methods name items verbatim from the EX item table, which enters
+ * some of them as a single word — spaces dropped, sometimes alongside a typo
+ * ("AuspciousArmr") — a string the in-game Pokédex shows as-is. The site
+ * documents the intended display names instead —
+ * scripts/extract/pokedex.mjs `exItemNameCorrections` — so the dex copy and
+ * the items page agree. Two count-free sweeps guard the whole corrected set
+ * from both sides (the forbidden list rejects every one-word spelling the evo
+ * copy could print; the presence pass demands every catalogue name the copy
+ * reaches, read from data/items.json rather than retyped here — the map's own
+ * size is never restated, so it cannot go stale); the per-site blast radius
+ * stays derived too: the evo entries that CROSS one of the two EX pairs these
+ * items drive (a record or form of one pair naming the other) carry them.
+ */
+
+test('the evo copy names the corrected EX items the way data/items.json spells them (issue #178)', () => {
+  // ARRANGE — the intended display names come from the item catalogue; the
+  // pairs are the wreath/teacup evolutions (their record-level branches use
+  // King's Rock, already spelled correctly); the Galarica Cuff's
+  // slowpoke↔slowbro sites are covered by the two assertions below
+  const items = JSON.parse(readFileSync(path.join(root, 'data', 'items.json'), 'utf8')).records;
+  const itemName = (id) => {
+    const item = items.find((i) => i.id === id);
+    assert.ok(item, `sanity: data/items.json carries ${id}`);
+    return item.name;
+  };
+  const pairs = [
+    { records: ['slowpoke', 'slowking'], items: ['galarica-wreath', 'kings-rock'] },
+    { records: ['poltchageist', 'sinistcha'], items: ['unremarkable-teacup', 'masterpiece-teacup'] },
+  ];
+
+  // ACT — every evo entry in the file (record, vanilla overlay and form)
+  const entries = [];
+  const collect = (recId, evo) => {
+    if (!evo || typeof evo !== 'object') return;
+    for (const e of [...(evo.evos ?? []), ...(evo.prev ? [evo.prev] : [])]) entries.push({ rec: recId, e });
+  };
+  for (const rec of dex.records) {
+    collect(rec.id, rec.evo);
+    if (rec.vanilla && typeof rec.vanilla === 'object') collect(rec.id, rec.vanilla.evo);
+    for (const f of rec.forms ?? []) collect(rec.id, f.evo);
+  }
+
+  // ASSERT 1 — no upstream typo survives anywhere in the file
+  const raw = JSON.stringify(dex);
+  const mangled = [
+    'GalrcaWreath', 'UnrmkblTeacup', 'MstrpceTeacup', 'GalaricaCuff',
+    'DeepSeaTooth', 'DeepSeaScale', 'BlackAugurite', 'AuspciousArmr', 'MaliciousArmr',
+    'GimighoulCoin',
+  ];
+  assert.deepEqual(mangled.filter((m) => raw.includes(m)), [], 'the mangled EX item names are gone from the evo copy');
+
+  // ASSERT 2 — every entry crossing a pair names an item the catalogue spells
+  // the same way (a mangled name can never match)
+  for (const pair of pairs) {
+    const crossing = entries.filter(({ rec, e }) => pair.records.includes(rec) && pair.records.includes(e.id) && rec !== e.id);
+    const named = [...new Set(crossing.map(({ e }) => e.method.replace(/^Use /, '')))].sort();
+    assert.deepEqual(named, pair.items.map(itemName).sort(), `the ${pair.records.join(' ↔ ')} evo copy names only the catalogue spellings (found ${JSON.stringify(named)})`);
+  }
+
+  // ASSERT 3 — every corrected name the evo copy reaches is actually present,
+  // spelled the way the catalogue spells it (the cuff's slowpoke↔slowbro site
+  // is record-level, not a pair crossing, so the sweep above is what covers it)
+  for (const id of [
+    'galarica-wreath', 'unremarkable-teacup', 'masterpiece-teacup', 'galarica-cuff',
+    'deep-sea-tooth', 'deep-sea-scale', 'black-augurite', 'auspicious-armor', 'malicious-armor',
+    'gimmighoul-coin',
+  ]) {
+    const name = itemName(id);
+    const sites = entries.filter(({ e }) => e.method === `Use ${name}`).map(({ rec }) => rec);
+    assert.ok(sites.length > 0, `the evo copy carries “Use ${name}” (data/items.json ${id})`);
+  }
+});
