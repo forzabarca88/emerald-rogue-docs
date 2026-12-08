@@ -318,11 +318,14 @@
 
 /* The action-chip variant (reopened #98 — the pokedex species detail's
    strip): a <button type="button" class="chip" data-target> instead of
-   an <a> — the strip never writes the URL hash (the detail's contract
-   is #rec-pokedex-<id>); the jump is the caller's delegated
-   scrollIntoView. The .chip class already carries the whole look
-   (box, type, spacing); buttons only need the link-like cursor and
-   the mirrored hover (the global :focus-visible rule covers focus). */
+   an <a>. This variant makes NO promise about the URL either way — the
+   caller owns it: the pokedex detail's contract is #rec-pokedex-<id> and
+   its chips never write it, while the items page (issue #184) treats the
+   SAME variant as category FILTER chips and writes #items-<category>
+   itself (its chips are no longer anchors). The .chip class already
+   carries the whole look (box, type, spacing); buttons only need the
+   link-like cursor and the mirrored hover (the global :focus-visible
+   rule covers focus). */
 .section-nav button.chip {
   cursor: pointer;
 }

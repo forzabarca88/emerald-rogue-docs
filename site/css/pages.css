@@ -3676,25 +3676,28 @@
    bar's height varies with the viewport (the toolbar wraps at 360px), so
    the strip's stick point is MEASURED too: setBrowseTop publishes
    --items-scroll-clear (header + bar + 16px) and this page's .section-nav
-   pins at it (overriding the header-only default). The stream — the
+   pins at it (overriding the header-only default). The paged stream — the
    version-scoped records in (category order → data order), filtered by the
-   case-insensitive haystack substring — pages at data/site.json
-   items.pageSize; page 1 is the stream's first page (berries lead), so a
-   page spans one or more sections.
+   case-insensitive haystack substring, then NARROWED by the active
+   category chip (issue #184 — the strip's chips are FILTERS) — pages at
+   data/site.json items.pageSize; page 1 is that stream's first page
+   (berries lead unscoped), so a page spans one or more sections.
 
    Inside each present-category section (id="items-<category>"): the
    category's prose block(s) (own ids), then — in the data's SUBGROUP
    first-appearance order — one .item-subgroup per subgroup on the page
    (id="items-<category>-<subgroup>", data-subgroup, its h2 head + live
-   STREAM count) holding the subgroup's page slice. A slice-empty section
-   renders its .item-empty state ("No <Label> on this page — N in the list.")
-   instead of a prose wall. BERRIES keeps the hub-mechanics row (.item-mech)
-   + the berry-field prose before the subgroups and the .item-potions
-   Potion Cauldron unit + the berry-treats prose after; POKEBLOCKS keeps its
-   blender prose before and its anatomy prose after. Every interaction
-   renders as a compact, visibly-flagged callout (.item-interaction) — the
-   "not obvious" block: the `with` name + its `kind` as neutral chips, the
-   one-line effect, the cited source. All rules scoped under .page--items.
+   STREAM count) holding the subgroup's page slice. A section holding no
+   card on the current page renders NOTHING — an empty hidden shell
+   (issue #184 deleted the old slice-empty copy); only a stream-empty one
+   renders its .item-empty ("No <Label> match."). BERRIES keeps the
+   hub-mechanics row (.item-mech) + the berry-field prose before the
+   subgroups and the .item-potions Potion Cauldron unit + the berry-treats
+   prose after; POKEBLOCKS keeps its blender prose before and its anatomy
+   prose after. Every interaction renders as a compact, visibly-flagged
+   callout (.item-interaction) — the "not obvious" block: the `with` name +
+   its `kind` as neutral chips, the one-line effect, the cited source. All
+   rules scoped under .page--items.
 
    Motion: only the contract components' own (gated) rules — the .chip hover
    (components.css, --motion-fast, reduced motion honoured there) and the
@@ -3783,6 +3786,29 @@
    variable is unset (setBrowseTop publishes it on every render) */
 .page--items .section-nav {
   top: var(--items-scroll-clear, var(--site-header-h, 118px));
+}
+
+/* the strip's chips are category FILTERS on this page (issue #184):
+   sectionNav's action-chip variant emits <button class="chip"
+   data-target>, the page owns the click, writes the #items-<category>
+   hash and carries the aria-pressed state. The pressed rule mirrors the
+   pokedex's page-scoped .dex-filter__btn[aria-pressed] rule
+   (pages.css:2343-2346) — page-scoped because a filtered strip is an
+   items-page surface, not a contract component. The link-like cursor and
+   the mirrored hover are NOT restated here: the contract already styles
+   `.section-nav button.chip` (components.css:329-336), which is exactly
+   what these chips are, so a page-scoped copy could only ever drift (the
+   pokedex's own cursor line exists because .dex-filter__btn is a page
+   class no contract rule reaches). */
+.page--items .section-nav .chip[aria-pressed="true"] {
+  border-color: var(--color-emerald);
+  color: var(--color-emerald);
+}
+
+/* explicit: the slice-empty sections' hidden shells (issue #184) drop out
+   even against a display rule — the house durability rule */
+.page--items [hidden] {
+  display: none !important;
 }
 
 /* anchor targets land BELOW the bar AND the pinned strip: sections,
@@ -4019,10 +4045,10 @@
   margin-top: var(--space-3);
 }
 
-/* the two empty states a section can render — slice-empty ("No
-   <Label> on this page — N in the list.") and stream-empty ("No
-   <Label> match."; a query wiping the category — none of the current
-   data does) */
+/* the ONE empty state a section can render — stream-empty ("No
+   <Label> match.": a query wiping the category, or a pressed category the
+   active build has no records for). The slice-empty state was DELETED with
+   issue #184 — such a section is an empty hidden shell, not prose */
 .page--items .item-empty {
   color: var(--color-muted);
   font-style: italic;
