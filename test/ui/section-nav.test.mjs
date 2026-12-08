@@ -25,7 +25,11 @@
  *      and clicking the FIRST chip updates
  *      the hash, keeps the page alive (a window sentinel survives —
  *      no full reload) and lands its target BELOW the strip (the
- *      measured scroll-margin clears header + strip + gap)
+ *      measured scroll-margin clears header + strip + gap).
+ *      items.html is the one ACTION-CHIP strip (issue #184 — its chips
+ *      are `button.chip[data-target]` category FILTERS, so its first
+ *      chip is the "All" reset and the click is exercised on the
+ *      SECOND chip, the first category)
  *   2. (1280px) mid-scroll the strip is pinned at its sticky `top`
  *      (the computed style's resolved px value — the measured header
  *      bottom for the eight pages, the measured bar bottom + 16px on
@@ -78,6 +82,21 @@ const pokedexData = readData('pokedex.json');
 const itemsData = readData('items.json');
 const siteJson = readData('site.json');
 
+/* The items strip's expected category chips — ONE derived list feeding
+ * both the chip COUNT and the first/second chip's target, so the two can
+ * never disagree with each other. First-appearance order in the data,
+ * kept to the categories the default version has records for (the strip
+ * renders one chip per PRESENT category).
+ *
+ * The page renders in its OWN CATEGORY_ORDER literal (items.js), not in
+ * the data's order, so this list doubles as the pin on the two agreeing:
+ * a category the data gains that CATEGORY_ORDER does not list is silently
+ * dropped from the strip (the page's documented fragility), and the
+ * deep-equal assertion below then fails naming BOTH candidate causes. */
+const ITEM_CATS = [...new Set(itemsData.records.map((r) => r.category))].filter((c) =>
+  itemsData.records.some((r) => r.category === c && Array.isArray(r.versions) && r.versions.includes(siteJson.defaultVersion))
+);
+
 /** The ten strip pages: the expected chip count (derived where the
  *  page derives it) and the FIRST chip's href (its deep-link target —
  *  every one of them an element that exists on the page). */
@@ -108,14 +127,15 @@ const PAGES = [
   { path: 'mechanics.html', chips: 6, firstHref: '#mech-charms' },
   {
     path: 'items.html',
-    /* one chip per category PRESENT under the default version (the
-     * suite opens the page without a ?version= override) */
-    chips: new Set(
-      itemsData.records
-        .filter((r) => Array.isArray(r.versions) && r.versions.includes(siteJson.defaultVersion))
-        .map((r) => r.category)
-    ).size,
-    firstHref: '#items-berries',
+    /* the ACTION-CHIP variant (issue #184): the category chips are
+     * category FILTERS, not anchors — a leading "All" reset plus one
+     * button per category PRESENT under the default version (the suite
+     * opens the page without a ?version= override), and the page owns the
+     * click + the hash. */
+    actionChips: true,
+    chips: ITEM_CATS.length + 1,
+    cats: ITEM_CATS,
+    firstHref: '#items-' + ITEM_CATS[0],
   },
 ];
 
@@ -186,23 +206,49 @@ for (const p of PAGES) {
     try {
       assert.deepEqual(errors, [], `unexpected page errors: ${errors.join('; ')}`);
 
-      const present = await page.evaluate((expected) => {
+      const chipSel = p.actionChips ? 'button.chip' : 'a.chip';
+      const present = await page.evaluate((a) => {
         const strip = document.querySelector('.section-nav');
-        if (!strip) return { exists: false, expected, chips: 0 };
+        if (!strip) return { exists: false, expected: a.expected, chips: 0 };
+        const first = strip.querySelector(a.chipSel);
         return {
           exists: true,
-          expected,
-          chips: strip.querySelectorAll('a.chip').length,
-          hrefs: [...strip.querySelectorAll('a')].map((a) => a.getAttribute('href')),
+          expected: a.expected,
+          chips: strip.querySelectorAll(a.chipSel).length,
+          hrefs: [...strip.querySelectorAll('a')].map((x) => x.getAttribute('href')),
+          targets: [...strip.querySelectorAll('button.chip')].map((b) => b.getAttribute('data-target')),
+          firstLabel: first ? first.textContent.trim() : null,
+          firstPressed: first ? first.getAttribute('aria-pressed') : null,
         };
-      }, p.chips);
+      }, { expected: p.chips, chipSel });
       assert.ok(present.exists, `${p.path}: the .section-nav strip is missing`);
       assert.equal(present.chips, p.chips, `${p.path}: ${present.chips} chips (expected ${p.chips} — derived from the data the page renders)`);
-      assert.equal(present.hrefs[0], p.firstHref, `${p.path}: the first chip targets ${p.firstHref}`);
+      if (p.actionChips) {
+        /* the action-chip variant (issue #184): the strip is ALL action
+         * chips (no anchors), "All" leads it pressed, and the category
+         * chips behind it are the derived present categories, in order. */
+        assert.deepEqual(present.hrefs, [], `${p.path}: an action-chip strip carries no anchors — the page owns the click and writes the hash itself`);
+        assert.equal(present.targets[0], 'all', `${p.path}: the "All" reset chip leads the strip`);
+        assert.match(present.firstLabel, /^All$/, `${p.path}: the first chip is the "All" reset (found "${present.firstLabel}")`);
+        assert.equal(present.firstPressed, 'true', `${p.path}: the "All" reset is pressed on the default (unscoped) view`);
+        /* the WHOLE chip order, not just the second chip: the page renders
+         * in its CATEGORY_ORDER literal while this list is the data's
+         * first-appearance order, so a mismatch means the two have
+         * diverged (or a data category is missing from CATEGORY_ORDER and
+         * never reaches the strip at all) — the message names both. */
+        assert.deepEqual(
+          present.targets.slice(1),
+          p.cats,
+          `${p.path}: the category chips must be exactly the data\u2019s present categories in order (${p.cats.join(', ')}), found ${present.targets.slice(1).join(', ')} — either the page\u2019s CATEGORY_ORDER literal has diverged from the data\u2019s order, or a data category is missing from it and is silently dropped from the strip`
+        );
+        assert.ok(await page.$(p.firstHref), `${p.path}: the chip's target ${p.firstHref} — the "${p.cats[0]}" section its data-target scopes — does not exist on the page`);
+      } else {
+        assert.equal(present.hrefs[0], p.firstHref, `${p.path}: the first chip targets ${p.firstHref}`);
+      }
 
       // no full reload: the sentinel survives the hash navigation
       await page.evaluate(() => { window.__snSentinel = true; });
-      await page.locator('.section-nav a.chip').first().click();
+      await page.locator(`.section-nav ${chipSel}`).nth(p.actionChips ? 1 : 0).click();
       await page.waitForFunction((href) => window.location.hash === href, p.firstHref);
       await waitForScrollSettle(page);
 
@@ -257,7 +303,7 @@ for (const p of PAGES) {
 
       const singleLine = await page.evaluate(() => {
         const strip = document.querySelector('.section-nav');
-        const chip = strip.querySelector('a.chip');
+        const chip = strip.querySelector('.chip');
         return {
           stripH: strip.offsetHeight,
           chipH: chip.offsetHeight,
