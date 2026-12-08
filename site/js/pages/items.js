@@ -18,9 +18,14 @@
  *      block) + the one-line cross-link to the mechanics page
  *      (charms/curses are excluded by scope — the mechanics page owns
  *      them);
- *   3. the shared .section-nav strip — one chip per rendered category
- *      section, live STREAM counts, deep links to #items-<category>;
- *      it pins under the bar (the measured --items-scroll-clear);
+ *   3. the shared .section-nav strip — issue #184 turned it into the
+ *      page's real FILTER bar: sectionNav's ACTION-chip variant (a
+ *      leading count-less "All" reset — the SHORT label is what keeps
+ *      the eleven chips on ONE row, and only from ≥1111px up; stripItems
+ *      carries the measured widths — then one button.chip[data-target]
+ *      per PRESENT category carrying live SCOPED-stream counts). The page
+ *      owns the click, the aria-pressed sync and the URL. It pins under
+ *      the bar (the measured --items-scroll-clear);
  *   4. one section per PRESENT category (id="items-<category>",
  *      CATEGORY_ORDER — BERRIES LEADS: the issue dedicates a section to
  *      berries and demands the Rogue Hub mechanics be properly
@@ -34,34 +39,50 @@
  *      berry-treats prose AFTER; pokeblocks keeps its blender prose
  *      before and its anatomy prose after.
  *
- * State model (deterministic, test-pinned): state = { query, page }
- * (the version is the global ROGUE.version). The STREAM is the
- * version-scoped records in (category order → data order) filtered by a
- * case-insensitive substring q over each record's haystack — the shared
- * ROGUE.itemsSearchText (search-index.js, loaded before this page):
- * the SAME field union the site-wide palette indexes for items, so the
- * on-page filter, the palette and the card's data-search attribute
- * match exactly the same records. The stream is PAGED at
- * data/site.json items.pageSize (24) — page 1 is the stream's first
- * pageSize records (the berries lead), so a page spans one or more
- * sections; a section whose slice is empty renders its .item-empty
- * state ("No <Label> on this page — N in the list." / "No <Label>
- * match."). Transitions: a query change → page 1; a version toggle →
- * keep the query, clamp the page; a deep link/hash → clear the query,
- * page = the page containing the target. #items-result always counts
- * the FULL filtered stream (never the visible slice): "N items" /
- * "N items match "q"" / "No items match "q"." (curly quotes, house
- * style). Section/subgroup heads + strip chips carry STREAM counts.
+ * State model (deterministic, test-pinned): state = { query, page,
+ * category } (the version is the global ROGUE.version; `category` is the
+ * strip's filter — the string 'all' or one category id, issue #184).
+ * The SCOPED stream is the version-scoped records in (category order →
+ * data order) filtered by a case-insensitive substring q over each
+ * record's haystack — the shared ROGUE.itemsSearchText
+ * (search-index.js, loaded before this page): the SAME field union the
+ * site-wide palette indexes for items, so the on-page filter, the
+ * palette and the card's data-search attribute match exactly the same
+ * records. The category filter then NARROWS that scoped stream into the
+ * PAGED stream (a category narrows the version stream, it never
+ * replaces it), paged at data/site.json items.pageSize (24) — page 1 is
+ * the paged stream's first pageSize records (the berries lead unscoped,
+ * the pressed category's first records under a scope), so a page spans
+ * one or more sections. A section holding records in the SCOPED stream
+ * but none on this page renders NOTHING at all — an empty hidden
+ * #items-<category> shell whose id survives for the deep links
+ * (issue #184: the old slice-empty .item-empty copy printed its own
+ * heading's number and nine of the ten sections printed it on the
+ * default view). Only a STREAM-empty section renders a .item-empty
+ * ("No <Label> match."). The strip's counts and the section heads read
+ * the SCOPED stream, so a scope can never zero the strip. Transitions:
+ * a query change → page 1 (the scope survives); a chip press or a
+ * #items-<category> hash → that scope + page 1; a version toggle →
+ * keep the query AND the scope, clamp the page; a record deep link/hash
+ * → clear the query AND the scope, page = the page containing the
+ * target. #items-result always counts the FULL paged stream (never the
+ * visible slice): "N items" / "N items match "q"" / "No items match
+ * "q"." (curly quotes, house style). Section/subgroup heads + strip
+ * chips carry SCOPED-stream counts.
  *
  * Deep links: #rec-items-<id> — on load the page containing the record
  * is rendered SYNCHRONOUSLY (before the browser's native anchor scroll)
  * so the scroll lands; in-session hashchange re-pages (clearing the
- * query) and el.scrollIntoView()s with NO behavior arg (the motion is
- * CSS-gated per the 120ms/reduced-motion contract) when the card is
- * absent; a record the active version excludes falls back to its
- * category section (documented + tested). #items-<category> sections
- * always render → native scroll; #items-<category>-<subgroup> scrolls
- * natively when on the current page, else falls back to its section.
+ * query AND the category scope) and el.scrollIntoView()s with NO
+ * behavior arg (the motion is CSS-gated per the 120ms/reduced-motion
+ * contract) when the card is absent; a record the active version
+ * excludes falls back to its category section (documented + tested).
+ * #items-<category> IS the category scope (issue #184 — applied BEFORE
+ * the first render, so a shared or reloaded link lands on that
+ * category's page 1 instead of a section with no cards in it); a
+ * #items-<category>-<subgroup> hash takes its category's scope, then
+ * scrolls natively when the block is on the scoped page, else falls
+ * back to its section.
  * ROGUE.itemsNavigate(id) (for the site-wide palette, T5) re-pages +
  * scrolls and returns handled-or-not (a record id the items data does
  * not know at all is not handled).
@@ -106,12 +127,16 @@
 (function () {
   'use strict';
 
-  /* The render order (see the header comment): the DATA's category order
-   * (first appearance in data/items.json — berries first, then
-   * pokeblocks, the nine fixed-vocabulary categories in the order the
-   * data lists them). This order is BOTH the section/strip order and
-   * the stream's category order (the stream is category order → data
-   * order). */
+  /* The render order (see the header comment) — a PAGE LITERAL, not read
+   * from the data: the page's fixed ten-category vocabulary, in the order
+   * the data happens to list it today (berries first, then pokeblocks;
+   * CATEGORY_LABELS below supplies the display labels). It is BOTH the
+   * section/strip order and the stream's category order. KNOWN
+   * FRAGILITY (documented here, deliberately not fixed — it is not
+   * #184's bug): a category added to data/items.json without also being
+   * added to this array never enters `streams` below, so its records are
+   * silently dropped from every stream and no chip or section renders
+   * them. */
   var CATEGORY_ORDER = ['berries', 'pokeblocks', 'consumables', 'held', 'balls', 'training', 'field', 'evolution', 'move-items', 'rogue'];
 
   /* Display labels for the machine category ids. */
@@ -181,9 +206,14 @@
      * renders from; the fallback only guards a malformed site.json). */
     var pageSize = (site.items && site.items.pageSize > 0 ? site.items.pageSize : 24);
 
-    /* The state model (see the header): query + page — the version is
-     * the global ROGUE.version. */
-    var state = { query: '', page: 1 };
+    /* The state model (see the header): query + page + category — the
+     * version is the global ROGUE.version. `category` is the strip's
+     * filter (issue #184): the string 'all' or one CATEGORY_ORDER id —
+     * 'all' and never null so the chip's data-target and state.category
+     * are the SAME string (the pressed sync is then one equality, the
+     * pokedex region-chip shape), and 'all' can never collide with a
+     * category id (the fixed ten-category vocabulary has none). */
+    var state = { query: '', page: 1, category: 'all' };
 
     /* record id → record (version-INDEPENDENT — the deep-link
      * fallbacks need a record even when the active version excludes
@@ -221,15 +251,33 @@
       streams[v] = out;
     });
 
-    /** The active stream: the version-scoped records, case-insensitive
-     *  substring q over the haystack (the contract's shared-haystack
-     *  filter). */
-    function currentStream() {
+    /** The SCOPED stream — the version-scoped records (the version scope
+     *  is applied HERE and is never bypassed), case-insensitive substring
+     *  q over the haystack (the contract's shared-haystack filter). The
+     *  strip's counts and the section heads read THIS stream, never the
+     *  category-scoped one: count[cat] over (all ∩ query) is identical to
+     *  count[cat] over (cat ∩ query), so the visible head and its chip
+     *  always agree — one code path, no divergence, and a scope can never
+     *  zero the strip (it would stop being an index). */
+    function scopedStream() {
       var base = streams[ROGUE.version] || [];
       var q = String(state.query).trim().toLowerCase();
       if (!q) return base;
       return base.filter(function (r) {
         return hayById[r.id].indexOf(q) !== -1;
+      });
+    }
+
+    /** The active stream — the PAGING unit: the scoped stream narrowed by
+     *  state.category (issue #184 — the strip's chips are category
+     *  FILTERS, so a category narrows the version stream, it never
+     *  replaces it, and "page 1" is page 1 of the whole list when no chip
+     *  is pressed and page 1 of that category when one is). */
+    function currentStream() {
+      var base = scopedStream();
+      if (state.category === 'all') return base;
+      return base.filter(function (r) {
+        return r.category === state.category;
       });
     }
 
@@ -291,10 +339,48 @@
       );
     }
 
-    /** The strip's chip list (one per category PRESENT under the
-     *  active version — the set is version-scoped, never query-scoped,
-     *  so a query wiping a category keeps its chip at count 0) with
-     *  per-category STREAM counts. */
+    /** The strip's chip list (issue #184 — the chips are category
+     *  FILTERS, so they take sectionNav's ACTION-chip variant: a leading
+     *  "All" reset carrying NO count, then one chip per category PRESENT
+     *  under the active version (the set is version-scoped, never
+     *  query-scoped, so a query wiping a category keeps its chip at count
+     *  0) with the SCOPED stream's counts. Each chip's `target` is the
+     *  state.category vocabulary ('all' or a category id) — what the
+     *  pressed sync compares — and the page owns the click and the URL
+     *  (bindStrip / applyCategory / syncHash).
+     *
+     *  The reset's label is the SHORT one on purpose, and the margin is
+     *  MEASURED thin: the eleven chips need 1062.91px (the reset chip
+     *  alone 43.69px) against a container of --container (1120px) minus
+     *  2 × --gutter (24px) = 1072px — a width this page reaches only at
+     *  ≥1120px (1062px at 1110, 1052 at 1100, 1032 at 1080), i.e. 9.09px
+     *  of headroom. "All items" would need 1106.25px (+43.34px) and
+     *  "All regions" 1120.70px, so either wraps the strip to two rows at
+     *  EVERY desktop width measured (1440/1280/1120/1111).
+     *
+     *  ONE ROW THEREFORE HOLDS ONLY AT ≥1111px (container 1063.00 ≥
+     *  1062.91). Below it the strip is two rows (83px), and three rows
+     *  in 561–601px (116px — the ≤560px single-line nowrap rule does not
+     *  apply yet). The PRE-PR strip's ten chips need 1013.22px and held
+     *  one row down to 1062px, so 1062–1110px IS A REGRESSION THIS PR
+     *  INTRODUCES (one row → two, 49px → 83px, --items-section-clear
+     *  286px → 320px), and 561–601px goes two → three rows (320px →
+     *  353px); 1024/768/620 were already two rows on both builds. All of
+     *  it measured against a pristine `git archive HEAD` build. No
+     *  flex-wrap / overflow-x fix here (out of scope — a disclosed
+     *  follow-up), and it is NOT occlusion: setBrowseTop MEASURES
+     *  strip.offsetHeight, so the clearance tracks the row count
+     *  (--items-scroll-clear 237px + 49/83/116px = the 286/320/353px
+     *  measured), i.e. the section's scroll-margin-top EQUALS the pinned
+     *  strip's bottom edge — nothing is clipped — and scrollWidth −
+     *  clientWidth is 0 at every width measured. The cost is
+     *  pinned-chrome height, nothing else.
+     *
+     *  "All" is also the house precedent — .dex-filter__btn[data-region=
+     *  "all"] (pokedex.js:1244) reads "All", not "All regions" — but it
+     *  IS new user-facing copy ON THIS PAGE: the pre-PR strip was ten
+     *  category chips and no reset at all, so "the short label adds no
+     *  new wording" is true site-wide and false here. */
     function stripItems(stream) {
       var counts = {};
       stream.forEach(function (r) {
@@ -304,9 +390,9 @@
       (streams[ROGUE.version] || []).forEach(function (r) {
         present[r.category] = true;
       });
-      var items = [];
+      var items = [{ id: 'items-all', label: 'All', target: 'all' }];
       CATEGORY_ORDER.forEach(function (cat) {
-        if (present[cat]) items.push({ id: 'items-' + cat, label: CATEGORY_LABELS[cat] || cat, count: counts[cat] || 0 });
+        if (present[cat]) items.push({ id: 'items-' + cat, label: CATEGORY_LABELS[cat] || cat, count: counts[cat] || 0, target: cat });
       });
       return items;
     }
@@ -536,8 +622,8 @@
      *  its h2 head (label + the live STREAM count — the [data-count]
      *  key is the section-scoped id) and a grid of the subgroup's PAGE
      *  SLICE. Only subgroups with a card on the current page render —
-     *  a slice-less section renders its .item-empty instead (the
-     *  head's stream count still tells where the rest are). */
+     *  a slice-empty section renders nothing at all (an empty hidden
+     *  shell — see sectionRender). */
     function subgroupHtml(cat, catStream, catSlice) {
       var counts = {};
       catStream.forEach(function (r) {
@@ -573,16 +659,32 @@
       return out;
     }
 
-    /** The section's inner (head + body) — head count = the category's
-     *  STREAM count. The body, when the page slice is non-empty: the
-     *  category's prose (own ids) around the subgroup blocks —
-     *  berries: the .item-mech row + berry-field BEFORE, the
-     *  .item-potions unit + berry-treats AFTER; pokeblocks: the
-     *  blender prose BEFORE, the anatomy prose AFTER. A slice-empty
-     *  section renders the .item-empty states (slice-empty: "No
-     *  <Label> on this page — N in the list."; stream-empty: "No
-     *  <Label> match."). */
-    function sectionInner(cat, stream, slice) {
+    /** ONE section's render, decided ONCE per category per render:
+     *  `hidden` (the empty-shell flag) and `inner` (the section's head +
+     *  body — empty when hidden). Folding the pair together is what keeps
+     *  `renderAll` and `update` from ever disagreeing about a section's
+     *  state — both read the SAME object instead of each re-deriving the
+     *  predicate — and it settles the slice/stream membership in one pass
+     *  each rather than two.
+     *
+     *  `hidden`: the section holds records in the SCOPED stream but NONE
+     *  on this page (issue #184 — the slice-empty dead end is DELETED: it
+     *  contradicted its own heading by printing the same number, and nine
+     *  of the ten sections printed it on the default view). The
+     *  #items-<category> id SURVIVES (the palette's section fallback and
+     *  this page's own fallbacks read it by id, and the DOM's ten-section
+     *  count is unchanged); `hidden` already takes the shell out of the
+     *  a11y tree and the tab order, so it carries NO aria-hidden. A
+     *  section with NOTHING in the stream is NOT hidden — it renders the
+     *  .item-empty stream-empty state.
+     *
+     *  `inner`: head count = the category's SCOPED-stream count; the body,
+     *  when the page slice is non-empty, is the category's prose (own ids)
+     *  around the subgroup blocks — berries: the .item-mech row +
+     *  berry-field BEFORE, the .item-potions unit + berry-treats AFTER;
+     *  pokeblocks: the blender prose BEFORE, the anatomy prose AFTER. A
+     *  stream-empty section renders "No <Label> match." */
+    function sectionRender(cat, stream, slice) {
       var label = CATEGORY_LABELS[cat] || cat;
       var catStream = stream.filter(function (r) {
         return r.category === cat;
@@ -590,6 +692,7 @@
       var catSlice = slice.filter(function (r) {
         return r.category === cat;
       });
+      if (!catSlice.length && catStream.length) return { hidden: true, inner: '' };
       var body;
       if (catSlice.length) {
         body = '';
@@ -608,33 +711,39 @@
         } else if (cat === 'pokeblocks') {
           body += proseBlockHtml(proseById('pokeblock-anatomy'));
         }
-      } else if (catStream.length) {
-        body = '<p class="item-empty">No ' + label + ' on this page \u2014 ' + catStream.length + ' in the list.</p>';
       } else {
         body = '<p class="item-empty">No ' + label + ' match.</p>';
       }
-      return (
-        '<div class="section__head"><h2>' +
-        label +
-        ' <span class="item-section__count" data-count="items-' +
-        ROGUE.esc(cat) +
-        '">' +
-        catStream.length +
-        '</span></h2></div>' +
-        '<div class="section__body">' +
-        body +
-        '</div>'
-      );
+      return {
+        hidden: false,
+        inner:
+          '<div class="section__head"><h2>' +
+          label +
+          ' <span class="item-section__count" data-count="items-' +
+          ROGUE.esc(cat) +
+          '">' +
+          catStream.length +
+          '</span></h2></div>' +
+          '<div class="section__body">' +
+          body +
+          '</div>',
+      };
     }
 
+    /** The section shell — the id survives in every state (see
+     *  sectionRender); the hidden ATTRIBUTE is what marks a slice-empty
+     *  one. */
     function sectionHtml(cat, stream, slice) {
+      var s = sectionRender(cat, stream, slice);
       return (
         '<section class="section item-section" id="items-' +
         ROGUE.esc(cat) +
         '" data-category="' +
         ROGUE.esc(cat) +
-        '">' +
-        sectionInner(cat, stream, slice) +
+        '"' +
+        (s.hidden ? ' hidden' : '') +
+        '>' +
+        s.inner +
         '</section>'
       );
     }
@@ -669,6 +778,10 @@
     function renderAll() {
       var main = document.querySelector('main');
       if (!main) return;
+      /* two streams, one scope: `scope` feeds the strip's counts, the
+       * section heads and the hidden shells; `stream` (scope ∩ category)
+       * is what gets paged, sliced and counted in the result line. */
+      var scope = scopedStream();
       var stream = currentStream();
       var pages = pagesOf(stream);
       clampPage(pages);
@@ -676,12 +789,13 @@
       var html = '<h1>' + ROGUE.esc((site.pages && site.pages.items && site.pages.items.title) || 'Items') + '</h1>';
       html += browseBarHtml(stream, pages);
       html += introHtml();
-      /* The section strip (issue #98): one chip per PRESENT category,
-       * live STREAM counts, deep links to #items-<category>. It pins
-       * under the sticky bar (the measured --items-scroll-clear). */
-      html += ROGUE.sectionNav(stripItems(stream), 'Item categories');
+      /* The section strip (issue #98): the "All" reset + one ACTION chip
+       * per PRESENT category (issue #184 — the chips are category
+       * filters), live SCOPED-stream counts. It pins under the sticky bar
+       * (the measured --items-scroll-clear). */
+      html += ROGUE.sectionNav(stripItems(scope), 'Item categories');
       CATEGORY_ORDER.forEach(function (cat) {
-        html += sectionHtml(cat, stream, slice);
+        html += sectionHtml(cat, scope, slice);
       });
       main.innerHTML = html;
       /* measure the sticky offsets BEFORE anything scrolls (a
@@ -689,6 +803,9 @@
        * measured clearances). */
       setBrowseTop();
       bindAll();
+      /* the chips' pressed state, in the SAME synchronous task as the
+       * markup above — the pressed chip can never flash unpressed. */
+      syncStrip();
     }
 
     /** The partial refresh (query change / page change): the stream
@@ -696,19 +813,26 @@
      *  line + pager follow — the bar (and its focused input) is
      *  untouched, so a keystroke never loses focus. */
     function update() {
+      var scope = scopedStream();
       var stream = currentStream();
       var pages = pagesOf(stream);
       clampPage(pages);
       var slice = pageSlice(stream);
       CATEGORY_ORDER.forEach(function (cat) {
         var el = document.getElementById('items-' + cat);
-        if (el) el.innerHTML = sectionInner(cat, stream, slice);
+        if (!el) return;
+        /* the shell's hidden state and its inner follow the SAME decision
+         * (a section that loses its last card on this page becomes an empty
+         * shell — the id survives, the head does not render). */
+        var s = sectionRender(cat, scope, slice);
+        el.innerHTML = s.inner;
+        el.hidden = s.hidden;
       });
       /* the strip chip counts + the section head counts share the
-       * [data-count="items-<cat>"] key — one pass keeps both in step
-       * with the stream (the quests pattern). */
+       * [data-count="items-<cat>"] key — one pass over the SCOPED stream
+       * keeps both in step (a category scope must not zero the strip). */
       var counts = {};
-      stream.forEach(function (r) {
+      scope.forEach(function (r) {
         counts[r.category] = (counts[r.category] || 0) + 1;
       });
       CATEGORY_ORDER.forEach(function (cat) {
@@ -724,6 +848,7 @@
         bindPager(pager);
       }
       setBrowseTop();
+      syncStrip();
     }
 
     /** The pager's re-bound buttons (pagerInner swaps them on every
@@ -741,6 +866,99 @@
       });
     }
 
+    /** The strip chips' pressed state follows state.category. sectionNav's
+     *  action-chip variant emits no aria-pressed (render.js) and the other
+     *  nine strip pages keep anchors, so the page OWNS it — the comparison
+     *  is one equality because the chip's data-target and state.category
+     *  are the same string (the pokedex updateBrowse region-chip sync's
+     *  shape). Called at the end of renderAll (the same synchronous task
+     *  as the markup → no flash) and at the end of update. */
+    function syncStrip() {
+      var strip = document.querySelector('.section-nav');
+      if (!strip) return;
+      strip.querySelectorAll('button.chip').forEach(function (btn) {
+        btn.setAttribute('aria-pressed', String(btn.getAttribute('data-target') === state.category));
+      });
+    }
+
+    /** The strip's chips are FILTERS, so the page owns the click: ONE
+     *  delegated listener on the strip (the strip's own markup is never
+     *  swapped by update(), so focus and the pressed state survive a chip
+     *  click; renderAll replaces the node, so it is re-bound per render).
+     *  A click on the count span inside a chip resolves to its button. */
+    function bindStrip() {
+      var strip = document.querySelector('.section-nav');
+      if (!strip) return;
+      strip.addEventListener('click', function (ev) {
+        var btn = ev.target && ev.target.closest ? ev.target.closest('button.chip[data-target]') : null;
+        if (!btn || !strip.contains(btn)) return;
+        applyCategory(btn.getAttribute('data-target'));
+      });
+    }
+
+    /** Keep the URL's #items-<category> hash in step with state.category
+     *  (issue #184 — "All" is NO category hash, the page's own convention,
+     *  so the scope is shareable and reload-stable without a new URL
+     *  vocabulary). `force` selects WHO is asking, and only the record
+     *  path is restricted:
+     *  - the RECORD path (force omitted — navigateToRecord) writes nothing
+     *    unless the current hash is already an items-hash, so a
+     *    #rec-items-<id> hash is never rewritten (a same-page record jump
+     *    must not rewrite the URL — PINNED by test/ui/items.test.mjs (n),
+     *    which fails `actual: '' / expected: '#rec-items-<id>'` if this
+     *    guard is deleted; the search suites do NOT pin it — measured: both
+     *    stay green with the guard gone) and a stale #items-<cat> is
+     *    stripped (pinned by test (p));
+     *  - the FILTER path (force — applyCategory) writes UNCONDITIONALLY:
+     *    an explicit chip press is the reader stating what they are
+     *    looking at, so the URL must follow it even when they land on top
+     *    of a #rec-items-<id> deep link. Leaving that hash in place would
+     *    make the URL claim a record the view no longer shows and a reload
+     *    would silently discard the pressed filter — the same defect class
+     *    #184 was filed for, and a regression on the pre-PR strip, whose
+     *    chips were <a href="#items-<category>"> so the hash always
+     *    followed the view.
+     *  A hash already in step is left alone either way. replaceState, never
+     *  pushState: the scope is a VIEW state, not a navigation — the history
+     *  stack is untouched and no hashchange re-enters applyCategory.
+     *  try/catch because file:// contexts throw (version.js writeUrl's
+     *  guard), and it runs AFTER the state change so a throw can never
+     *  desync the view. */
+    function syncHash(force) {
+      var h = String(window.location.hash || '').replace(/^#/, '');
+      var want = state.category === 'all' ? '' : 'items-' + state.category;
+      if (h === want) return;
+      if (!force && h && !/^items-/.test(h)) return;
+      try {
+        window.history.replaceState(window.history.state, '', window.location.pathname + window.location.search + (want ? '#' + want : ''));
+      } catch (e) {
+        // best effort — some contexts (file://) disallow history rewrites
+      }
+    }
+
+    /** Apply a category scope — the single transition both a chip click
+     *  and a #items-<category> hash land on: scope → page 1 → re-render
+     *  (update carries the hidden shells, the counts and the pressed
+     *  sync) → the URL in step → the section scrolled in below the pinned
+     *  bar + strip ("All" instead returns the reader to the top).
+     *  The page reset is a CONSEQUENCE of the scope, never a fix on its
+     *  own (an unscoped page 1 is 24 berries). No `behavior` arg on any
+     *  scroll — the motion is CSS-gated. The URL write is FORCED: a chip
+     *  press always leaves the hash claiming this scope, including over a
+     *  #rec-items-<id> deep link (syncHash's contract). */
+    function applyCategory(cat) {
+      state.category = cat;
+      state.page = 1;
+      update();
+      syncHash(true);
+      if (cat === 'all') {
+        window.scrollTo(0, 0);
+        return;
+      }
+      var sec = document.getElementById('items-' + cat);
+      if (sec) sec.scrollIntoView();
+    }
+
     function bindAll() {
       var input = document.getElementById('items-search');
       if (input) {
@@ -752,6 +970,7 @@
         });
       }
       bindPager(document.getElementById('items-pager'));
+      bindStrip();
     }
 
     /** The sticky geometry (the pokedex setBrowseTop pattern —
@@ -816,8 +1035,15 @@
       var input = document.getElementById('items-search');
       if (input && input.value !== '') input.value = '';
       state.query = '';
+      /* the record path LEAVES the category scope: the deep link reads the
+       * WHOLE stream (the palette's page-of-N pin stays byte-identical),
+       * and the UNFORCED syncHash strips a stale #items-<cat> so the URL
+       * can never claim a scope the view does not have — a #rec-items-<id>
+       * hash is left exactly as the reader/palette put it there. */
+      state.category = 'all';
       state.page = Math.floor(idx / pageSize) + 1;
       update();
+      syncHash();
       var el = document.getElementById(ROGUE.recId('items', id));
       if (!el) return false;
       el.scrollIntoView();
@@ -827,11 +1053,16 @@
 
     /* A #rec-items-<id> hash with the card ABSENT re-pages (the query
      * clears) and scrolls — the native anchor scroll already fired and
-     * found nothing; a #items-<cat>-<subgroup> hash whose subgroup is
-     * not on the current page falls back to its section; #items-<cat>
-     * and present targets are left to the native scroll (the sections
-     * always render, the subgroups render whenever their slice is
-     * non-empty). The URL hash is never written. */
+     * found nothing; a #items-<cat> hash IS the category scope (issue
+     * #184 — the same transition a chip click runs, so a shared or
+     * reloaded link lands on the category's page 1 instead of a section
+     * with no cards in it); a #items-<cat>-<subgroup> hash takes that
+     * category's scope and then falls back to its section when the block
+     * is not on the scoped page. The URL is written by the FILTER path
+     * only (applyCategory → syncHash(true)): a hash that already carries
+     * the scope is never rewritten. The RECORD path is the one exception —
+     * its unforced syncHash strips a stale #items-<cat> and otherwise
+     * leaves a #rec-items-<id> hash exactly as it is. */
     window.addEventListener('hashchange', function () {
       var h = String(window.location.hash || '').replace(/^#/, '');
       if (!h) return;
@@ -842,26 +1073,39 @@
         return;
       }
       var cat = hashCategory(h);
-      if (cat && h !== 'items-' + cat) {
-        var sg = document.getElementById(h);
-        if (!sg) {
-          var sec = document.getElementById('items-' + cat);
-          if (sec) sec.scrollIntoView();
-        }
+      if (!cat) return;
+      if (h === 'items-' + cat) {
+        applyCategory(cat);
+        return;
+      }
+      /* the subgroup hash: the scope follows its category, the URL keeps
+       * the deeper anchor (the reader is standing on it) and the section
+       * fallback stays. */
+      state.category = cat;
+      state.page = 1;
+      update();
+      if (!document.getElementById(h)) {
+        var sec = document.getElementById('items-' + cat);
+        if (sec) sec.scrollIntoView();
       }
     });
 
     /* A load-time #rec-items-<id> hash must have its page rendered
      * SYNCHRONOUSLY (before the browser's native anchor scroll): the
-     * query clears and the page becomes the one containing the record
-     * — a record the active version excludes keeps page 1 and falls
-     * back to its category section after the first render. */
+     * query clears, the category scope clears (a record deep link reads
+     * the whole stream) and the page becomes the one containing the
+     * record — a record the active version excludes keeps page 1 and
+     * falls back to its category section after the first render. A
+     * #items-<category> hash applies its scope BEFORE renderAll, so the
+     * first paint is already that category's page 1 (reload- and
+     * share-stable, no click needed). */
     var hash = String(window.location.hash || '').replace(/^#/, '');
     var loadFallback = null;
     if (hash.indexOf('rec-items-') === 0) {
       var loadRec = byId[hash.slice('rec-items-'.length)];
       if (loadRec) {
         state.query = '';
+        state.category = 'all';
         var loadIdx = (streams[ROGUE.version] || []).indexOf(loadRec);
         if (loadIdx === -1) {
           loadFallback = 'items-' + loadRec.category;
@@ -869,6 +1113,9 @@
           state.page = Math.floor(loadIdx / pageSize) + 1;
         }
       }
+    } else {
+      var loadCat = hashCategory(hash);
+      if (loadCat) state.category = loadCat;
     }
 
     /* The header is two rows at every width (issue #90) and so is the

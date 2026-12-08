@@ -97,7 +97,7 @@
     "pageSize": 24
   },
   "items": {
-    "_comment": "Items page (site/items.html): the site's item page size — the single source the sticky browse bar's pager renders from (read via ROGUE.site().items.pageSize by site/js/pages/items.js). It pages the WHOLE version-scoped item stream (all present categories in the page's fixed order, berries leading) — page 1 is the stream's first pageSize records, never per-section pages.",
+    "_comment": "Items page (site/items.html): the site's item page size — the single source the sticky browse bar's pager renders from (read via ROGUE.site().items.pageSize by site/js/pages/items.js). It pages the page's CURRENT STREAM — the version-scoped records in the page's fixed category order (berries leading), narrowed by the active category chip (issue #184 — the strip's chips are FILTERS, so page 1 is page 1 of the whole list when no chip is pressed and page 1 of that category when one is) and by the search query. Page 1 is always the stream's first pageSize records — never per-section pages.",
     "pageSize": 24
   },
   "search": {
