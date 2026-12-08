@@ -8,10 +8,10 @@
  *     (up to 292 rows on Mew), and
  *   - the species detail carries its own .section-nav strip — one
  *     <button type="button" class="chip" data-target="dex-f-…"> action
- *     chip per PRESENT section in body order (Base stats, Abilities,
- *     [Evolutions], [Forms], Moves, Included in, [Ride], [Notes]),
- *     jumped by ONE delegated scrollIntoView() that NEVER writes the
- *     hash (the detail's contract is #rec-pokedex-<id>; any other hash
+ *     chip per PRESENT section in body order (Type matchups, Base stats,
+ *     Abilities, [Evolutions], [Forms], Moves, Included in, [Ride],
+ *     [Notes]), jumped by ONE delegated scrollIntoView() that NEVER writes
+ *     the hash (the detail's contract is #rec-pokedex-<id>; any other hash
  *     drops back to the overview).
  *
  * Selection: the detail strip is selected as
@@ -112,9 +112,13 @@ const evoFieldRenders = (version) => {
 };
 
 /** The detail strip's expected chips for a version: in body order,
- *  guarded exactly as the record's fields. */
+ *  guarded exactly as the record's fields. Type matchups (issue #179) is
+ *  UNCONDITIONAL and FIRST — the readout field is the detail's first field
+ *  in every build, degenerate chart included, so its chip never falls out
+ *  of the derivation. */
 const expectedChips = (version) => {
   const chips = [
+    { target: 'dex-f-matchups', label: 'Type matchups' },
     { target: 'dex-f-stats', label: 'Base stats' },
     { target: 'dex-f-abilities', label: 'Abilities' },
   ];
