@@ -204,12 +204,13 @@
  * The static <img> stays in the box as the no-WebGL / texture-failure
  * fallback (no layout shift either way).
  *
- * The issue-#100 analytics visualisations (PR 4b) — two hand-rolled
- * inline-SVG charts (ES5 string-built, viewBox + width:100%, STATIC —
- * no animation or transitions, trivially reduced-motion-safe), both
- * event-delegated (a couple of listeners on the chart container, data-
- * attributes read off the event target — never one listener per
- * element), both tokens-only (DESIGN.md §6 documents the ramps):
+ * The issue-#100 analytics visualisations (PR 4b) and the issue-#179
+ * type-matchup rework that replaced that PR's second chart — ES5
+ * string-built, STATIC (no animation or transitions, trivially
+ * reduced-motion-safe), the pointer work event-delegated (a couple of
+ * listeners on the container, data-attributes read off the event target —
+ * never one listener per element), tokens-only (DESIGN.md §6 documents
+ * both):
  *   A. the stat radar (.dex-radar) under the detail's stat bars: a
  *      6-axis spider (hp/atk/def/spa/spd/spe, normalized to 255 like
  *      the bars), the selected species' polygon in --color-emerald
@@ -223,29 +224,42 @@
  *      caption "<stat>: <value>[ vs <compare value>]" (values
  *      version-scoped through dexVariant()); the caption shows the
  *      last axis read (a tap must persist — no pointerleave clearing).
- *   B. the type matchup heatmap (.dex-typechart) — a new overview
- *      section AFTER the prose blocks (the 7th .section-nav chip):
- *      an N×N grid of the ACTIVE version's standard types (EX 18 / 
- *      Vanilla 17, derived from the top-level typeChart at render
- *      time, never hardcoded), attacker rows × defender columns, cells
- *      binned by the chart's four values {0, 0.5, 1, 2} into the
- *      four-token dark→light ramp (×0 --color-surface, ×0.5
- *      --color-raised, ×1 --color-line, ×2 --color-muted). Two
- *      delegated listeners on the SVG: pointerover/tap a cell → the
- *      mono caption "<att> → <def>: ×<value>"; a pointerover on a
- *      defender column header previews the column caption ("<def>: 
- *      ×2: … · ×0: …") and a click pins/unpins it (gold band + the
- *      caption persist). The species select (default "None", the
- *      active dex) highlights the species' own type rows (emerald
- *      bands) and computes the viability prose's coverage metric as
- *      TWO mono lines using the dual-type PRODUCT rule (mult(d) =
- *      ∏ chart[t][d] over the species' types): "hits
- *      super-effective: n/N" (defenders with product ≥ 2) and
- *      "at-or-below-neutral: n/N" (product ≤ 1), N = the active
- *      build's standard-type count. A column pin and a species
- *      selection are mutually exclusive. At ≤560px the wrapper
- *      block-scrolls horizontally (min-width 480px — the .table
- *      pattern) so the page never overflows.
+ *   B. the type matchup readout (.dex-match, issue #179) — the answer to
+ *      "what does this Pokémon hit for, and what hits it for?", ONE pair of
+ *      value functions + ONE grouping/thesis renderer serving TWO surfaces:
+ *      the per-species FIELD (#dex-f-matchups — the FIRST field of every
+ *      detail, so the answer travels with the Pokémon instead of vanishing
+ *      when one opens) and the overview LENS (#dex-typechart — the public
+ *      anchor / deep link / overview-strip target, KEPT but moved up to sit
+ *      right after the browse grid and before the prose blocks). The lens is
+ *      the same readout with the subject set to one type, chosen from the
+ *      active build's 18 aria-pressed button.chip chips (17 under Vanilla)
+ *      instead of the deleted 1026-option species <select>; picking one swaps
+ *      only the thesis + panes, so the button row (and its focus) survives.
+ *      TWO rules, and each pane's note says which is which — the asymmetry
+ *      is the feature's whole teaching value:
+ *        - OFFENCE ("What it hits for") = BEST of its own types. A move
+ *          carries ONE type, so the strongest own-type move decides and it
+ *          tops out at ×2 (issue #150's law, unchanged).
+ *        - DEFENCE ("What hits it") = PRODUCT over its DISTINCT types.
+ *          Incoming damage genuinely multiplies, so a dual type reaches
+ *          ×4 / ×0.25 / ×0. A mono type is NEVER squared: the product runs
+ *          over distinct types, which makes a single-type read exactly the
+ *          plain chart column.
+ *      Every chart read goes through the two single-source gates
+ *      activeTypeChart() + typeOptions() (EX 18 / Vanilla 17 standard types,
+ *      Mystery/Stellar stripped), so a live toggle re-renders both surfaces.
+ *      WHY THE GRID WENT: the section this replaced was a 324-cell inline-SVG
+ *      heatmap whose multiplier lived in a four-step single-hue fill (1.15:1
+ *      between two adjacent steps), with colour as the ONLY carrier, parked
+ *      80–90% down the page where it disappeared the instant a species
+ *      opened. Restyling the cells would have left the IA wrong, so the grid
+ *      is DELETED outright — its geometry table, its axis abbreviations, its
+ *      offensive-only coverage metric, the 1026-option species select and its
+ *      whole CSS block (480px floor + scroll container included). The same
+ *      pixels now carry words, the sanctioned .chip--<type> fills and a mono
+ *      ×n beside every type: the NUMBER is the encoding and colour carries
+ *      identity only, which is honest at 360px with no scroll container.
  */
 (function () {
   'use strict';
@@ -328,7 +342,8 @@
      * top-level typeChart — the same reset rule as the variant) and
      * `sort` (a "<key>-asc|desc" SORT_KEYS entry — version-independent,
      * so it never resets; "dexnum-asc" is the data order, which keeps
-     * the default view byte-identical). */
+     * the default view byte-identical). The issue-#179 overview lens keeps
+     * its own subject in `tcType` (below). */
     var state = {
       query: '',
       region: 'all',
@@ -337,16 +352,20 @@
       sort: 'dexnum-asc',
       page: 1,
       selection: null,
-      /* The issue-#100 visualisation selections (PR 4b): the radar's
-       * compare species (a record id) and the typechart's species
-       * highlight (a record id) + pinned defender column (a type
-       * name). All three survive re-renders like the filters above,
-       * and all three reset when the active build no longer offers
-       * the selection (an EX-only record under Vanilla, a Fairy
-       * column under Vanilla) — the variant/type-filter reset rule. */
+      /* The issue-#100 visualisation selection (PR 4b): the radar's compare
+       * species (a record id). It survives re-renders like the filters above
+       * and resets when the active build no longer offers it (an EX-only
+       * record under Vanilla) — the variant/type-filter reset rule. */
       radarCompare: null,
-      tcSpecies: null,
-      tcCol: null
+      /* The issue-#179 overview lens's subject (a type name from
+       * typeOptions(); '' = never picked). It is read ONLY through
+       * activeLensType(), which falls back to typeOptions()[0] whenever the
+       * stored type is absent from the active build — so no re-render can
+       * leave the lens pointing at a type the chart lacks. The onChange
+       * reset clears it for the same reason the radar compare clears: a
+       * version toggle re-renders the whole view, and the lens opening on
+       * the new build's first type is that view's own default. */
+      tcType: ''
     };
 
     /* The lowercased on-page search haystack per record, precomputed
@@ -576,9 +595,10 @@
      * The ACTIVE build's typeChart object ({types, mult}): the
      * diff-only `typeChart.vanilla` overlay under Vanilla, else the
      * EX chart — null when the data lacks a usable chart. Every
-     * chart read in this page goes through here (the heatmap, the
-     * coverage metric, the filter options), so the version scoping
-     * has exactly one source.
+     * chart read in this page goes through here (the filter options,
+     * the readout's offence/defence maps via offenseValues /
+     * defenseValues, the lens's type list), so the version scoping has
+     * exactly one source.
      */
     function activeTypeChart() {
       var tc = data.typeChart;
@@ -622,6 +642,421 @@
         out.sort();
       }
       return out;
+    }
+
+    /**
+     * The issue-#179 overview lens's subject type — the THIRD single-source
+     * gate, beside activeTypeChart() + typeOptions() above: the stored
+     * selection when the active build offers it, else the first standard
+     * type. That fallback is what makes the lens total: a version toggle to
+     * a build lacking the selection (Fairy under Vanilla) or a fresh load
+     * (state.tcType === '') both resolve to a type the chart really has, so
+     * no caller has to guard and the lens can never read a phantom row.
+     */
+    function activeLensType() {
+      var std = typeOptions();
+      return std.indexOf(state.tcType) !== -1 ? state.tcType : std[0];
+    }
+
+    /* --- issue #179: the type-matchup readout -------------------------------
+     * ONE pair of value functions + ONE grouping renderer + ONE thesis
+     * renderer serve every matchup surface on the site: the per-species
+     * detail field (`#dex-f-matchups`, below) and the overview lens (the
+     * same readout with the subject set to one type). Every chart read goes
+     * through the two single-source gates above — activeTypeChart() +
+     * typeOptions() — so the Vanilla overlay can never leak. */
+
+    /* The component's copy (C1): the field/section label, the two pane
+     * heads, the rule notes and the degenerate line. `\u2014` is an em dash,
+     * `\u00D7` a multiplication sign; the pane wording is DIRECTION-CORRECT
+     * and must not be "harmonised" — the offence pane says Resisted (the
+     * target resists), the defence pane says Resists (the subject resists),
+     * and likewise Super-effective vs Weak. */
+    var MATCH_COPY = {
+      label: 'Type matchups',
+      offHead: 'What it hits for',
+      defHead: 'What hits it',
+      offNote: 'Best of its own types \u2014 a move carries one type, so the strongest of them decides, never the product.',
+      defNote: 'Both types multiply \u2014 a move that hits one for \u00D72 and the other for \u00D72 lands for \u00D74.',
+      singleNote: 'One type only \u2014 every row reads that type\u0027s own multiplier.',
+      /* the lens's two notes — the SAME readout, but the subject is a type
+       * rather than a species, so the note names it ({Type} is filled by
+       * lensNote()). These strings are the overview's only prose, and this is
+       * the ONLY prose the section owns, so they must stay CLEAR OF every
+       * word the search palette's counts are pinned on — pikachu, turtwig,
+       * thunderbolt, mega, spring, the final run, pokabbie, victory lap
+       * (test/pokedex-typechart.test.mjs guards the list; the pokedex.html
+       * row counts in test/ui/search.test.mjs break on a new hit). A note is
+       * rendered on every page load, so one slipped word would silently move
+       * a pinned count. */
+      lensGroup: 'Choose a type',
+      lensOffNote: 'A {Type} move\u0027s multiplier against each type.',
+      lensDefNote: 'Every type\u0027s multiplier against a {Type} type.',
+      empty: 'No type matchup data.'
+    };
+
+    /** Fills a MATCH_COPY note's {Type} slot (split/join, not replace — a
+     *  type name can never be read as a $-pattern). */
+    function lensNote(template, type) {
+      return template.split('{Type}').join(type);
+    }
+
+    /* The bin table — the readout's single source of bin semantics for BOTH
+     * panes. Array order IS render order; an empty bin renders no heading at
+     * all (a dead "No effect 0" heading is the old ramp's tell).
+     *
+     * A bin is a SIGNIFICANCE CLASS of the multiplier relative to its two
+     * pivots — 1 (neutral) and 0 (no effect) — NOT a rung on a ladder of the
+     * values a pane can reach: the defensive PRODUCT rule reaches six values
+     * {0, 0.25, 0.5, 1, 2, 4} while a group is always one of these four, so
+     * `v` is read as a pivot TEST by matchInBin() (>1 / ===1 / 0<v<1 / ===0 —
+     * note the sub-neutral case excludes 0, or the immunity bin below it
+     * would render twice). That is what puts \u00D74 AND \u00D72 in Weak, \u00D70.25 AND
+     * \u00D70.5 in Resists and leaves \u00D71 alone in Neutral. The two tables share
+     * the rungs and differ only in their labels. */
+    var MATCH_BINS = {
+      off: [
+        { v: 2, label: 'Super-effective' },
+        { v: 1, label: 'Neutral' },
+        { v: 0.5, label: 'Resisted' },
+        { v: 0, label: 'No effect' }
+      ],
+      def: [
+        { v: 2, label: 'Weak' },
+        { v: 1, label: 'Neutral' },
+        { v: 0.5, label: 'Resists' },
+        { v: 0, label: 'Immune' }
+      ]
+    };
+
+    /** Does this multiplier fall in this bin? The bin's `v` is a pivot test,
+     *  not an equality (see MATCH_BINS) — the four cases are the four
+     *  significance classes above, and they are mutually exclusive, so an
+     *  immunity (\u00D70) can never be swallowed by the Resists/Resisted bin
+     *  below it. */
+    function matchInBin(mult, bin) {
+      if (bin.v === 0) return mult === 0;
+      if (bin.v === 1) return mult === 1;
+      if (bin.v > 1) return mult > 1;
+      return mult > 0 && mult < 1;
+    }
+
+    /**
+     * The record's own matchup types: its version-scoped types DEDUPED
+     * FIRST, then filtered to the active build's standard types. The dedupe
+     * is the whole point — the in-game representation repeats a mono type
+     * (type1 == type2), and a product over a repeated type would square
+     * every mono-type defender's defence (\u00D72 \u2192 \u00D74, \u00D70.5 \u2192 \u00D70.25) —
+     * silently wrong on every single-type species. Mystery/Stellar are
+     * chart rows, never a species type, so they are dropped.
+     */
+    function matchTypes(record) {
+      var out = [];
+      var raw = dexVariant(record, 'types');
+      (Array.isArray(raw) ? raw : []).forEach(function (t) {
+        if (typeof t === 'string' && out.indexOf(t) === -1) out.push(t);
+      });
+      var std = typeOptions();
+      return out.filter(function (t) {
+        return std.indexOf(t) !== -1;
+      });
+    }
+
+    /**
+     * The readout's TWO value rules (D4), each returning [{type, mult}] in
+     * typeOptions() order (empty with no chart — the caller renders the
+     * degenerate line instead):
+     *   offenseValues(types) — BEST (max) over `types`: a move carries ONE
+     *     type, so the strongest own-type move decides and it tops out at
+     *     \u00D72 (issue #150's law, unchanged). With types = [T] this IS
+     *     chart[T][def] — the lens's offensive row.
+     *   defenseValues(types) — PRODUCT over `types` (already DISTINCT, see
+     *     matchTypes): incoming damage genuinely multiplies across both
+     *     types, which is how a dual type reaches \u00D74 / \u00D70.25 / \u00D70 — the
+     *     defensive view the site never had. With types = [T] this IS
+     *     chart[atk][T] — the lens's defensive column.
+     * A type the chart lacks is skipped, never guessed.
+     */
+    function offenseValues(types) {
+      var tc = activeTypeChart();
+      if (!tc) return [];
+      return typeOptions().map(function (def) {
+        var defI = tc.types.indexOf(def);
+        var best = 0;
+        types.forEach(function (t) {
+          var atkI = tc.types.indexOf(t);
+          if (atkI !== -1 && defI !== -1 && tc.mult[atkI][defI] > best) best = tc.mult[atkI][defI];
+        });
+        return { type: def, mult: best };
+      });
+    }
+
+    function defenseValues(types) {
+      var tc = activeTypeChart();
+      if (!tc) return [];
+      return typeOptions().map(function (atk) {
+        var atkI = tc.types.indexOf(atk);
+        var product = 1;
+        types.forEach(function (t) {
+          var defI = tc.types.indexOf(t);
+          if (atkI !== -1 && defI !== -1) product *= tc.mult[atkI][defI];
+        });
+        return { type: atk, mult: product };
+      });
+    }
+
+    /** One .dex-match__group per NON-EMPTY bin, in `bins` order: a mono
+     *  word-headed heading + its count, then one cell per type — the SHARED
+     *  ROGUE.typeChip label chip (issue #173: the name is text, so colour is
+     *  never the sole carrier) beside the mono \u00D7n. No per-cell bin class,
+     *  no fill derived from the multiplier: the number IS the encoding. */
+    function matchGroupsHtml(entries, bins) {
+      var html = '';
+      for (var i = 0; i < bins.length; i++) {
+        var bin = bins[i];
+        var cells = entries.filter(function (e) {
+          return matchInBin(e.mult, bin);
+        });
+        if (!cells.length) continue;
+        html +=
+          '<div class="dex-match__group">' +
+          '<p class="dex-match__ghead"><span class="dex-match__glabel">' +
+          ROGUE.esc(bin.label) +
+          '</span><span class="dex-match__count">' +
+          cells.length +
+          '</span></p>' +
+          '<div class="chip-row dex-match__list">' +
+          cells
+            .map(function (e) {
+              return (
+                '<span class="dex-match__cell">' +
+                ROGUE.typeChip(e.type) +
+                '<span class="dex-match__mult">\u00D7' +
+                ROGUE.esc(String(e.mult)) +
+                '</span></span>'
+              );
+            })
+            .join('') +
+          '</div>' +
+          '</div>';
+      }
+      return html;
+    }
+
+    /** The two panes' INNER markup — the lens swaps this into its
+     *  #dex-match-panes target, so the wrapper (and the button row beside
+     *  it, which must never sit inside a swapped subtree) is left alone. */
+    function matchPanesInnerHtml(panes) {
+      return panes
+        .map(function (p) {
+          return (
+            '<div class="dex-match__pane" role="group" aria-label="' + ROGUE.esc(p.label) + '">' +
+            '<p class="dex-match__head">' + ROGUE.esc(p.label) + '</p>' +
+            '<p class="dex-match__note">' + ROGUE.esc(p.note) + '</p>' +
+            '<div class="dex-match__groups">' + matchGroupsHtml(p.entries, p.bins) + '</div>' +
+            '</div>'
+          );
+        })
+        .join('');
+    }
+
+    /** The two panes side by side (they stack below 820px). Each pane is a
+     *  role="group" labelled with its own visible head, carrying the head +
+     *  the rule note that states WHICH of the two rules it applies + the
+     *  non-empty groups. `panes` = [{label, note, bins, entries}]. */
+    function matchPanesHtml(panes) {
+      return '<div class="dex-match__panes">' + matchPanesInnerHtml(panes) + '</div>';
+    }
+
+    /** The two headline lines over the whole readout: the two panes' first
+     *  bin counts (read through the same bin table, so a thesis line can
+     *  never drift from the group it summarises) over N = the active
+     *  build's standard-type count. The LENS swaps these two <p> into its
+     *  #dex-match-thesis target (matchThesisHtml is the wrapper). */
+    function matchThesisLinesHtml(off, def) {
+      var n = typeOptions().length;
+      var count = function (entries, bin) {
+        var c = 0;
+        entries.forEach(function (e) {
+          if (matchInBin(e.mult, bin)) c++;
+        });
+        return c;
+      };
+      return (
+        '<p class="dex-match__tline">' +
+        ROGUE.esc(MATCH_BINS.off[0].label + ' against ' + count(off, MATCH_BINS.off[0]) + ' of ' + n + ' types') +
+        '</p>' +
+        '<p class="dex-match__tline">' +
+        ROGUE.esc(MATCH_BINS.def[0].label + ' to ' + count(def, MATCH_BINS.def[0]) + ' of ' + n + ' types') +
+        '</p>'
+      );
+    }
+
+    /** The thesis wrapper — the detail field's copy (the lens emits its own
+     *  wrapper, carrying the #dex-match-thesis id, so the two partial-swap
+     *  targets exist in the LENS only — C2). */
+    function matchThesisHtml(off, def) {
+      return '<div class="dex-match__thesis">' + matchThesisLinesHtml(off, def) + '</div>';
+    }
+
+    /**
+     * The whole readout for one record: the thesis + the two panes. The
+     * degenerate state is ONE muted line — no usable chart in the data, or a
+     * species whose types are none of the active build's standard types —
+     * never a pair of empty panes. STATIC markup: nothing here is bound, so
+     * it survives every re-render with no listener to re-attach.
+     */
+    function speciesMatchHtml(record) {
+      var types = matchTypes(record);
+      if (!activeTypeChart() || !types.length) {
+        return '<div class="dex-match"><p class="dex-match__empty">' + ROGUE.esc(MATCH_COPY.empty) + '</p></div>';
+      }
+      var off = offenseValues(types);
+      var def = defenseValues(types);
+      var single = types.length === 1;
+      return (
+        '<div class="dex-match">' +
+        matchThesisHtml(off, def) +
+        matchPanesHtml([
+          { label: MATCH_COPY.offHead, note: single ? MATCH_COPY.singleNote : MATCH_COPY.offNote, bins: MATCH_BINS.off, entries: off },
+          { label: MATCH_COPY.defHead, note: single ? MATCH_COPY.singleNote : MATCH_COPY.defNote, bins: MATCH_BINS.def, entries: def }
+        ]) +
+        '</div>'
+      );
+    }
+
+    /* --- issue #179: the overview lens (the same readout, subject = [T]) ---
+     * The lens is NOT a second feature (D1): it is the readout above with the
+     * subject set to one type, so offenseValues([T]) IS the chart's row
+     * chart[T][defender] and defenseValues([T]) IS the chart's column
+     * chart[attacker][T] — no new value function, no new grouping renderer.
+     * Its picker is the region filter's toggle-button idiom (a fixed 18-item
+     * set needs buttons, not a combobox), and its markup keeps the section id
+     * the deep links, the overview strip and any external anchor already use. */
+
+    /** The lens's readout for one subject type: the two value rows and the
+     *  two panes (the shared renderer's input), carrying the lens's own notes
+     *  — each naming the subject instead of explaining a species' types. */
+    function lensReadout(type) {
+      var off = offenseValues([type]);
+      var def = defenseValues([type]);
+      return {
+        off: off,
+        def: def,
+        panes: [
+          { label: MATCH_COPY.offHead, note: lensNote(MATCH_COPY.lensOffNote, type), bins: MATCH_BINS.off, entries: off },
+          { label: MATCH_COPY.defHead, note: lensNote(MATCH_COPY.lensDefNote, type), bins: MATCH_BINS.def, entries: def }
+        ]
+      };
+    }
+
+    /**
+     * The lens's subject picker: one native <button class="chip
+     * chip--<type> dex-match__btn"> per typeOptions() type, in chart order,
+     * exactly one aria-pressed. The region filter's idiom (role="group" +
+     * aria-pressed toggles) because the set is fixed and enumerable — a
+     * combobox would add typing, a results list and roving focus to buy
+     * nothing. The type's own fill comes from the shared ROGUE.typeModifier
+     * (C6 — the modifier map is never re-typed here), applied to the BUTTON
+     * itself so the pressed ring sits on the type's colour. The row is
+     * emitted ONCE per render and sits outside both swap targets: re-creating
+     * it on click would drop focus to <body>.
+     */
+    function matchLensBtnsHtml() {
+      var active = activeLensType();
+      return (
+        '<div class="dex-match__btns" role="group" aria-label="' + ROGUE.esc(MATCH_COPY.lensGroup) + '">' +
+        typeOptions()
+          .map(function (t) {
+            return (
+              '<button type="button" class="chip' +
+              ROGUE.typeModifier(t) +
+              ' dex-match__btn" data-type="' +
+              ROGUE.esc(t) +
+              '" aria-pressed="' +
+              (t === active) +
+              '">' +
+              ROGUE.esc(t) +
+              '</button>'
+            );
+          })
+          .join('') +
+        '</div>'
+      );
+    }
+
+    /**
+     * The lens section — `#dex-typechart`, the id kept on purpose (the public
+     * anchor, the deep-link/strip target) while the section MOVES to sit right
+     * after the browse grid (D5). The section scaffolding is the SHARED
+     * `ROGUE.section()` (no eyebrow, no intro — the section's only head is its
+     * h2), so this page re-types none of it. Its two inner wrappers carry the
+     * swap ids; the degenerate line is unreachable here (activeLensType()
+     * always resolves to a real type), so there is no empty branch to rot.
+     */
+    function matchLensSection() {
+      var active = activeLensType();
+      var readout = lensReadout(active);
+      return ROGUE.section(
+        'dex-typechart',
+        null,
+        MATCH_COPY.label,
+        null,
+        '<div class="dex-match">' +
+        matchLensBtnsHtml() +
+        '<div class="dex-match__thesis" id="dex-match-thesis">' +
+        matchThesisLinesHtml(readout.off, readout.def) +
+        '</div>' +
+        '<div class="dex-match__panes" id="dex-match-panes">' +
+        matchPanesInnerHtml(readout.panes) +
+        '</div>' +
+        '</div>'
+      );
+    }
+
+    /**
+     * The lens's TWO partial swaps (behaviour-matrix row 9): the thesis and
+     * the panes' inner HTML for the newly selected type, plus the
+     * aria-pressed sync across the EXISTING buttons. Nothing is re-created and
+     * the section is not rebuilt, so the clicked button keeps focus and the
+     * scroll position survives the pick.
+     */
+    function renderLens() {
+      var thesis = document.getElementById('dex-match-thesis');
+      var panes = document.getElementById('dex-match-panes');
+      var section = document.getElementById('dex-typechart');
+      if (!thesis || !panes || !section) return;
+      var active = activeLensType();
+      var readout = lensReadout(active);
+      thesis.innerHTML = matchThesisLinesHtml(readout.off, readout.def);
+      panes.innerHTML = matchPanesInnerHtml(readout.panes);
+      section.querySelectorAll('.dex-match__btn').forEach(function (btn) {
+        btn.setAttribute('aria-pressed', String(btn.getAttribute('data-type') === active));
+      });
+    }
+
+    /**
+     * ONE delegated click listener on the button row (the house pattern — a
+     * listener per button is out). A native <button> already turns Enter and
+     * Space into a click, so keyboard activation needs no code here; the
+     * pressed ring is CSS on aria-pressed, never a class. Bound
+     * UNCONDITIONALLY on every render, including while the overview is hidden
+     * behind an open detail: the overview renders on every pass (hidden, not
+     * unrendered), so the lens must be bound on every pass too or it dies
+     * after the first detail opens.
+     */
+    function bindLens() {
+      var btns = document.querySelector('#dex-typechart .dex-match__btns');
+      if (!btns) return;
+      btns.addEventListener('click', function (e) {
+        var t = e.target;
+        var type = t && t.getAttribute ? t.getAttribute('data-type') : null;
+        /* a stale or foreign type can never become the subject — the lens
+         * reads it through activeLensType(), which would fall back anyway */
+        if (!type || typeOptions().indexOf(type) === -1) return;
+        state.tcType = type;
+        renderLens();
+      });
     }
 
     /**
@@ -881,10 +1316,11 @@
        * the enclosing section's id is also "dex-browse" (ROGUE.section)
        * — a .dex-browse selector targets the bar only. */
 
-      /* The section strip (issue #98): Grid + the prose blocks (five —
-       * the fourth is the issue-#100 "Viability" block) + the issue-#100
-       * PR-4b "Type matchups" heatmap (the 7th chip — the new overview
-       * section AFTER the prose blocks) —
+      /* The section strip (issue #98): Grid + the issue-#179 "Type matchups"
+       * lens + the prose blocks (five — the fourth is the issue-#100
+       * "Viability" block), in the order render() emits them (D5 — the lens
+       * moved up next to the grid, so its chip moved with it instead of
+       * parking the feature at the foot of the page) —
        * the shared .section-nav re-pinned under the sticky bar (the
        * pages.css .page--pokedex .section-nav rule sets its `top` to
        * the measured --dex-scroll-clear). It sits between the bar and
@@ -892,13 +1328,11 @@
        * when the section ends, and hides with the overview when a
        * species detail is open. */
       var sectionNav = ROGUE.sectionNav(
-        [{ id: 'dex-browse', label: 'Grid' }]
-          .concat(
-            (Array.isArray(data.prose) ? data.prose : []).map(function (block) {
-              return { id: block.id, label: block.heading };
-            })
-          )
-          .concat([{ id: 'dex-typechart', label: 'Type matchups' }]),
+        [{ id: 'dex-browse', label: 'Grid' }, { id: 'dex-typechart', label: MATCH_COPY.label }].concat(
+          (Array.isArray(data.prose) ? data.prose : []).map(function (block) {
+            return { id: block.id, label: block.heading };
+          })
+        ),
         'Pokedex overview sections'
       );
 
@@ -1277,387 +1711,6 @@
       if (legend) legend.innerHTML = radarLegend(record, compare);
       var cap = document.getElementById('dex-radar-caption');
       if (cap) cap.textContent = RADAR_CAPTION_DEFAULT;
-    }
-
-    /* --- issue-#100 visualisation B: the type matchup heatmap (overview) ---- */
-
-    /* The typechart's unambiguous 3–4 letter axis abbreviations (the
-     * full names stay in the captions and legend — these only label
-     * the tight SVG gutters). A type missing from the map renders its
-     * full name, never a broken label. */
-    var TYPE_ABBR = {
-      Normal: 'Nor',
-      Fighting: 'Fig',
-      Flying: 'Fly',
-      Poison: 'Pos',
-      Ground: 'Gnd',
-      Rock: 'Roc',
-      Bug: 'Bug',
-      Ghost: 'Gho',
-      Steel: 'Ste',
-      Fire: 'Fire',
-      Water: 'Wat',
-      Grass: 'Gra',
-      Electric: 'Ele',
-      Psychic: 'Psy',
-      Ice: 'Ice',
-      Dragon: 'Dra',
-      Dark: 'Dark',
-      Fairy: 'Fair',
-      Mystery: '??',
-      Stellar: 'Stel'
-    };
-
-    function typeAbbr(t) {
-      return typeof TYPE_ABBR[t] === 'string' ? TYPE_ABBR[t] : t;
-    }
-
-    /* The cell geometry: 24-unit cells, a 52-unit left gutter for the
-     * row labels, a 44-unit top gutter for the -45°-rotated column
-     * labels, a 20-unit right gutter (the last column's rotated label
-     * overflows the grid's right edge by up to ~15.6 units at its
-     * 4-char mono max — the gutter keeps it inside the viewBox) and an
-     * 8-unit bottom pad. N comes from typeOptions() (EX 18 / Vanilla
-     * 17) — the grid is derived, never hardcoded. */
-    var TC_GEOM = { cell: 24, left: 52, top: 44, right: 20, pad: 8 };
-
-    /** The bin class suffix for a multiplier (0→i0, 0.5→i1, 1→i2, 2→i3). */
-    function tcBin(m) {
-      if (m <= 0.25) return 0;
-      if (m <= 0.75) return 1;
-      if (m <= 1.5) return 2;
-      return 3;
-    }
-
-    /**
-     * The typechart's static SVG (string-built): the N×N cells
-     * (binned fills, data-at/data-def/data-mult for the delegation),
-     * the row labels (abbreviated, right-aligned), the rotated column
-     * labels (each with an invisible tappable hit rect above its
-     * column), and the hidden highlight bands — one emerald row band
-     * per type, one gold column band per type (visibility toggled by
-     * the species select / column pin). The bands sit topmost with
-     * pointer-events:none so they never steal a cell's pointer.
-     */
-    function typechartSvg(types) {
-      var tc = activeTypeChart();
-      if (!tc) {
-        return '<svg class="dex-typechart__grid" viewBox="0 0 480 480" role="img" aria-label="Type matchup chart (no chart data)"></svg>';
-      }
-      var N = types.length;
-      var g = TC_GEOM;
-      var w = g.left + N * g.cell + g.right;
-      var h = g.top + N * g.cell + g.pad;
-      var s = '<svg class="dex-typechart__grid" viewBox="0 0 ' + w + ' ' + h + '" role="img" aria-label="Type matchup chart: rows attack, columns defend">';
-      var a, d;
-      for (a = 0; a < N; a++) {
-        var atk = types[a];
-        var atkI = tc.types.indexOf(atk);
-        for (d = 0; d < N; d++) {
-          var def = types[d];
-          var defI = tc.types.indexOf(def);
-          var m = atkI !== -1 && defI !== -1 ? tc.mult[atkI][defI] : 1;
-          s +=
-            '<rect class="dex-typechart__cell dex-typechart__cell--i' +
-            tcBin(m) +
-            '" data-at="' +
-            ROGUE.esc(atk) +
-            '" data-def="' +
-            ROGUE.esc(def) +
-            '" data-mult="' +
-            m +
-            '" x="' +
-            (g.left + d * g.cell) +
-            '" y="' +
-            (g.top + a * g.cell) +
-            '" width="' +
-            g.cell +
-            '" height="' +
-            g.cell +
-            '"/>';
-        }
-      }
-      for (a = 0; a < N; a++) {
-        s +=
-          '<text class="dex-typechart__label dex-typechart__label--row" data-row="' +
-          ROGUE.esc(types[a]) +
-          '" x="' +
-          (g.left - 6) +
-          '" y="' +
-          (g.top + a * g.cell + g.cell / 2 + 3.5) +
-          '" text-anchor="end">' +
-          ROGUE.esc(typeAbbr(types[a])) +
-          '</text>';
-      }
-      for (d = 0; d < N; d++) {
-        var hx = g.left + d * g.cell + g.cell - 3;
-        var hy = g.top - 5;
-        s +=
-          '<rect class="dex-typechart__hit" data-col="' +
-          ROGUE.esc(types[d]) +
-          '" x="' +
-          (g.left + d * g.cell - 4) +
-          '" y="0" width="' +
-          (g.cell + 8) +
-          '" height="' +
-          (g.top - 8) +
-          '"/>';
-        s +=
-          '<text class="dex-typechart__label dex-typechart__label--col" data-col="' +
-          ROGUE.esc(types[d]) +
-          '" x="' +
-          hx +
-          '" y="' +
-          hy +
-          '" text-anchor="start" transform="rotate(-45 ' +
-          hx +
-          ' ' +
-          hy +
-          ')">' +
-          ROGUE.esc(typeAbbr(types[d])) +
-          '</text>';
-      }
-      for (a = 0; a < N; a++) {
-        s +=
-          '<rect class="dex-typechart__band dex-typechart__band--row" data-row="' +
-          ROGUE.esc(types[a]) +
-          '" x="' +
-          g.left +
-          '" y="' +
-          (g.top + a * g.cell) +
-          '" width="' +
-          N * g.cell +
-          '" height="' +
-          g.cell +
-          '"/>';
-      }
-      for (d = 0; d < N; d++) {
-        s +=
-          '<rect class="dex-typechart__band dex-typechart__band--col" data-col="' +
-          ROGUE.esc(types[d]) +
-          '" x="' +
-          (g.left + d * g.cell) +
-          '" y="' +
-          g.top +
-          '" width="' +
-          g.cell +
-          '" height="' +
-          N * g.cell +
-          '"/>';
-      }
-      s += '</svg>';
-      return s;
-    }
-
-    /**
-     * The viability prose's offensive coverage for one record (issue
-     * #150 — best-of-own-types against a SINGLE defender type): for
-     * every standard defender type d, best(d) = the BEST of chart[t][d]
-     * over the species' (version-scoped, deduped) own attack types —
-     * a move is one type, so the strongest of its own-type moves decides
-     * and best(d) tops out at ×2 (the old product rule let a dual type
-     * reach ×4, and a resist row could hide a super-effective row: a
-     * Bug/Steel vs Fairy is ×2 via Steel, not the ×1 the product gave).
-     * Then: super = the defenders with best(d) ≥ 2, atOrBelow = the
-     * defenders with best(d) ≤ 1, N = the active build's standard-type
-     * count. The metric is labeled on the page with its limit: the type
-     * chart alone — it ignores learnable moves, STAB and dual-type
-     * defenders.
-     */
-    function coverageOf(record) {
-      var tc = activeTypeChart();
-      var std = typeOptions();
-      if (!tc) return { sup: 0, atOrBelow: 0, N: std.length };
-      var types = [];
-      (Array.isArray(dexVariant(record, 'types')) ? dexVariant(record, 'types') : []).forEach(function (t) {
-        if (typeof t === 'string' && types.indexOf(t) === -1) types.push(t);
-      });
-      var sup = 0;
-      var atOrBelow = 0;
-      std.forEach(function (def) {
-        var defI = tc.types.indexOf(def);
-        var best = 0;
-        types.forEach(function (t) {
-          var atkI = tc.types.indexOf(t);
-          if (atkI !== -1 && defI !== -1 && tc.mult[atkI][defI] > best) best = tc.mult[atkI][defI];
-        });
-        if (best >= 2) sup++;
-        if (best <= 1) atOrBelow++;
-      });
-      return { sup: sup, atOrBelow: atOrBelow, N: std.length };
-    }
-
-    /** The cell caption: "<att> → <def>: ×<value>" (the data's exact multiplier). */
-    function tcCellCaption(atk, def, m) {
-      return atk + ' \u2192 ' + def + ': \u00D7' + String(m);
-    }
-
-    /**
-     * The column caption: "<def>: ×2: <super-effective attackers> ·
-     * ×0: <immunities>" — both lists in the chart's type order, an
-     * em-dash when a side is empty.
-     */
-    function tcColumnCaption(col) {
-      var tc = activeTypeChart();
-      if (!tc) return col;
-      var colI = tc.types.indexOf(col);
-      var sup = [];
-      var imm = [];
-      tc.types.forEach(function (t, i) {
-        if (t === 'Mystery' || t === 'Stellar' || colI === -1) return;
-        var m = tc.mult[i][colI];
-        if (m === 2) sup.push(t);
-        if (m === 0) imm.push(t);
-      });
-      return col + ': \u00D72: ' + (sup.join(', ') || '\u2014') + ' \u00B7 \u00D70: ' + (imm.join(', ') || '\u2014');
-    }
-
-    /** The typechart section — the new overview section AFTER the
-     *  prose blocks (the 7th .section-nav chip): the species select,
-     *  the block-scrolling SVG, the token-ramp legend, the mono
-     *  caption and the two coverage lines (hidden until a species is
-     *  picked). */
-    function typechartSection() {
-      var sel =
-        '<select id="dex-typechart-species" class="dex-typechart__species" aria-label="Highlight a species\'s type rows">' +
-        '<option value="">None</option>' +
-        orderedList()
-          .map(function (r) {
-            return '<option value="' + ROGUE.esc(r.id) + '"' + (state.tcSpecies === r.id ? ' selected' : '') + '>' + ROGUE.esc(dexVariant(r, 'name')) + '</option>';
-          })
-          .join('') +
-        '</select>';
-      var legend =
-        [
-          ['0', 'immune'],
-          ['0.5', 'resisted'],
-          ['1', 'neutral'],
-          ['2', 'super-effective']
-        ]
-          .map(function (b) {
-            return '<span class="dex-typechart__key"><span class="dex-typechart__swatch dex-typechart__swatch--i' + tcBin(Number(b[0])) + '"></span>\u00D7' + b[0] + ' ' + b[1] + '</span>';
-          })
-          .join('');
-      return (
-        '<section class="section" id="dex-typechart">' +
-        '<div class="section__head"><h2>Type matchups</h2></div>' +
-        '<div class="section__body">' +
-        '<div class="dex-typechart">' +
-        '<div class="dex-typechart__controls"><span class="field-label">Species</span>' + sel + '</div>' +
-        '<div class="dex-typechart__scroll">' + typechartSvg(typeOptions()) + '</div>' +
-        '<div class="dex-typechart__legend">' + legend + '</div>' +
-        '<p class="dex-typechart__caption" id="dex-typechart-caption">Hover or tap a cell \u00B7 click a defender column to pin it.</p>' +
-        '<div class="dex-typechart__coverage" id="dex-typechart-coverage" hidden></div>' +
-        '</div>' +
-        '</div>' +
-        '</section>'
-      );
-    }
-
-    /**
-     * Applies the typechart's persisted state (the pinned column /
-     * the species row highlight + the two coverage lines) to the
-     * current DOM — called after every full render (fresh markup)
-     * and after every interaction. A column pin and a species
-     * selection are mutually exclusive (each clears the other).
-     */
-    function applyTypechart() {
-      var section = document.getElementById('dex-typechart');
-      if (!section) return;
-      var coverage = section.querySelector('.dex-typechart__coverage');
-      var on = function (el, cls) {
-        el.classList.add(cls);
-      };
-      section.querySelectorAll('.dex-typechart__band--on').forEach(function (el) {
-        el.classList.remove('dex-typechart__band--on');
-      });
-      section.querySelectorAll('.dex-typechart__label--on').forEach(function (el) {
-        el.classList.remove('dex-typechart__label--on');
-      });
-      if (state.tcCol) {
-        var colSel = '.dex-typechart__band--col[data-col="' + state.tcCol + '"], .dex-typechart__label--col[data-col="' + state.tcCol + '"]';
-        section.querySelectorAll(colSel).forEach(function (el) {
-          on(el, el.classList.contains('dex-typechart__band') ? 'dex-typechart__band--on' : 'dex-typechart__label--on');
-        });
-      }
-      if (state.tcSpecies && byId[state.tcSpecies]) {
-        var rec = byId[state.tcSpecies];
-        var types = [];
-        (Array.isArray(dexVariant(rec, 'types')) ? dexVariant(rec, 'types') : []).forEach(function (t) {
-          if (typeof t === 'string' && types.indexOf(t) === -1) types.push(t);
-        });
-        types.forEach(function (t) {
-          section
-            .querySelectorAll('.dex-typechart__band--row[data-row="' + t + '"], .dex-typechart__label--row[data-row="' + t + '"]')
-            .forEach(function (el) {
-              on(el, el.classList.contains('dex-typechart__band') ? 'dex-typechart__band--on' : 'dex-typechart__label--on');
-            });
-        });
-        var cov = coverageOf(rec);
-        if (coverage) {
-          coverage.innerHTML =
-            '<p class="dex-typechart__line">super-effective (best of its own types vs. a single defender): ' + cov.sup + '/' + cov.N + '</p>' +
-            '<p class="dex-typechart__line">at-or-below-neutral (best of its own types vs. a single defender): ' + cov.atOrBelow + '/' + cov.N + '</p>' +
-            '<p class="dex-typechart__limit">type-chart only \u2014 ignores learnable moves, STAB and dual-type defenders</p>';
-          coverage.hidden = false;
-        }
-      } else if (coverage) {
-        coverage.innerHTML = '';
-        coverage.hidden = true;
-      }
-    }
-
-    /**
-     * The typechart's two delegated listeners (on the SVG — the
-     * target's data-attributes carry everything; 324 cell listeners
-     * is out) + the species select. pointerover covers BOTH pointer
-     * hover and touch tap (a touch dispatches pointerover on
-     * touch-down); the caption shows the last read and is never
-     * auto-cleared (a tap must persist — no pointerleave handler).
-     * The click listener is the column pin (a click distinguishes a
-     * deliberate selection from a hover pass-through).
-     */
-    function bindTypechart() {
-      var section = document.getElementById('dex-typechart');
-      if (!section) return;
-      var svg = section.querySelector('.dex-typechart__grid');
-      var caption = document.getElementById('dex-typechart-caption');
-      var select = document.getElementById('dex-typechart-species');
-      if (select) {
-        select.addEventListener('change', function () {
-          state.tcSpecies = select.value || null;
-          state.tcCol = null; /* mutually exclusive with the column pin */
-          applyTypechart();
-          if (caption) caption.textContent = 'Hover or tap a cell \u00B7 click a defender column to pin it.';
-        });
-      }
-      if (svg) {
-        svg.addEventListener('pointerover', function (e) {
-          var t = e.target;
-          if (!t || !t.getAttribute || !caption) return;
-          var mult = t.getAttribute('data-mult');
-          if (mult !== null) {
-            caption.textContent = tcCellCaption(t.getAttribute('data-at'), t.getAttribute('data-def'), Number(mult));
-          } else {
-            var col = t.getAttribute('data-col');
-            if (col !== null) caption.textContent = tcColumnCaption(col);
-          }
-        });
-        svg.addEventListener('click', function (e) {
-          var t = e.target;
-          if (!t || !t.getAttribute) return;
-          var col = t.getAttribute('data-col');
-          if (col === null) return;
-          state.tcCol = state.tcCol === col ? null : col;
-          if (state.tcCol) {
-            state.tcSpecies = null; /* mutually exclusive */
-            if (select) select.value = '';
-          }
-          applyTypechart();
-          if (caption) caption.textContent = state.tcCol ? tcColumnCaption(state.tcCol) : 'Hover or tap a cell \u00B7 click a defender column to pin it.';
-        });
-      }
-      applyTypechart();
     }
 
     /* --- the 3D species viewer (issue #79) — on the shared 3D foundation ---
@@ -2246,7 +2299,9 @@
        * ROGUE.sectionNav's `target` item, NO anchors) per PRESENT
        * section, in body order, built from the same computed values
        * the body below renders (the guards mirror the render guards,
-       * so a chip never points at an absent field). The jump is
+       * so a chip never points at an absent field — the issue-#179
+       * Type matchups chip is first and UNCONDITIONAL: its field always
+       * renders, degenerate chart included). The jump is
        * bindDetailNav's ONE delegated click listener (scrollIntoView,
        * no behavior arg — the CSS-gated motion) — the hash is NEVER
        * written (the detail's hash contract is #rec-pokedex-<id>; any
@@ -2254,6 +2309,7 @@
        * article → sticky across the whole detail. */
       var evoField = evoHtml(record);
       var detailNavItems = [
+        { id: 'dex-f-matchups', label: MATCH_COPY.label, target: 'dex-f-matchups' },
         { id: 'dex-f-stats', label: 'Base stats', target: 'dex-f-stats' },
         { id: 'dex-f-abilities', label: 'Abilities', target: 'dex-f-abilities' }
       ];
@@ -2268,6 +2324,13 @@
       html += ROGUE.sectionNav(detailNavItems, 'Species page sections');
 
       html += '<div class="dex-species__body">';
+      /* The type matchups field LEADS the detail (issue #179 / D5): the
+       * head's type chips above are the CAUSE and this readout is the
+       * EFFECT, so the answer travels with the Pok\u00E9mon instead of living
+       * in an overview section that is hidden the moment one opens a
+       * species. Static — no event binding (only the lens's type buttons
+       * are interactive), and the strip's first chip jumps to it. */
+      html += fieldBlock(MATCH_COPY.label, speciesMatchHtml(record), 'dex-f-matchups');
       html += fieldBlock('Base stats', '<div class="dex-stats">' + statRowsHtml(stats) + '</div>', 'dex-f-stats');
       /* the issue-#100 stat radar (PR 4b) — under the stat bars, per
        * the plan: the 6-axis spider of this entry's (version-scoped)
@@ -2331,10 +2394,13 @@
        * blocks follow (their ids stay intact, so the search palette's
        * same-page Enter still scrolls to them). */
       html += browseSection();
+      /* The issue-#179 type-matchup lens sits here, immediately after the
+       * browse grid and BEFORE the prose blocks (D5): the feature is the
+       * Pokedex's answer, not a footnote 80–90% down the page. Its section id
+       * is unchanged, so every deep link and the overview strip's chip still
+       * land on it — the strip's chip order follows this DOM order. */
+      html += matchLensSection();
       html += (Array.isArray(data.prose) ? data.prose : []).map(proseBlockHtml).join('');
-      /* the issue-#100 type matchup heatmap (PR 4b) — the new overview
-       * section AFTER the prose blocks (the 7th .section-nav chip) */
-      html += typechartSection();
       html += '</div>';
       if (selected) html += speciesSection(selected);
 
@@ -2350,11 +2416,14 @@
       setBrowseTop();
       bindToolbar();
       bindTip();
-      /* The issue-#100 visualisations (PR 4b): the typechart renders
-       * with the overview on every render (hidden — but present —
-       * while the detail is open, so its bindings run regardless);
-       * the radar exists only while a detail is open. */
-      bindTypechart();
+      /* The issue-#179 lens binds UNCONDITIONALLY, exactly as the deleted
+       * typechart binding did: the overview renders on every pass (hidden —
+       * but present — while a detail is open), so the lens is in the DOM and
+       * must be bound every pass or it dies after the first detail opens.
+       * The per-species matchup field needs NO binding at all — it is static
+       * markup; do not add one "for consistency". The radar exists only while
+       * a detail is open. */
+      bindLens();
       if (selected) bindRadar(selected);
       if (selected) bindDetailNav();
       /* The browse end state stays fresh even while the detail is open
@@ -2701,6 +2770,15 @@
         state.type = type.value === 'all' || typeOptions().indexOf(type.value) !== -1 ? type.value : 'all';
         type.addEventListener('change', function () {
           state.type = type.value === 'all' || typeOptions().indexOf(type.value) !== -1 ? type.value : 'all';
+          /* The one-way coupling (D7 / behaviour-matrix rows 10–11): picking a
+           * standard type in the GRID's filter also selects it in the lens, so
+           * the overview reads as one integrated surface; "All types" leaves
+           * the lens alone, and the lens never writes back here (rewriting the
+           * reader's own filter from the lens would be presumptuous). */
+          if (state.type !== 'all') {
+            state.tcType = state.type;
+            renderLens();
+          }
           state.page = 1;
           updateBrowse();
         });
@@ -2783,7 +2861,7 @@
 
     /* The detail's section strip (reopened #98): ONE delegated click
      * listener on the strip (a fresh element per render — the house
-     * pattern of bindRadar / bindTypechart). The chips are the
+     * pattern of bindRadar / bindLens). The chips are the
      * ROGUE.sectionNav `target` action chips (button.chip[data-target]
      * — NO anchors), so the jump is getElementById(target).
      * scrollIntoView() with NO behavior argument: the site's
@@ -2866,13 +2944,14 @@
     ROGUE.onChange(function () {
       if (state.variant !== 'all' && variantOptions().indexOf(state.variant) === -1) state.variant = 'all';
       if (state.type !== 'all' && typeOptions().indexOf(state.type) === -1) state.type = 'all';
-      /* the issue-#100 visualisation selections (PR 4b) reset by the
-       * same rule as the filters: an EX-only compare/species record
-       * under Vanilla, or a pinned column (e.g. Fairy) the new build's
-       * chart lacks */
+      /* the issue-#100 radar compare (PR 4b) resets by the same rule as the
+       * filters: an EX-only record under Vanilla */
       if (state.radarCompare && (!byId[state.radarCompare] || byId[state.radarCompare].versions.indexOf(ROGUE.version) === -1)) state.radarCompare = null;
-      if (state.tcSpecies && (!byId[state.tcSpecies] || byId[state.tcSpecies].versions.indexOf(ROGUE.version) === -1)) state.tcSpecies = null;
-      if (state.tcCol !== null && typeOptions().indexOf(state.tcCol) === -1) state.tcCol = null;
+      /* the issue-#179 lens returns to its build's first type on a version
+       * change (behaviour-matrix row 12 — the toggle re-renders the whole
+       * view); activeLensType() is the gate that makes the fallback total,
+       * so a stored type the new build's chart lacks can never be read */
+      state.tcType = '';
       render();
     });
   });

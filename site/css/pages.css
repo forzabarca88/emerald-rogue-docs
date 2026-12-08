@@ -2361,8 +2361,7 @@
    the .search input. */
 .page--pokedex .dex-variant__select,
 .page--pokedex .dex-sort__select,
-.page--pokedex .dex-type__select,
-.page--pokedex .dex-typechart__species {
+.page--pokedex .dex-type__select {
   max-width: 170px;
   padding: var(--space-1) var(--space-2);
   border: 1px solid var(--color-line);
@@ -2376,8 +2375,7 @@
 
 .page--pokedex .dex-variant__select:focus-visible,
 .page--pokedex .dex-sort__select:focus-visible,
-.page--pokedex .dex-type__select:focus-visible,
-.page--pokedex .dex-typechart__species:focus-visible {
+.page--pokedex .dex-type__select:focus-visible {
   border-color: var(--color-emerald);
 }
 
@@ -3240,187 +3238,154 @@
   color: var(--color-ink);
 }
 
-/* --- issue-#100 visualisation B: the type matchup heatmap (the new
-   |  overview section AFTER the prose blocks) ------------------------
-   |  A hand-rolled inline-SVG N×N grid (N = the active build's standard
-   |  type count — EX 18 / Vanilla 17, derived from the top-level
-   |  typeChart at render time, never hardcoded). The token ramp —
-   |  dark→light over four NEUTRAL tokens (documented in DESIGN.md §6;
-   |  no new colors): ×0 immune --color-surface (near-invisible — an
-   |  immunity is the absence of a hit), ×0.5 resisted --color-raised,
-   |  ×1 neutral --color-line, ×2 super-effective --color-muted (the
-   |  brightest neutral — a super-effective hit must stand out). A
-   |  single-hue green ramp keeps the grid reading as a data surface;
-   |  the two accents stay reserved for the interactive highlights
-   |  (the emerald species-row bands, the gold pinned-column band).
-   |  360px: the wrapper block-scrolls horizontally (min-width 480px —
-   |  the .table pattern) so the page never overflows. The SVG is
-   |  static (no motion); interaction is class toggles + the caption
-   |  text, behind two delegated listeners on the SVG. */
-.page--pokedex .dex-typechart {
+/* --- issue-#179: the type-matchup readout (.dex-match) --------------------
+   |  The feature the whole Pokedex now answers with: WHAT THIS POKéMON HITS
+   |  FOR and WHAT HITS IT, in words + chips, as the FIRST field of every
+   |  species detail and as the overview's type lens (#dex-typechart, the
+   |  same readout with the subject set to one type). js/pages/pokedex.js
+   |  builds both from the top-level typeChart through its two
+   |  single-source gates.
+   |
+   |  TWO rules, and the pane notes say which is which — the asymmetry is
+   |  the feature's whole teaching value:
+   |    - OFFENCE ("What it hits for") = BEST of its own types. A move
+   |      carries ONE type, so the strongest own-type move decides; it tops
+   |      out at ×2 (issue #150).
+   |    - DEFENCE ("What hits it") = PRODUCT over its DISTINCT types.
+   |      Incoming damage genuinely multiplies, so a dual type can be ×4
+   |      weak, ×0.25 or ×0 immune — the three values the old 4-bin heatmap
+   |      ramp could not show.
+   |
+   |  WHY THERE IS NO RAMP: the deleted grid encoded the multiplier in a
+   |  fill (four near-identical dark greens — 1.15:1 between two of them,
+   |  and colour was the ONLY carrier). Here the NUMBER is the encoding (a
+   |  mono ×n beside every type) and the colour is IDENTITY only — the
+   |  sanctioned .chip--<type> fills, already contrast-measured in
+   |  DESIGN.md §2. So: no per-cell bin class, no fills derived from the
+   |  multiplier, no gradient, no new token — and the component is static
+   |  by construction, which is why there is no transition/animation to
+   |  gate behind prefers-reduced-motion (§7).
+   |
+   |  The pressed ring is --color-ink, NOT emerald: emerald is the global
+   |  :focus-visible ring (base.css / DESIGN.md §8), so reusing it would
+   |  make "selected" and "focused" indistinguishable. ink-on-bg is ≈14.9:1,
+   |  far clear of WCAG 1.4.11's 3:1 for a non-text indicator. The 2px
+   |  outline-offset needs the --space-3 (12px) chip gap to have clearance
+   |  from its neighbours — do not "tidy" that gap.
+   |
+   |  The .dex-match__btn rules style the overview lens's 18 aria-pressed
+   |  type buttons (the .chip-row/.chip contract they reuse); they ship with
+   |  the component so the lens adds no CSS of its own. */
+.page--pokedex .dex-match {
   display: grid;
+  gap: var(--space-5);
+  min-width: 0;
+}
+
+.page--pokedex .dex-match__btns {
+  display: flex;
+  flex-wrap: wrap;
   gap: var(--space-3);
 }
 
-.page--pokedex .dex-typechart__controls {
-  display: flex;
-  align-items: center;
-  gap: var(--space-2);
-  flex-wrap: wrap;
-}
-
-.page--pokedex .dex-typechart__scroll {
-  overflow-x: auto;
-}
-
-.page--pokedex .dex-typechart__grid {
-  display: block;
-  width: 100%;
-  min-width: 480px;
-  max-width: 720px;
-  height: auto;
-}
-
-.page--pokedex .dex-typechart__cell {
-  stroke: var(--color-bg);
-  stroke-width: 1;
-}
-
-.page--pokedex .dex-typechart__cell--i0 {
-  fill: var(--color-surface);
-}
-
-.page--pokedex .dex-typechart__cell--i1 {
-  fill: var(--color-raised);
-}
-
-.page--pokedex .dex-typechart__cell--i2 {
-  fill: var(--color-line);
-}
-
-.page--pokedex .dex-typechart__cell--i3 {
-  fill: var(--color-muted);
-}
-
-.page--pokedex .dex-typechart__label {
-  font-family: var(--font-mono);
-  font-size: 10px;
-  fill: var(--color-muted);
-  pointer-events: none;
-}
-
-/* the column-header labels are interactive (hover/click pin) — they
-   carry data-col just like their invisible hit rects */
-.page--pokedex .dex-typechart__label--col {
-  pointer-events: auto;
+.page--pokedex .dex-match__btn {
   cursor: pointer;
 }
 
-.page--pokedex .dex-typechart__label--row.dex-typechart__label--on {
-  fill: var(--color-emerald);
+.page--pokedex .dex-match__btn[aria-pressed="true"] {
+  outline: 2px solid var(--color-ink);
+  outline-offset: 2px;
 }
 
-.page--pokedex .dex-typechart__label--col.dex-typechart__label--on {
-  fill: var(--color-gold);
-}
-
-/* the invisible column-header hit zones (a tap target taller than the
-   rotated text alone) */
-.page--pokedex .dex-typechart__hit {
-  fill: none;
-  pointer-events: all;
-  cursor: pointer;
-}
-
-.page--pokedex .dex-typechart__band {
-  fill: none;
-  stroke-width: 2;
-  visibility: hidden;
-  pointer-events: none;
-}
-
-.page--pokedex .dex-typechart__band--row {
-  stroke: var(--color-emerald);
-}
-
-.page--pokedex .dex-typechart__band--col {
-  stroke: var(--color-gold);
-}
-
-.page--pokedex .dex-typechart__band--on {
-  visibility: visible;
-}
-
-.page--pokedex .dex-typechart__legend {
-  display: flex;
-  flex-wrap: wrap;
-  gap: var(--space-4);
-}
-
-.page--pokedex .dex-typechart__key {
-  display: inline-flex;
-  align-items: center;
-  gap: var(--space-1);
-  font-family: var(--font-mono);
-  font-size: var(--text-xs);
-  color: var(--color-muted);
-}
-
-.page--pokedex .dex-typechart__swatch {
-  display: inline-block;
-  width: 12px;
-  height: 12px;
-  border-radius: 2px;
-  border: 1px solid var(--color-line);
-  flex: none;
-}
-
-/* the legend swatches mirror the four cell bins (the line border keeps
-   the dark bins legible on the section background) */
-.page--pokedex .dex-typechart__swatch--i0 {
-  background: var(--color-surface);
-}
-
-.page--pokedex .dex-typechart__swatch--i1 {
-  background: var(--color-raised);
-}
-
-.page--pokedex .dex-typechart__swatch--i2 {
-  background: var(--color-line);
-}
-
-.page--pokedex .dex-typechart__swatch--i3 {
-  background: var(--color-muted);
-}
-
-.page--pokedex .dex-typechart__caption {
-  margin: 0;
-  font-family: var(--font-mono);
-  font-size: var(--text-xs);
-  color: var(--color-ink);
-}
-
-/* the two coverage lines (the viability prose's metric, computed for
-   the selected species) — mono, the same treatment as .dex-count */
-.page--pokedex .dex-typechart__coverage {
+.page--pokedex .dex-match__thesis {
   display: grid;
   gap: var(--space-1);
+}
+
+.page--pokedex .dex-match__tline {
+  margin: 0;
   font-family: var(--font-mono);
   font-size: var(--text-sm);
   color: var(--color-ink);
 }
 
-.page--pokedex .dex-typechart__line {
-  margin: 0;
+/* the two panes side by side — they stack at 820px (the sanctioned
+   breakpoint, DESIGN.md §9) so the chip lists keep the full width */
+.page--pokedex .dex-match__panes {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: var(--space-6);
 }
 
-/* the coverage limit line (issue #150) — the metric's stated bound:
-   type-chart only, no learnable moves / STAB / dual-type defenders */
-.page--pokedex .dex-typechart__limit {
+.page--pokedex .dex-match__pane {
+  display: grid;
+  gap: var(--space-3);
+  min-width: 0;
+  align-content: start;
+}
+
+/* the group ladder carries its OWN gap: base.css's `* { margin: 0 }` reset
+   kills default block spacing, so an unstyled block ladder butts every group
+   against the one above it and the severity ladder reads as one
+   undifferentiated block (a "NEUTRAL 6" heading landing on the group above's
+   last chip cell at 360px). Same --space-3 rhythm as the pane above it. */
+.page--pokedex .dex-match__groups {
+  display: grid;
+  gap: var(--space-3);
+}
+
+/* the pane head and the group heading share one treatment, mirroring
+   .field-label (components.css) with --color-ink instead of muted — these
+   two words are the answer, not metadata */
+.page--pokedex .dex-match__head,
+.page--pokedex .dex-match__ghead {
+  margin: 0;
+  font-family: var(--font-mono);
+  font-size: var(--text-xs);
+  font-weight: 700;
+  letter-spacing: 0.06em;
+  text-transform: uppercase;
+  color: var(--color-ink);
+}
+
+/* the group heading is a LABEL + its count — two spans in one line, so the
+   pair needs an explicit gap or it reads "RESISTED6" */
+.page--pokedex .dex-match__ghead {
+  display: flex;
+  align-items: baseline;
+  gap: var(--space-2);
+}
+
+.page--pokedex .dex-match__note,
+.page--pokedex .dex-match__empty {
   margin: 0;
   font-family: var(--font-mono);
   font-size: var(--text-xs);
   color: var(--color-muted);
+}
+
+.page--pokedex .dex-match__count {
+  color: var(--color-muted);
+}
+
+/* one cell = the type's name chip + its multiplier glyph; the 6px gap is
+   the house's existing chip gap (components.css .chip-row) */
+.page--pokedex .dex-match__cell {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+}
+
+.page--pokedex .dex-match__mult {
+  font-family: var(--font-mono);
+  font-size: var(--text-xs);
+  color: var(--color-ink);
+}
+
+@media (max-width: 820px) {
+  .page--pokedex .dex-match__panes {
+    grid-template-columns: 1fr;
+  }
 }
 
 /* --- mechanics -----------------------------------------------------------------------

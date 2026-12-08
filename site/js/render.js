@@ -213,20 +213,24 @@
     fairy: 'chip--fairy'
   };
 
+  /** The .chip--<type> MODIFIER (leading space, '' when there is none) for one
+   *  of the 18 EX-standard types (case-insensitive, trimmed) — the plain
+   *  '' for Mystery/Stellar/unknown. THE single source of the modifier map:
+   *  ROGUE.typeChip wraps it in a <span>, and a caller building its own
+   *  type-coloured element (the issue-#179 lens's <button> chips) reads it
+   *  directly instead of re-typing the map or wrapping a span it cannot use. */
+  ROGUE.typeModifier = function (type) {
+    var key = typeof type === 'string' ? type.trim().toLowerCase() : '';
+    return TYPE_MODIFIERS[key] ? ' ' + TYPE_MODIFIERS[key] : '';
+  };
+
   /** A type chip (issue #173): the .chip--<type> modifier for one of the
    * 18 EX-standard types (case-insensitive, trimmed), the plain neutral
    * .chip for Mystery/Stellar/unknown — ROGUE.chip itself stays neutral
    * for the ~30 non-typing call sites (config/hub/section-nav/variants…).
    * The #171 tooltip reuses this — do not change its shape. */
   ROGUE.typeChip = function (type) {
-    var key = typeof type === 'string' ? type.trim().toLowerCase() : '';
-    return (
-      '<span class="chip' +
-      (TYPE_MODIFIERS[key] ? ' ' + TYPE_MODIFIERS[key] : '') +
-      '">' +
-      ROGUE.esc(type) +
-      '</span>'
-    );
+    return '<span class="chip' + ROGUE.typeModifier(type) + '">' + ROGUE.esc(type) + '</span>';
   };
 
   /** The shared sticky in-page section strip (issue #98): one a.chip anchor

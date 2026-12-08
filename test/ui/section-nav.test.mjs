@@ -20,8 +20,8 @@
  *   1. (1280px) the strip exists with the expected chip count —
  *      data-derived where the page derives it (versions = distinct
  *      difference categories, quests = the display groups, pokedex =
- *      Grid + the prose blocks + the issue-#100 "Type matchups" heatmap
- *      section) and pinned to the page's own section list otherwise —
+ *      Grid + the issue-#179 "Type matchups" lens + the prose blocks)
+ *      and pinned to the page's own section list otherwise —
  *      and clicking the FIRST chip updates
  *      the hash, keeps the page alive (a window sentinel survives —
  *      no full reload) and lands its target BELOW the strip (the
@@ -99,8 +99,9 @@ const PAGES = [
   { path: 'routes.html', chips: 5, firstHref: '#routes-naming' },
   {
     path: 'pokedex.html',
-    /* Grid + the prose blocks + the issue-#100 PR-4b "Type matchups"
-     * heatmap section (the 7th chip) */
+    /* Grid + the issue-#179 "Type matchups" lens section (#dex-typechart,
+     * the 2nd chip since the lens moved above the prose blocks) + the prose
+     * blocks — the COUNT is unchanged by that move */
     chips: 2 + pokedexData.prose.length,
     firstHref: '#dex-browse',
   },
