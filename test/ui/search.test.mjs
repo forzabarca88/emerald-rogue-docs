@@ -25,7 +25,8 @@
  * while a text entry holds focus, and while open it simply types "/" into the
  * already-focused input); ArrowUp/Down move the active row with wrap-around;
  * Enter on a cross-page entry sets location.href to the relative
- * "page.html?version=<active>#rec-…" (the per-card deep link, issue #45,
+ * "page?version=<active>#rec-…" (the per-card deep link, issue #45,
+ * clean link form per issue #175 D-A,
  * with the active version preserved via ?version=, issue #122 — the stored
  * preference is untouched), on the SAME page it scrolls to the CARD (the
  * element with the anchor id) without a reload or URL change — falling back
@@ -55,13 +56,13 @@
  *                       mega-stone/mega-ring records' effects name Mega
  *                       Evolution; 4 pre-items), row 0 still the EX-only
  *                       quest "Mega Evolution" (data/quests.json versions
- *                       ["ex"]) → ./quests.html#rec-quests-MEGA_EVOLUTION
+ *                       ["ex"]) → ./quests#rec-quests-MEGA_EVOLUTION
  *                       (the per-card deep link, issue #45), its snippet
  *                       highlighting the title match "Mega Evolution" in
  *                       its original casing; under Vanilla: 2 rows, none of
  *                       them that quest row, and row 0 is the BST Cup
  *                       campaign record (data/campaigns.json) →
- *                       ./mechanics.html#rec-campaigns-campaign-bst-cup.
+ *                       ./mechanics#rec-campaigns-campaign-bst-cup.
  *                       Under "mega": 105 index entries in EX (30 rows + 75
  *                       more — post-items; row 0 is now the mega-ring card,
  *                       the tier-0 title match), 6 under Vanilla.
@@ -128,7 +129,7 @@
  *                       stream — 661 records at 24/page) WITHOUT a reload or
  *                       URL change (search.js's same-page branch calls
  *                       ROGUE.itemsNavigate); from any other page it is a
- *                       cross-page deep link to items.html?version=ex
+ *                       cross-page deep link to items?version=ex
  *                       #rec-items-mega-ring (the items page's load-time
  *                       hash routing renders the record's page synchronously,
  *                       so the card is in view on load).
@@ -327,6 +328,22 @@ async function waitForClosed(page, ctx) {
 /** Type into the palette input (fill fires the input event → renderQuery; callers settle on the count line). */
 async function typeQuery(page, query) {
   await page.fill('.search-palette__input', query);
+}
+
+/**
+ * Wait for a cross-page Enter to land on `pattern` (a RegExp over
+ * window.location.href).
+ *
+ * The wait is wrapped because a bare waitForFunction timeout is an opaque
+ * TimeoutError, and the whole point of these pins is the FORM of the URL
+ * the palette emits — so a failure must print it.
+ */
+async function waitForDeepLink(page, pattern, expected, ctx) {
+  await page
+    .waitForFunction((src) => new RegExp(src).test(window.location.href), pattern.source, { timeout: SETTLE_TIMEOUT_MS })
+    .catch((err) => {
+      throw new Error(`${ctx}: the cross-page deep link should end with ${expected}, got ${page.url()} (${err.message.split('\n')[0]})`);
+    });
 }
 
 /** Assert the document has no horizontal overflow (DESIGN.md §9 at 360px). */
@@ -793,7 +810,7 @@ test('index.html: ArrowDown/ArrowUp move the active row with wrap-around; Escape
   }
 });
 
-test('index.html: Enter on a CROSS-page entry navigates to the relative page.html?version=<active>#anchor', async (t) => {
+test('index.html: Enter on a CROSS-page entry navigates to the relative clean page?version=<active>#anchor', async (t) => {
   if (skipIfNoPlaywright(t)) return;
   const { page, errors, close } = await openPage({ path: 'index.html' });
   try {
@@ -806,16 +823,19 @@ test('index.html: Enter on a CROSS-page entry navigates to the relative page.htm
 
     await page.keyboard.press('Enter');
 
-    // row 0 = the EX-only quest → relative './quests.html' + '?version=ex'
-    // (the active version, issue #122) + '#rec-quests-MEGA_EVOLUTION'
-    await page.waitForFunction(
-      () => /quests\.html\?version=ex#rec-quests-MEGA_EVOLUTION$/.test(window.location.href),
-      null,
-      { timeout: SETTLE_TIMEOUT_MS }
+    // row 0 = the EX-only quest → relative './quests' + '?version=ex'
+    // (the active version, issue #122) + '#rec-quests-MEGA_EVOLUTION'.
+    // REVERSED PIN (issue #175 D-A): the deep link is the CLEAN page path —
+    // the wait below settles on that form (its predicate cannot match a
+    // ".html" URL), so the assertions read the settled URL
+    await waitForDeepLink(page, /quests\?version=ex#rec-quests-MEGA_EVOLUTION$/, `"quests?version=${site.defaultVersion}${EX_ONLY_QUEST_ANCHOR}"`, 'index.html (cross-page Enter)');
+    assert.ok(
+      !/\.html/.test(page.url()),
+      `the cross-page deep link must use the clean page path: expected ".../quests?version=${site.defaultVersion}${EX_ONLY_QUEST_ANCHOR}", got ${page.url()}`
     );
     assert.ok(
-      page.url().endsWith(`quests.html?version=${site.defaultVersion}${EX_ONLY_QUEST_ANCHOR}`),
-      `location.href should end with the relative "quests.html?version=${site.defaultVersion}${EX_ONLY_QUEST_ANCHOR}" (the active version rides along, issue #122), got ${page.url()}`
+      page.url().endsWith(`quests?version=${site.defaultVersion}${EX_ONLY_QUEST_ANCHOR}`),
+      `location.href should end with the relative "quests?version=${site.defaultVersion}${EX_ONLY_QUEST_ANCHOR}" (the clean link form, issue #175 D-A; the active version rides along, issue #122), got ${page.url()}`
     );
     // the target page rendered cleanly
     await page.waitForFunction(() => typeof window.ROGUE !== 'undefined' && (document.querySelector('main')?.textContent || '').trim().length > 0, null, { timeout: SETTLE_TIMEOUT_MS });
@@ -931,7 +951,7 @@ test('hub.html: after a Vanilla re-render, a CROSS-page deep link still lands on
 
     // "mega evolution" under Vanilla: row 0 is the BST Cup campaign record
     // (data/campaigns.json — the EX-only quest drops out) — a CROSS-page
-    // entry (mechanics.html). Its only Vanilla-scope match lives in the
+    // entry (./mechanics). Its only Vanilla-scope match lives in the
     // record's EX-side diff note ("…the mega-evolution ratchet (a Mega
     // Evolution would raise…)", data/campaigns.json), so the row carries
     // the explicit cross-version label (issue #151 — a Vanilla-scoped
@@ -945,13 +965,9 @@ test('hub.html: after a Vanilla re-render, a CROSS-page deep link still lands on
     assert.equal(f.rows[0].meta, site.pages.mechanics.title + ' \u00B7 Match in EX', 'its page label is the Mechanics nav title — a cross-page target — with the cross-version label: the match exists only in the EX-side note (issue #151)');
 
     await page.keyboard.press('Enter');
-    await page.waitForFunction(
-      () => /mechanics\.html\?version=vanilla#rec-campaigns-campaign-bst-cup$/.test(window.location.href),
-      null,
-      { timeout: SETTLE_TIMEOUT_MS }
-    );
+    await waitForDeepLink(page, /mechanics\?version=vanilla#rec-campaigns-campaign-bst-cup$/, 'mechanics?version=vanilla#rec-campaigns-campaign-bst-cup', 'hub.html (post-toggle cross-page deep link)');
     assert.ok(
-      page.url().endsWith('mechanics.html?version=vanilla#rec-campaigns-campaign-bst-cup'),
+      page.url().endsWith('mechanics?version=vanilla#rec-campaigns-campaign-bst-cup'),
       `location.href should end with the relative cross-page deep link — the Vanilla choice rides along via ?version= (issue #122), got ${page.url()}`
     );
     // the target page rendered cleanly and the CARD is in view
@@ -1157,7 +1173,7 @@ test('items.html: Enter on a SAME-page item entry re-pages to the CARD without a
   }
 });
 
-test('index.html: Enter on an ITEMS entry deep-links to items.html?version=ex#rec-items-<id> with the card in view (issue #172)', async (t) => {
+test('index.html: Enter on an ITEMS entry deep-links to the clean items?version=ex#rec-items-<id> with the card in view (issue #172)', async (t) => {
   if (skipIfNoPlaywright(t)) return;
   const { page, errors, close } = await openPage({ path: 'index.html' });
   try {
@@ -1173,16 +1189,13 @@ test('index.html: Enter on an ITEMS entry deep-links to items.html?version=ex#re
 
     await page.keyboard.press('Enter');
 
-    // row 0 → relative './items.html' + '?version=ex' (the active version,
-    // issue #122) + '#rec-items-mega-ring' (the per-card deep link, #45)
-    await page.waitForFunction(
-      () => /items\.html\?version=ex#rec-items-mega-ring$/.test(window.location.href),
-      null,
-      { timeout: SETTLE_TIMEOUT_MS }
-    );
+    // row 0 → relative './items' + '?version=ex' (the active version,
+    // issue #122) + '#rec-items-mega-ring' (the per-card deep link, #45).
+    // REVERSED PIN (issue #175 D-A): the deep link is the CLEAN page path
+    await waitForDeepLink(page, /items\?version=ex#rec-items-mega-ring$/, `"items?version=${site.defaultVersion}#rec-items-mega-ring"`, 'index.html (items cross-page Enter)');
     assert.ok(
-      page.url().endsWith(`items.html?version=${site.defaultVersion}#rec-items-mega-ring`),
-      `location.href should end with the relative "items.html?version=${site.defaultVersion}#rec-items-mega-ring" (the active version rides along, issue #122), got ${page.url()}`
+      page.url().endsWith(`items?version=${site.defaultVersion}#rec-items-mega-ring`),
+      `location.href should end with the relative "items?version=${site.defaultVersion}#rec-items-mega-ring" (the clean link form, issue #175 D-A; the active version rides along, issue #122), got ${page.url()}`
     );
     // the items page renders the record's page SYNCHRONOUSLY on load
     // (items.js's load-time hash routing) before the browser's native
@@ -1352,7 +1365,9 @@ test('the scope footer (issue #152): every page says what the search covers; non
     const s1 = await a.page.evaluate(scopeFacts);
     assert.ok(s1.text.includes(site.search.scope), `the scope sentence renders (got: ${JSON.stringify(s1.text)})`);
     assert.ok(s1.text.includes(site.search.dexRoute.split('{dex}')[0]), 'the dex-route sentence renders');
-    assert.equal(s1.link, './pokedex.html', 'the {dex} slot is a relative link to the Pokédex page');
+    // REVERSED PIN (issue #175 D-A): the scope footer's dex route is a
+    // CLEAN relative link — it is an ordinary href like every other
+    assert.equal(s1.link, './pokedex', `the {dex} slot must be a relative CLEAN link to the Pokédex page "./pokedex" (issue #175 D-A), got "${s1.link}"`);
   } finally {
     await a.close();
   }
@@ -1606,9 +1621,12 @@ test('360×640: the open/type/navigate/close cycle with no horizontal overflow a
     assert.equal(f.rows.length, MAX_RESULTS, 'the result is viewport-independent (the index depends on the version, not the viewport size)');
     await assertNoOverflow(page, '360×640 (palette open, 30 rows)');
 
-    // navigate (cross-page Enter — the active version rides along, issue #122)
+    // navigate (cross-page Enter — the active version rides along, issue #122).
+    // REVERSED PIN (issue #175 D-A): the clean page path. The wait is wrapped
+    // so a timeout reports the URL instead of an opaque TimeoutError — the
+    // whole point of the pin is the FORM of that URL
     await page.keyboard.press('Enter');
-    await page.waitForFunction(() => /quests\.html\?version=ex#rec-quests-MEGA_EVOLUTION$/.test(window.location.href), null, { timeout: SETTLE_TIMEOUT_MS });
+    await waitForDeepLink(page, /quests\?version=ex#rec-quests-MEGA_EVOLUTION$/, `"quests?version=${site.defaultVersion}${EX_ONLY_QUEST_ANCHOR}"`, '360×640 (cross-page Enter)');
     await page.waitForFunction(() => typeof window.ROGUE !== 'undefined' && (document.querySelector('main')?.textContent || '').trim().length > 0, null, { timeout: SETTLE_TIMEOUT_MS });
     await waitForAnchorInViewport(page, 'rec-quests-MEGA_EVOLUTION', '360×640 (cross-page Enter)');
     await assertNoOverflow(page, '360×640 (target page loaded)');

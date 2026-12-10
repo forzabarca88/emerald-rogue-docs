@@ -528,8 +528,12 @@ for (const spec of PAGES) {
       // the static nav must carry exactly the eleven sections from
       // data/site.json (href + label); 404 is not a nav page, so no link
       // is marked current on it
-      const expectedLinks = site.nav.map((id) => [`./${id}.html`, site.pages[id].title]);
-      const selfHref = spec.stem === '404' ? null : `./${spec.stem}.html`;
+      // REVERSED PIN (issue #175 D-A): the shell's static nav links are the
+      // clean ./<id> form. This is the no-JS half of the link contract —
+      // with JS off nothing rewrites the header, so these are the hrefs a
+      // crawler or a no-JS reader actually gets
+      const expectedLinks = site.nav.map((id) => [`./${id}`, site.pages[id].title]);
+      const selfHref = spec.stem === '404' ? null : `./${spec.stem}`;
       const f = await page.evaluate((hasFallback) => {
         const visible = (el) => {
           if (!el) return false;
@@ -572,10 +576,12 @@ for (const spec of PAGES) {
       // nav carries exactly the eleven sections, and the page's own link is
       // the single one marked current
       assert.ok(f.brandVisible, `${spec.file} (no-JS): the static header brand must be visible`);
+      // REVERSED PIN (issue #175 D-A + D-B): the brand links the home page
+      // in the clean form; the id is data/site.json nav[0], not a literal
       assert.equal(
         f.brandHref,
-        './index.html',
-        `${spec.file} (no-JS): the static brand must link to ./index.html, got ${JSON.stringify(f.brandHref)}`
+        `./${site.nav[0]}`,
+        `${spec.file} (no-JS): the static brand must link to ./${site.nav[0]} (the clean home link, issue #175 D-A), got ${JSON.stringify(f.brandHref)}`
       );
       assert.deepEqual(
         f.navLinks,

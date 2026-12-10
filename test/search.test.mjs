@@ -101,32 +101,32 @@ function fold(s) {
 function expectedPage(fileId, record) {
   switch (fileId) {
     case 'adventure':
-      return './gameplay.html';
+      return './gameplay';
     case 'campaigns':
-      return record.id === 'campaign-trigger' ? './config.html' : './mechanics.html';
+      return record.id === 'campaign-trigger' ? './config' : './mechanics';
     case 'charms':
     case 'followmons':
     case 'gameshow':
     case 'timeofday':
     case 'unique-mons':
-      return './mechanics.html';
+      return './mechanics';
     case 'game-modes':
     case 'settings':
-      return './config.html';
+      return './config';
     case 'hub':
-      return './hub.html';
+      return './hub';
     case 'items':
-      return './items.html';
+      return './items';
     case 'pokedex':
-      return './pokedex.html';
+      return './pokedex';
     case 'quests':
-      return './quests.html';
+      return './quests';
     case 'routes':
-      return './routes.html';
+      return './routes';
     case 'safari':
-      return './safari.html';
+      return './safari';
     case 'versions':
-      return './versions.html';
+      return './versions';
   }
   throw new Error('unknown content file: ' + fileId);
 }
@@ -151,14 +151,18 @@ const byId = new Map(entries.map((e) => [e.id, e]));
 test('the index has exactly one entry per record, per prose block and per nav page', () => {
   // ARRANGE — expected shapes derived from the data itself
   const nav = data.site.nav;
-  const navPages = nav.map((id) => './' + id + '.html');
+  // REVERSED PIN (issue #175 D-A/D-E): entry.page carries the CLEAN relative
+  // link. The shape of that form is pinned independently by the prose
+  // assertion below (^\./[a-z-]+$), so these literals cannot drift into a
+  // form this file would still accept
+  const navPages = nav.map((id) => './' + id);
 
   // ASSERT — nav pages: one page- entry per nav item, linking the page itself
   assert.equal(entries.filter((e) => e.id.startsWith('page-')).length, nav.length);
   for (const id of nav) {
     const e = byId.get('page-' + id);
     assert.ok(e, `missing page entry for nav item "${id}"`);
-    assert.equal(e.page, './' + id + '.html');
+    assert.equal(e.page, './' + id, `page-${id} must link the clean "./${id}" form (issue #175 D-A), got "${e.page}"`);
     assert.equal(e.title, data.site.pages[id].title);
     assert.equal(e.anchor, '');
     // [...]: the entry's arrays live in the vm realm — normalize for deep-equality
@@ -171,7 +175,7 @@ test('the index has exactly one entry per record, per prose block and per nav pa
   assert.equal(entries.filter((e) => e.id.startsWith('prose-site-')).length, 1 + (data.site.prose || []).length);
   const heroE = byId.get('prose-site-hero');
   assert.ok(heroE, 'missing the site.json hero entry');
-  assert.equal(heroE.page, './index.html', 'the hero entry links the index page');
+  assert.equal(heroE.page, './index', 'the hero entry links the index page (clean form, issue #175 D-A)');
   assert.equal(heroE.anchor, '', 'the hero is at the top of the index page');
   assert.equal(heroE.title, data.site.hero.title);
   assert.deepEqual([...heroE.versions], ['vanilla', 'ex']);
@@ -182,7 +186,7 @@ test('the index has exactly one entry per record, per prose block and per nav pa
   for (const p of data.site.prose || []) {
     const e = byId.get('prose-site-' + p.id);
     assert.ok(e, `missing site.json prose entry for "${p.id}"`);
-    assert.equal(e.page, './index.html', `site.json "${p.id}" links the index page`);
+    assert.equal(e.page, './index', `site.json "${p.id}" links the index page (clean form, issue #175 D-A)`);
     assert.equal(e.anchor, '#' + p.id, `site.json "${p.id}" anchors at its own DOM id`);
     assert.equal(e.title, p.heading);
     assert.deepEqual([...e.versions], ['vanilla', 'ex']);
@@ -228,7 +232,15 @@ test('the index has exactly one entry per record, per prose block and per nav pa
     for (const b of blocks) {
       const e = byId.get('prose-' + f + '-' + b.id);
       assert.ok(e, `missing prose entry for ${f}/${b.id}`);
-      assert.match(e.page, /^\.\/[a-z-]+\.html$/, `${f}/${b.id} page must be a relative .html link, got "${e.page}"`);
+      // REVERSED PIN (issue #175 D-E): the clean link SHAPE — a bare relative
+      // link, no extension. This regex guards THIS loop (the content files'
+      // prose blocks); the other entry kinds are pinned to the same form by
+      // literal equality instead — records by expectedPage() + navPages
+      // membership, the nav / hero / site.json-prose entries by './<id>' and
+      // './index'. So every entry.page this file READS is checked, just not
+      // by this one assertion. The regex rejects `.html`, a trailing slash
+      // and every other form independently of those literals
+      assert.match(e.page, /^\.\/[a-z-]+$/, `${f}/${b.id} page must be a relative clean link ("./<page>"), got "${e.page}"`);
       assert.ok(e.anchor === '' || e.anchor.startsWith('#'), `${f}/${b.id} anchor must be '' or '#<id>', got "${e.anchor}"`);
     }
   }
@@ -607,7 +619,7 @@ test('the pokedex entries land on the Pokedex page with the shared on-page hayst
   const byPokeId = (id) => byId.get('rec-pokedex-' + id);
   const pikachu = byPokeId('pikachu');
   assert.ok(pikachu, 'fixture: the Pikachu record is expected');
-  assert.equal(pikachu.page, './pokedex.html', 'the palette entry deep-links the Pokedex page');
+  assert.equal(pikachu.page, './pokedex', `the palette entry must deep-link the Pokedex page in the clean form "./pokedex" (issue #175 D-A), got "${pikachu.page}"`);
   assert.equal(pikachu.anchor, '#rec-pokedex-pikachu', 'the entry anchors at the species detail panel card id');
   assert.equal(pikachu.section, '#dex-overview', 'the containing overview section rides along as the same-page fallback');
   assert.deepEqual([...pikachu.versions], VERSIONS, 'Pikachu is a shared species');
@@ -617,7 +629,7 @@ test('the pokedex entries land on the Pokedex page with the shared on-page hayst
   // species that learn it (the learnset union made moves searchable)
   const byName = rogue.searchQuery(entries, 'pikachu', 'ex');
   assert.equal(byName.results[0].id, 'rec-pokedex-pikachu', '"pikachu" ranks the Pikachu species card first');
-  assert.equal(byName.results[0].page, './pokedex.html');
+  assert.equal(byName.results[0].page, './pokedex');
 
   // ACT + ASSERT — issue #149: a name-mangled species' entry title is the
   // CANONICAL name, and its in-game spelling (gameName — truncated /
@@ -659,7 +671,7 @@ test('the items entries land on the Items page with the shared on-page haystack 
   const byItem = (id) => byId.get('rec-items-' + id);
   const wiki = byItem('wiki-berry');
   assert.ok(wiki, 'fixture: the wiki-berry record is expected');
-  assert.equal(wiki.page, './items.html', 'the palette entry deep-links the Items page');
+  assert.equal(wiki.page, './items', `the palette entry must deep-link the Items page in the clean form "./items" (issue #175 D-A), got "${wiki.page}"`);
   assert.equal(wiki.anchor, '#rec-items-wiki-berry', 'the entry anchors at the per-card DOM id');
   assert.equal(wiki.section, '#items-berries', 'the record\'s category section rides along as the same-page fallback');
 
@@ -672,7 +684,7 @@ test('the items entries land on the Items page with the shared on-page haystack 
     assert.ok(e, `missing rec entry for ${r.id}`);
     const expectedVersions = Array.isArray(r.versions) ? [...r.versions] : ['vanilla', 'ex'];
     assert.deepEqual([...e.versions], expectedVersions, `${r.id} versions`);
-    assert.equal(e.page, './items.html', r.id);
+    assert.equal(e.page, './items', r.id);
     assert.equal(e.anchor, '#rec-items-' + r.id, r.id + ': the per-card deep link (issue #45)');
     assert.equal(e.section, '#items-' + r.category, r.id + ': the category section as the same-page fallback');
     assert.equal(e.text, rogue.itemsSearchText(r), r.id + ': palette text must equal the on-page data-search');
@@ -685,7 +697,7 @@ test('the items entries land on the Items page with the shared on-page haystack 
   for (const b of data.items.prose || []) {
     const e = byId.get('prose-items-' + b.id);
     assert.ok(e, `missing prose entry for ${b.id}`);
-    assert.equal(e.page, './items.html', `${b.id} targets the items page`);
+    assert.equal(e.page, './items', `${b.id} targets the items page (clean form, issue #175 D-A)`);
     assert.equal(e.anchor, '#' + b.id, `${b.id} anchors at its own DOM id`);
   }
 
@@ -765,11 +777,11 @@ test('the #31 structured diagram fields are searchable (trimmed-but-rendered tex
   // proves the placement bars' conditions made it into the haystack
   // (2 of the 3 hits).
   const structured = [
-    { q: 'gym bosses', id: 'prose-settings-difficulty-scale', page: './config.html', total: 1 },
-    { q: '30 if shiny', id: 'rec-safari-priority-eviction', page: './safari.html', total: 1 },
-    { q: 'mid-run \u2014 releasing', id: 'rec-safari-entry-released', page: './safari.html', total: 1 },
-    { q: 'spring', id: 'prose-hub-time-weather-season', page: './hub.html', total: 18 },
-    { q: 'odd badge', id: 'rec-adventure-room-honey-tree', page: './gameplay.html', total: 3 }
+    { q: 'gym bosses', id: 'prose-settings-difficulty-scale', page: './config', total: 1 },
+    { q: '30 if shiny', id: 'rec-safari-priority-eviction', page: './safari', total: 1 },
+    { q: 'mid-run \u2014 releasing', id: 'rec-safari-entry-released', page: './safari', total: 1 },
+    { q: 'spring', id: 'prose-hub-time-weather-season', page: './hub', total: 18 },
+    { q: 'odd badge', id: 'rec-adventure-room-honey-tree', page: './gameplay', total: 3 }
   ];
 
   // ACT — one query per structured string (EX scope)
@@ -780,7 +792,7 @@ test('the #31 structured diagram fields are searchable (trimmed-but-rendered tex
     assert.equal(hits.length, s.total, `"${s.q}" under EX: ${s.total} result(s), derived from the real index`);
     const hit = hits.find((e) => e.id === s.id);
     assert.ok(hit, `"${s.q}" must surface ${s.id} (structured field text, absent from the prose)`);
-    assert.equal(hit.page, s.page, `${s.id} deep-links to the page that renders the diagram`);
+    assert.equal(hit.page, s.page, `${s.id} must deep-link to the page that renders the diagram: expected "${s.page}", got "${hit.page}"`);
     // the fields are version-neutral — the same hit survives Vanilla scope
     assert.ok(
       rogue.searchQuery(entries, s.q, 'vanilla').results.some((e) => e.id === s.id),
@@ -1015,7 +1027,10 @@ test('exact and fuzzy rows for one root word: the exact row ranks first in one r
     titleLower: id.toLowerCase(),
     text: text.toLowerCase(),
     textCase: text,
-    page: './index.html',
+    // not a pin — a synthetic entry's page is an INPUT to searchQuery and
+    // no assertion below reads it; spelled in the clean form so the fixture
+    // matches what a real entry carries (issue #175 D-E)
+    page: './index',
     anchor: '',
     versions: ['vanilla', 'ex']
   });
