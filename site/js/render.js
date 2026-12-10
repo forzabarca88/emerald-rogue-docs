@@ -5,7 +5,7 @@
  * Exposes: ROGUE.esc(s), ROGUE.badgeClass(record), ROGUE.badge(record),
  * ROGUE.paragraphs(text), ROGUE.cards(records[, fileStem]),
  * ROGUE.simpleCard(record[, id]), ROGUE.recId(fileStem, recordId),
- * ROGUE.formKey(recordId, formName),
+ * ROGUE.formKey(recordId, formName), ROGUE.pageHref(pageId),
  * ROGUE.table(records, columns), ROGUE.proseSections(prose),
  * ROGUE.section(id, eyebrow, heading, intro, body), ROGUE.chip(text),
  * ROGUE.typeChip(type),
@@ -95,6 +95,40 @@
       .replace(/-+/g, '-')
       .replace(/^-|-$/g, '');
     return recordId + '~' + slug;
+  };
+
+  /**
+   * A page's canonical LINK form (issue #175 D-A): `'./<id>'` — relative,
+   * extension-less. A LINK change, not a file move: the shells keep their
+   * `.html` names and every `.html` URL keeps resolving, because GitHub
+   * Pages already serves the extension-less path. That premise is measured,
+   * not assumed, by test/e2e.test.mjs's "served clean URLs return 200
+   * byte-identical to their .html twin and an unknown path 404s", which runs
+   * against test/helpers/static-server.mjs — the helper that implements
+   * Pages' two URL rules. `/quests` and `/quests.html` share a directory,
+   * so every `./`-relative asset resolves identically: no asset path
+   * changes.
+   *
+   * Home is `'./index'`, NOT `'./'`: `index` is data/site.json's nav[0], so
+   * ONE rule covers all eleven pages with no special case, and the result
+   * keeps the `[a-z-]+` shape that test/search.test.mjs's shape assertion
+   * and this module's consumers rely on. The link form and the DECLARED
+   * form (the sitemap `<loc>` and the shells' `og:url`) then agree, which
+   * is what crawl consistency needs.
+   *
+   * This is the single source of the site's page-link form. Build-time
+   * rewriting is not an alternative: the shells' hrefs are static, but
+   * nav.js builds `'./' + id` from data/site.json at run time, so the rule
+   * has to be callable from the page.
+   *
+   * Pure, dependency-free and total: any string in, any string out. It does
+   * NOT validate the id — a nav id with no `pages` entry is rejected at
+   * build time (scripts/build.mjs), and a table value that names no real
+   * page is what the search index's sanity check is for, so neither is
+   * special-cased here.
+   */
+  ROGUE.pageHref = function (pageId) {
+    return './' + pageId;
   };
 
   /** Version badge CSS class for a record: badge--both | badge--ex | badge--vanilla. */

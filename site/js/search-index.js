@@ -27,7 +27,10 @@
  *                 textCase.toLowerCase() === text), so matchIndex/matchEnd
  *                 (computed against the folded lowercased text) slice it
  *                 identically; the palette slices snippets from it
- *     page        relative page path ('./quests.html' — all links relative)
+ *     page        relative page link in the site's CLEAN form ('./quests',
+ *                 issue #175 D-A), written by ROGUE.pageHref — every caller
+ *                 passes the bare page id (data/site.json nav), so the form
+ *                 has ONE owner and cannot drift per table
  *     anchor      the deep-link target: the per-card DOM id
  *                 ('#rec-<file>-<recordId>') for record entries (issue
  *                 #45), the section/block id for prose entries, or ''
@@ -519,16 +522,16 @@
    */
   var PROSE_TARGETS = {
     adventure: {
-      page: './gameplay.html',
+      page: 'gameplay',
       map: { 'how-the-path-works': '#gp-run', 'boss-ladder': '#gp-boss', 'reading-the-rooms': '#gp-rooms' }
     },
-    campaigns: { page: './mechanics.html', anchor: '#mech-campaigns' },
-    charms: { page: './mechanics.html', anchor: '#mech-charms' },
-    followmons: { page: './mechanics.html', anchor: '#mech-followmons' },
-    'game-modes': { page: './config.html', anchor: '#config-modes' },
-    gameshow: { page: './mechanics.html', anchor: '#mech-gameshow' },
+    campaigns: { page: 'mechanics', anchor: '#mech-campaigns' },
+    charms: { page: 'mechanics', anchor: '#mech-charms' },
+    followmons: { page: 'mechanics', anchor: '#mech-followmons' },
+    'game-modes': { page: 'config', anchor: '#config-modes' },
+    gameshow: { page: 'mechanics', anchor: '#mech-gameshow' },
     hub: {
-      page: './hub.html',
+      page: 'hub',
       self: true,
       map: { 'wander-mons': '#hub-wander', 'time-weather-season': '#hub-time', 'hub-in-the-loop': '#hub-loop' }
     },
@@ -536,14 +539,14 @@
     // proseBlockHtml (pages/items.js) — each block keeps its own DOM id
     // (intro, berry-field, berry-treats, berry-pokeblocks, berry-potions,
     // pokeblock-anatomy, and one per non-berry category)
-    items: { page: './items.html', self: true },
-    quests: { page: './quests.html', self: true, map: { 'display-groups': '#quest-log' } },
+    items: { page: 'items', self: true },
+    quests: { page: 'quests', self: true, map: { 'display-groups': '#quest-log' } },
     // the pokedex page renders its five prose blocks via the page-local
     // proseBlockHtml (pages/pokedex.js) — each block keeps its own DOM id
     // (the-dex, reading-entries, moves, sprite-provenance, viability)
-    pokedex: { page: './pokedex.html', self: true },
+    pokedex: { page: 'pokedex', self: true },
     routes: {
-      page: './routes.html',
+      page: 'routes',
       map: {
         'naming-scheme': '#routes-naming',
         'type-taxonomy': '#routes-types',
@@ -552,7 +555,7 @@
       }
     },
     safari: {
-      page: './safari.html',
+      page: 'safari',
       map: {
         'where-it-fits': '#safari-intro',
         'the-pool': '#safari-pool',
@@ -561,10 +564,10 @@
         'legends-cave': '#safari-legends'
       }
     },
-    settings: { page: './config.html', self: true },
-    timeofday: { page: './mechanics.html', anchor: '#mech-timeofday' },
-    'unique-mons': { page: './mechanics.html', anchor: '#mech-uniquemons' },
-    versions: { page: './versions.html', self: true }
+    settings: { page: 'config', self: true },
+    timeofday: { page: 'mechanics', anchor: '#mech-timeofday' },
+    'unique-mons': { page: 'mechanics', anchor: '#mech-uniquemons' },
+    versions: { page: 'versions', self: true }
   };
 
   /**
@@ -573,10 +576,10 @@
    */
   var PROSE_CROSS_PAGES = {
     hub: [
-      { id: 'what-the-hub-is', page: './gameplay.html', anchor: '#gp-hub' },
-      { id: 'hub-in-the-loop', page: './gameplay.html', anchor: '#gp-return' }
+      { id: 'what-the-hub-is', page: 'gameplay', anchor: '#gp-hub' },
+      { id: 'hub-in-the-loop', page: 'gameplay', anchor: '#gp-return' }
     ],
-    safari: [{ id: 'entry-criteria', page: './gameplay.html', anchor: '#gp-post-run' }]
+    safari: [{ id: 'entry-criteria', page: 'gameplay', anchor: '#gp-post-run' }]
   };
 
   /** The safari record id → its section id (entry-criterion and
@@ -601,58 +604,58 @@
     var card = record.id ? '#' + ROGUE.recId(fileId, record.id) : '';
     switch (fileId) {
       case 'adventure':
-        return { page: './gameplay.html', anchor: card, section: record.category === 'boss' ? '#gp-boss' : '#gp-rooms' };
+        return { page: 'gameplay', anchor: card, section: record.category === 'boss' ? '#gp-boss' : '#gp-rooms' };
       case 'campaigns':
         // config.js owns the trigger record (the easter-egg phrase table
         // is parsed out of its description) — it has no card of its own,
         // so the section owns the deep link; the modes render as cards
         // on mechanics.
-        if (record.id === 'campaign-trigger') return { page: './config.html', anchor: '#config-campaigns' };
-        return { page: './mechanics.html', anchor: card, section: '#mech-campaigns' };
+        if (record.id === 'campaign-trigger') return { page: 'config', anchor: '#config-campaigns' };
+        return { page: 'mechanics', anchor: card, section: '#mech-campaigns' };
       case 'charms':
-        return { page: './mechanics.html', anchor: card, section: '#mech-charms' };
+        return { page: 'mechanics', anchor: card, section: '#mech-charms' };
       case 'followmons':
-        return { page: './mechanics.html', anchor: card, section: '#mech-followmons' };
+        return { page: 'mechanics', anchor: card, section: '#mech-followmons' };
       case 'game-modes':
-        return { page: './config.html', anchor: card, section: '#config-modes' };
+        return { page: 'config', anchor: card, section: '#config-modes' };
       case 'gameshow':
-        return { page: './mechanics.html', anchor: card, section: '#mech-gameshow' };
+        return { page: 'mechanics', anchor: card, section: '#mech-gameshow' };
       case 'hub':
-        if (record.category === 'hub-area') return { page: './hub.html', anchor: card, section: '#hub-areas' };
-        if (record.category === 'hub-upgrade') return { page: './hub.html', anchor: card, section: '#hub-upgrades' };
-        if (record.category === 'home-decor') return { page: './hub.html', anchor: card, section: '#hub-decor' };
-        return { page: './hub.html', anchor: card };
+        if (record.category === 'hub-area') return { page: 'hub', anchor: card, section: '#hub-areas' };
+        if (record.category === 'hub-upgrade') return { page: 'hub', anchor: card, section: '#hub-upgrades' };
+        if (record.category === 'home-decor') return { page: 'hub', anchor: card, section: '#hub-decor' };
+        return { page: 'hub', anchor: card };
       case 'items':
         // the card renders in the record's category section (the page is
         // paged — search.js re-pages through ROGUE.itemsNavigate when the
         // card is not on the current page); the section anchor is the
         // same-page fallback for a record the active version excludes
-        return { page: './items.html', anchor: card, section: '#items-' + record.category };
+        return { page: 'items', anchor: card, section: '#items-' + record.category };
       case 'quests':
         // the card id is version-independent: The Final Run. moves between
         // its per-build display groups, but the card keeps the same id in
         // both (and is absent from the DOM under a build it doesn't exist in)
-        return { page: './quests.html', anchor: card, section: '#quest-log' };
+        return { page: 'quests', anchor: card, section: '#quest-log' };
       case 'pokedex':
         // the species detail panel's root carries the per-card id while a
         // selection is open; the containing overview section is the
         // same-page fallback when no selection is rendered
-        return { page: './pokedex.html', anchor: card, section: '#dex-overview' };
+        return { page: 'pokedex', anchor: card, section: '#dex-overview' };
       case 'routes':
-        return { page: './routes.html', anchor: card, section: '#routes-table' };
+        return { page: 'routes', anchor: card, section: '#routes-table' };
       case 'safari':
-        return { page: './safari.html', anchor: card, section: SAFARI_ANCHORS[record.id] || (record.category === 'entry-criterion' ? '#safari-entry' : '') };
+        return { page: 'safari', anchor: card, section: SAFARI_ANCHORS[record.id] || (record.category === 'entry-criterion' ? '#safari-entry' : '') };
       case 'settings':
-        if (record.category === 'preset') return { page: './config.html', anchor: card, section: '#config-difficulty' };
-        if (record.category === 'toggle') return { page: './config.html', anchor: card, section: '#config-toggles' };
-        if (record.category === 'range') return { page: './config.html', anchor: card, section: '#config-ranges' };
-        return { page: './config.html', anchor: card };
+        if (record.category === 'preset') return { page: 'config', anchor: card, section: '#config-difficulty' };
+        if (record.category === 'toggle') return { page: 'config', anchor: card, section: '#config-toggles' };
+        if (record.category === 'range') return { page: 'config', anchor: card, section: '#config-ranges' };
+        return { page: 'config', anchor: card };
       case 'timeofday':
-        return { page: './mechanics.html', anchor: card, section: '#mech-timeofday' };
+        return { page: 'mechanics', anchor: card, section: '#mech-timeofday' };
       case 'unique-mons':
-        return { page: './mechanics.html', anchor: card, section: '#mech-uniquemons' };
+        return { page: 'mechanics', anchor: card, section: '#mech-uniquemons' };
       case 'versions':
-        return { page: './versions.html', anchor: card, section: '#version-diffs' };
+        return { page: 'versions', anchor: card, section: '#version-diffs' };
       default:
         return { page: '', anchor: '' };
     }
@@ -1139,7 +1142,9 @@
       titleLower: titleLower,
       text: text,
       textCase: haystack,
-      page: page,
+      // issue #175 D-A: the page link is BUILT here, from the bare page id,
+      // so no table and no call site can hold a stale './<id>.html' literal
+      page: page ? ROGUE.pageHref(page) : '',
       anchor: anchor,
       versions: versions,
       section: section,
@@ -1188,11 +1193,30 @@
 
     /* 1 — the nav pages (derived from site.json, not assumed). */
     var nav = arr(site.nav);
+    /* The home page id — data/site.json nav[0], DERIVED per build, so it is
+     * the SAME expression nav.js builds the header brand's href from: one
+     * source of truth for "home", and the hero + the site.json `prose`
+     * entries below (content with no per-page target of its own) can never
+     * point somewhere other than where the brand points. A literal 'index'
+     * was a SECOND source, and nothing policed the pair: sanityCheck tests nav
+     * membership only, which 'index' keeps satisfying however the nav is
+     * ordered (measured — 0 sanity warnings under a nav[0] swap, with the
+     * literal in place as with this derivation). What a swap does trip is
+     * test/e2e.test.mjs's serving test, which requires GET / to return the
+     * bytes of GET /<nav[0]>.html — and, now that the value is derived rather
+     * than mirrored, test/search.test.mjs, which pins the hero's page and so
+     * goes red instead of quietly agreeing with the literal (measured — 1 fail
+     * derived against 0 with the literal). An empty nav yields '' rather than
+     * an invented page, so makeEntry emits page '' and sanityCheck reports it
+     * (scripts/build.mjs rejects an empty nav, so that branch needs a
+     * hand-built sandbox to reach). The bare id — not a link — is what
+     * makeEntry/ROGUE.pageHref expects (issue #175 D-A). */
+    var homeId = nav.length ? nav[0] : '';
     for (var n = 0; n < nav.length; n++) {
       var navId = nav[n];
       var page = pages[navId];
       if (!page) continue;
-      entries.push(makeEntry('page-' + navId, str(page.title), [str(page.title), str(page.description)], './' + navId + '.html', '', BOTH_VERSIONS));
+      entries.push(makeEntry('page-' + navId, str(page.title), [str(page.title), str(page.description)], navId, '', BOTH_VERSIONS));
     }
 
     /* 2 — data/site.json's own home-page content (issue #50): the hero
@@ -1208,7 +1232,7 @@
         var stat = stats[s];
         if (stat && typeof stat === 'object') heroParts = heroParts.concat(toParts(stat.value), toParts(stat.label));
       }
-      entries.push(makeEntry('prose-site-hero', str(hero.title), heroParts, './index.html', '', BOTH_VERSIONS));
+      entries.push(makeEntry('prose-site-hero', str(hero.title), heroParts, homeId, '', BOTH_VERSIONS));
     }
     var siteProse = Array.isArray(site.prose) ? site.prose : [];
     for (var sp = 0; sp < siteProse.length; sp++) {
@@ -1216,7 +1240,7 @@
       if (!spBlock || typeof spBlock !== 'object') continue;
       var spKey = spBlock.id || 'p' + sp;
       entries.push(
-        makeEntry('prose-site-' + spKey, str(spBlock.heading), proseParts(spBlock), './index.html', spBlock.id ? '#' + spBlock.id : '', BOTH_VERSIONS)
+        makeEntry('prose-site-' + spKey, str(spBlock.heading), proseParts(spBlock), homeId, spBlock.id ? '#' + spBlock.id : '', BOTH_VERSIONS)
       );
     }
 
@@ -1242,7 +1266,9 @@
         if (cross) {
           for (var c = 0; c < cross.length; c++) {
             if (cross[c].id === (block.id || '')) {
-              entries.push(makeEntry('prose-' + fileId + '-' + key + '-' + cross[c].page.replace(/^\.\//, '').replace(/\.html$/, ''), str(block.heading), proseParts(block), cross[c].page, cross[c].anchor, BOTH_VERSIONS));
+              // the cross-page entry id carries the bare target page id —
+              // already bare now that PROSE_CROSS_PAGES holds ids, so no strip
+              entries.push(makeEntry('prose-' + fileId + '-' + key + '-' + cross[c].page, str(block.heading), proseParts(block), cross[c].page, cross[c].anchor, BOTH_VERSIONS));
             }
           }
         }
@@ -1293,13 +1319,23 @@
   };
 
   /**
-   * Structural sanity over a built index. Silent when healthy (never
-   * warns on real data); warns once on any violation — a real check that
-   * should only fire if the mapping tables and data drift apart.
+   * Structural sanity over a built index. Silent when healthy — measured, not
+   * assumed: 0 sanity warnings over the index built from all 17 bundled data
+   * files. Warns once on any violation — a real check that should only fire if
+   * the mapping tables and data drift apart.
+   *
+   * Censusing it on an UNBUNDLED tree proves nothing, and has been done by
+   * mistake once: buildSearchIndex warns "no bundled data" and skips every
+   * content file, so the index collapses to the nav pages plus the hero and
+   * site.json's `prose` — and NONE of those carries a table-derived `page`,
+   * which is exactly what the nav-membership check below guards. Both were
+   * measured side by side: 13 entries / 0 sanity warnings unbundled against
+   * 2290 / 0 bundled, the whole difference being the 16 content files.
    */
   function sanityCheck(entries) {
     var problems = [];
     var seen = {};
+    var navIds = arr(safeSite().nav);
     for (var i = 0; i < entries.length; i++) {
       var e = entries[i];
       if (seen[e.id]) problems.push('duplicate id: ' + e.id);
@@ -1327,7 +1363,18 @@
           }
         }
       }
-      if (typeof e.page !== 'string' || e.page.slice(0, 2) !== './' || e.page.slice(-5) !== '.html') problems.push('page not a relative .html link: ' + e.id + ' → ' + e.page);
+      // issue #175 D-E — the entry's page must name a page that actually
+      // exists, read off data/site.json's nav. Membership in that id set is
+      // the WHOLE check, and it REPLACES a shape check ('./' prefix +
+      // '.html' suffix): a nav id contains no '/', '.' or '.html', so a
+      // stale link form ('./quests.html'), a nested path ('quests/index.html')
+      // and '' are all rejected by the same lookup — while a new nav page is
+      // accepted without touching this file. The old shape check also proved
+      // less: './nonexistent.html' passed it. A problem here surfaces only as
+      // a console.warn, which no page-error collector reads, so
+      // test/search.test.mjs is the tripwire for a broken table
+      var pageId = String(e.page === undefined || e.page === null ? '' : e.page).replace(/^\.\//, '');
+      if (navIds.indexOf(pageId) === -1) problems.push('page is not one of data/site.json nav: ' + e.id + ' → ' + e.page);
       if (e.anchor !== '' && e.anchor.charAt(0) !== '#') problems.push('anchor must be "" or "#<id>": ' + e.id + ' → ' + e.anchor);
       var badVersions = !Array.isArray(e.versions) || e.versions.length === 0;
       if (!badVersions) {
