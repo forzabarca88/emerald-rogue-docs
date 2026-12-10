@@ -4,12 +4,12 @@
  * harness).
  *
  * The rework (issue #86: "the Pokedex should be the focus of the page")
- * moves the browse grid ABOVE the four prose blocks, parks the pager
+ * moves the browse grid ABOVE the five prose blocks, parks the pager
  * between the count line and the grid (inside the sticky .dex-browse bar,
  * so paging never requires scrolling down), and gives the species detail
- * a prev/next strip of plain #rec-pokedex-<id> hash links to the
- * neighbours in the active version's full dex-order list — the hashchange
- * routing re-renders the detail without a page load.
+ * a prev/next strip of plain #rec-pokedex-<entryKey> hash links to the
+ * neighbours in the active version's entry list — the hashchange routing
+ * re-renders the detail without a page load.
  *
  * All five tests assert END RESULTS only — hash values, the rendered
  * species name, bounding-rect ordering/pinning, and a window sentinel
@@ -17,12 +17,17 @@
  * beyond what identifies the elements. The neighbour expectations and the
  * tile-page size are derived from data/pokedex.json and data/site.json at
  * load, not hardcoded from memory: the records array
- * IS the data (dex) order, and the detail's prev/next walks exactly that
- * order scoped to the active version (ROGUE.filter, order-preserving), so
- * a neighbour is the next record in the array the build includes. As
- * written that is pikachu (#25) → Raichu (#26) → Sandshrew (#27); if the
- * extractor output ever changes, the derivation fails loudly rather than
- * a stale literal.
+ * IS the data (dex) order, and since issue #179 / PR 7 the detail's
+ * prev/next walks the ENTRIES the grid lists — each build-scoped record
+ * yields its base entry followed by its `functional: true` forms in
+ * `forms[]` order — so a neighbour is the next ENTRY in that list, which
+ * may be a form of the same record. Measured at T0 (node -e over
+ * data/pokedex.json): pikachu carries NO functional form (its only form,
+ * Gigantamax Pikachu, is not flagged), so pikachu → Raichu is unchanged;
+ * Raichu carries three, so Raichu's NEXT is now Mega Raichu X rather than
+ * Sandshrew. Under Vanilla every overlay carries forms: [] so the entry
+ * list is base-entries-only and nothing moves. If the extractor output
+ * changes, the derivation fails loudly rather than a stale literal.
  *
  * Coverage:
  *   1. grid-first — pokedex.html at the default (EX) build with no hash:
@@ -58,18 +63,31 @@ import { readFileSync } from 'node:fs';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { startServer, openPage, closeAll, resolvePlaywright, skipIfNoPlaywright } from './harness.mjs';
+import { loadRogue } from '../helpers/rogue-sandbox.mjs';
 
 const root = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..', '..');
 
+/* THE ONE key rule (issue #179 / PR 7 D1), derived from the site's OWN source
+ * rather than mirrored — the "never a mirrored slug" rule (the slug is
+ * loaded, never re-implemented): the shared helper
+ * vm-loads the real `ROGUE.formKey` out of site/js/render.js — the file recId's
+ * docblock names as the single source of the scheme — and supplies D1's
+ * one-line `entryKey` rule (a base entry's key IS its record id; a form's is
+ * formKey of its display name). The slug normalisation itself has no copy in
+ * this file. */
+const { entryKey } = loadRogue();
+
 /* --- derived literals (data/pokedex.json, data/site.json) -------------------
- * The detail's prev/next neighbours are the record's neighbours in the
- * active version's FULL record list in data order (= dex order, the grid's
- * list before the on-page filters). The records array is exactly that
- * order, so a neighbour is the next record `step` hops away whose
- * `versions` includes `version` (every record includes ex, so under the
- * default EX build these are plain array neighbours). The tile-page size
- * comes from data/site.json dex.pageSize — the single source pokedex.js
- * reads via ROGUE.site().
+ * The detail's prev/next neighbours are the neighbours in the active
+ * version's ENTRY list (issue #179 / PR 7 D6): the build-scoped records in
+ * data order (= dex order, the grid's list before the on-page filters),
+ * each yielding its base entry followed by its `functional: true` forms in
+ * `forms[]` order — the SAME list the grid pages, so the strip's neighbours
+ * are the grid's neighbours. `functional` is READ from the data, never
+ * re-derived. Under Vanilla every overlay carries forms: [] (0 non-empty
+ * across all 386), so the list is base-entries-only and this is a strict
+ * no-op there. The tile-page size comes from data/site.json dex.pageSize —
+ * the single source pokedex.js reads via ROGUE.site().
  */
 const dex = JSON.parse(readFileSync(path.join(root, 'data', 'pokedex.json'), 'utf8'));
 const records = Array.isArray(dex.records) ? dex.records : [];
@@ -80,27 +98,48 @@ if (!Number.isFinite(PAGE_SIZE) || PAGE_SIZE <= 0) {
   throw new Error('data/site.json: missing a positive dex.pageSize (the tile-page size)');
 }
 
-function neighbour(id, version, step) {
-  const i = records.findIndex((r) => r.id === id);
-  if (i === -1) throw new Error(`data/pokedex.json: no record with id "${id}"`);
-  let j = i;
-  for (;;) {
-    j += step;
-    if (j < 0 || j >= records.length) {
-      throw new Error(`data/pokedex.json: no ${step > 0 ? 'next' : 'prev'} ${version} record for "${id}"`);
+const variantOf = (r, version, field) =>
+  version === 'vanilla' && r.vanilla && typeof r.vanilla === 'object' && r.vanilla[field] !== undefined ? r.vanilla[field] : r[field];
+
+/** The build's ENTRIES in grid order: each version-scoped record's base
+ *  entry, then its functional forms. Keys use the ONE key rule (D1). */
+function entriesOf(version) {
+  const out = [];
+  for (const record of records) {
+    if (!Array.isArray(record.versions) || !record.versions.includes(version)) continue;
+    out.push({ key: entryKey(record, null), recordId: record.id, record, form: null, name: variantOf(record, version, 'name'), dexNum: record.dexNum });
+    const forms = variantOf(record, version, 'forms');
+    for (const f of Array.isArray(forms) ? forms : []) {
+      if (!f || f.functional !== true) continue;
+      out.push({ key: entryKey(record, f), recordId: record.id, record, form: f, name: typeof f.name === 'string' ? f.name : '', dexNum: record.dexNum });
     }
-    if (Array.isArray(records[j].versions) && records[j].versions.includes(version)) return records[j];
   }
+  return out;
 }
 
-/* pikachu (#25, shared) → Raichu (#26) → Sandshrew (#27), in EX data order */
+/** The entry `step` hops from the entry keyed by `id`, in `version`. */
+function neighbour(id, version, step) {
+  const list = entriesOf(version);
+  const i = list.findIndex((e) => e.key === id);
+  if (i === -1) throw new Error(`data/pokedex.json: no ${version} entry with key "${id}"`);
+  const j = i + step;
+  if (j < 0 || j >= list.length) {
+    throw new Error(`data/pokedex.json: no ${step > 0 ? 'next' : 'prev'} ${version} entry for "${id}"`);
+  }
+  return list[j];
+}
+
+/* pikachu (#25, shared) → its next EX ENTRY. DERIVED, never hardcoded: T0
+ * measured that pikachu carries no functional form, so this is still the
+ * raichu base entry — and Raichu's own next IS a form (Mega Raichu X). */
 const NEXT = neighbour('pikachu', 'ex', +1);
-const NEXT2 = neighbour(NEXT.id, 'ex', +1);
+const NEXT2 = neighbour(NEXT.key, 'ex', +1);
 
 /* deoxys (#386, shared) is the last record in Vanilla data (dex) order —
  * its EX-order next, turtwig (#387), is EX-only — so under Vanilla its
- * detail's NEXT side is the empty end slot. The active version's display
- * name is the vanilla overlay's `name` when present, else the EX one
+ * detail's NEXT side is the empty end slot. Every Vanilla overlay carries
+ * forms: [], so the Vanilla ENTRY list is base-entries-only and this
+ * expectation is unchanged by D6. The display name is the entry's own
  * (the page's dexVariant rule for that field). */
 const vanillaOrder = records.filter((r) => Array.isArray(r.versions) && r.versions.includes('vanilla'));
 const deoxysRec = vanillaOrder.find((r) => r.id === 'deoxys');
@@ -108,7 +147,14 @@ if (!deoxysRec) throw new Error('data/pokedex.json: no "deoxys" record in the Va
 if (vanillaOrder[vanillaOrder.length - 1].id !== 'deoxys') {
   throw new Error('data/pokedex.json: deoxys is no longer the last record in Vanilla dex order — update this test');
 }
-const variantName = (r) => (r.vanilla && r.vanilla.name !== undefined ? r.vanilla.name : r.name);
+/* D6 walks ENTRIES: under Vanilla every overlay carries forms: [], so the
+ * ENTRY list ends at deoxys too — asserted, not assumed. */
+const VAN_ENTRIES = entriesOf('vanilla');
+if (VAN_ENTRIES[VAN_ENTRIES.length - 1].key !== 'deoxys') {
+  throw new Error('data/pokedex.json: deoxys is no longer the last ENTRY in Vanilla order — the D6 entry walk changed the pinned empty-NEXT fixture');
+}
+const DEOYXS = VAN_ENTRIES.find((e) => e.key === 'deoxys');
+if (!DEOYXS) throw new Error('data/pokedex.json: no deoxys entry in the Vanilla entry list');
 const DEOYXS_PREV = neighbour('deoxys', 'vanilla', -1);
 
 const SETTLE_TIMEOUT_MS = 10_000; // guard for the settle waits (a bound, not a sleep)
@@ -192,12 +238,12 @@ test('prev/next: the detail\'s NEXT link walks to the next dex record by hash, w
     await page.click('.dex-species .dex-nav__link--next');
     await page.waitForFunction(
       (h) => location.hash === h,
-      '#rec-pokedex-' + NEXT.id,
+      '#rec-pokedex-' + NEXT.key,
       { timeout: SETTLE_TIMEOUT_MS }
     );
     await page.waitForFunction(
       (el) => document.getElementById(el) !== null,
-      'rec-pokedex-' + NEXT.id,
+      'rec-pokedex-' + NEXT.key,
       { timeout: SETTLE_TIMEOUT_MS }
     );
 
@@ -211,19 +257,19 @@ test('prev/next: the detail\'s NEXT link walks to the next dex record by hash, w
     }));
     assert.equal(
       facts.hash,
-      '#rec-pokedex-' + NEXT.id,
-      `data/pokedex.json: the record after pikachu in EX data (dex) order is ${NEXT.id} (#${NEXT.dexNum})`
+      '#rec-pokedex-' + NEXT.key,
+      `data/pokedex.json: the ENTRY after pikachu in the EX entry list is ${NEXT.key} (#${NEXT.dexNum})`
     );
     assert.equal(
       facts.name,
       NEXT.name,
-      `the .dex-species panel re-renders with that record's name (${NEXT.name} — data/pokedex.json ${NEXT.id})`
+      `the .dex-species panel re-renders with that entry's name (${NEXT.name} — data/pokedex.json ${NEXT.key})`
     );
     assert.equal(facts.sentinel, true, 'the window sentinel survived — the navigation was a hash change, not a full-page load');
     assert.equal(
       facts.nextHref,
-      '#rec-pokedex-' + NEXT2.id,
-      `the new panel's NEXT points one record further: ${NEXT2.id} (#${NEXT2.dexNum}, the record after ${NEXT.id} in data/pokedex.json)`
+      '#rec-pokedex-' + NEXT2.key,
+      `the new panel's NEXT points one ENTRY further: ${NEXT2.key} (#${NEXT2.dexNum}, the entry after ${NEXT.key} in the EX entry list)`
     );
     assert.deepEqual(errors, [], `unexpected page errors: ${errors.join('; ')}`);
   } finally {
@@ -309,8 +355,8 @@ test('prev/next: version-scoped — under Vanilla, deoxys (the last Vanilla reco
     }));
     assert.equal(
       facts.name,
-      variantName(deoxysRec),
-      `the detail head shows ${variantName(deoxysRec)} (data/pokedex.json deoxys under the Vanilla build)`
+      DEOYXS.name,
+      `the detail head shows ${DEOYXS.name} (data/pokedex.json deoxys under the Vanilla build)`
     );
     assert.equal(
       facts.hasNext,
@@ -320,13 +366,13 @@ test('prev/next: version-scoped — under Vanilla, deoxys (the last Vanilla reco
     assert.equal(facts.endSlots, 1, 'the missing NEXT side renders as the empty .dex-nav__end slot (the PREV side is a link)');
     assert.equal(
       facts.prevHref,
-      '#rec-pokedex-' + DEOYXS_PREV.id,
-      `the PREV link points at the Vanilla-order neighbour: ${DEOYXS_PREV.id} (#${DEOYXS_PREV.dexNum}, data/pokedex.json)`
+      '#rec-pokedex-' + DEOYXS_PREV.key,
+      `the PREV link points at the Vanilla-order neighbour entry: ${DEOYXS_PREV.key} (#${DEOYXS_PREV.dexNum}, data/pokedex.json)`
     );
     assert.equal(
       facts.prevName,
-      variantName(DEOYXS_PREV),
-      `the PREV link's name is that neighbour's (${variantName(DEOYXS_PREV)} — data/pokedex.json ${DEOYXS_PREV.id})`
+      DEOYXS_PREV.name,
+      `the PREV link's name is that neighbour's (${DEOYXS_PREV.name} — data/pokedex.json ${DEOYXS_PREV.key})`
     );
     assert.deepEqual(errors, [], `unexpected page errors: ${errors.join('; ')}`);
   } finally {

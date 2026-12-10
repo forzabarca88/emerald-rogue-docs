@@ -5,8 +5,8 @@
  * current roster omits, + 2 move-triggered) — and never a name-only
  * mega behind one of EX's 11 "not game ready" disabled stones.
  *
- * Ground truth (SCOUT delta, pass 5 — verified against the vendored
- * game repo @ the scripts/verify/baseline.json SHAs):
+ * Ground truth (verified against the vendored game repo @ the
+ * scripts/verify/baseline.json SHAs):
  *   - 82 FORM_CHANGE_BATTLE_MEGA_EVOLUTION_ITEM form-change entries
  *     (form_change_tables.h 79 + form_species_tables.h 3) + 2
  *     FORM_CHANGE_BATTLE_MEGA_EVOLUTION_MOVE (Mareep via HURRICANE,
@@ -36,20 +36,28 @@
  *
  * Repo-independent (house pattern, cf. test/quests-data.test.mjs):
  * plain reads of the committed data/pokedex.json + data/site.json,
- * no mocks, no game repo. PINS THE TARGET STATE — red until the
- * extractor's mega-availability pass (PR-3 T4) regenerates the data:
- * 96 ≠ 84 mega forms, the 14 name-only megas (no per-form data),
- * Mega Floette absent, the female Meowstic mega absent, and the EX
- * count line 1308/55 ≠ 1296/54. The Vanilla 386/17 invariant already
- * holds (every vanilla overlay carries forms: []).
+ * no mocks, no game repo. THE TARGET STATE NOW HOLDS in the committed
+ * data, so every pin below is green rather than red-by-design:
+ * 84 "Mega …" forms, none name-only and all `functional: true`; Mega
+ * Floette and the female Meowstic mega both present with their own art
+ * and full per-form data; the EX count line 1296/54 (1025 version-scoped
+ * records + 271 functional forms). The Vanilla 386/17 invariant holds
+ * too — measured, no vanilla overlay carries a non-empty `forms` array.
  */
 import { readFileSync } from 'node:fs';
 import test from 'node:test';
 import assert from 'node:assert/strict';
+import { loadRogue } from './helpers/rogue-sandbox.mjs';
 
 const data = JSON.parse(readFileSync(new URL('../data/pokedex.json', import.meta.url), 'utf8'));
 const records = Array.isArray(data.records) ? data.records : [];
 if (records.length === 0) throw new Error('data/pokedex.json: no records');
+
+/* THE REAL ROGUE.formKey (issue #179 / PR 7 D1+D3) — the site's OWN slug
+ * normalisation, loaded out of site/js/render.js into a node:vm sandbox by the
+ * shared test helper and never re-typed here — the "never a mirrored slug"
+ * rule: the slug is LOADED, never re-implemented. */
+const { formKey } = loadRogue();
 
 const siteCfg = JSON.parse(readFileSync(new URL('../data/site.json', import.meta.url), 'utf8'));
 const PAGE_SIZE = siteCfg && siteCfg.dex ? Number(siteCfg.dex.pageSize) : NaN;
@@ -179,6 +187,54 @@ test('meowstic carries both megas — disambiguated (Male)/(Female) — with the
     if (rn.length !== new Set(rn).size) dups.push(`${record.id}: ${rn.filter((n, i) => rn.indexOf(n) !== i).join(', ')}`);
   }
   assert.deepEqual(dups, [], `no record may carry two forms with the same display name: ${dups.join(' | ')}`);
+});
+
+/* issue #179 / PR 7 D3 — the URL scheme's INJECTIVITY guard, in the file
+ * that already owns the display-name invariant it rests on.
+ *
+ * A functional form's entry key is `ROGUE.formKey(record.id, form.name)`,
+ * whose slug normalises the display name (lowercase → every character
+ * outside [a-z0-9] becomes '-' → collapse runs → trim). Two forms of one
+ * record whose names normalise ALIKE (Ho-Oh / Ho Oh) would silently share
+ * one URL — the exact defect class this PR exists to close — so the key is
+ * only safe if it is non-empty and unique within its record. The display
+ * name uniqueness above is the extractor's own hard guarantee; this is the
+ * SLUG-level guarantee that follows from it.
+ *
+ * `formKey` is the site's REAL ROGUE.formKey, vm-loaded from
+ * site/js/render.js above — the guard tests the shipped normalisation, not a
+ * copy of it. Measured at T0 over all 271 functional forms: 271 distinct
+ * non-empty slugs, 0 collisions, 0 empty slugs (`node -e` over
+ * data/pokedex.json applying D3's normalisation). */
+test('every functional form\u2019s entry key is non-empty and unique within its record (D3\u2019s slug-injectivity guard)', () => {
+  // ARRANGE — the functional forms, grouped by record
+  let functional = 0;
+  const empty = [];
+  const collisions = [];
+  for (const record of records) {
+    const keys = new Map();
+    for (const form of Array.isArray(record.forms) ? record.forms : []) {
+      if (!form || form.functional !== true) continue;
+      functional += 1;
+      const key = formKey(record.id, form.name);
+      const slug = key.slice(record.id.length + 1);
+      if (slug.length === 0) empty.push(`${record.id}: "${form.name}"`);
+      if (keys.has(slug)) collisions.push(`${record.id}: "${keys.get(slug)}" and "${form.name}" both slug to "${slug}"`);
+      else keys.set(slug, form.name);
+    }
+  }
+  // ASSERT — the fixture is non-degenerate, and the invariant holds
+  assert.ok(functional > 0, 'fixture: data/pokedex.json must carry functional forms for this guard to mean anything');
+  assert.deepEqual(empty, [], `every functional form's slug must be non-empty (D3 can produce "" only for a name with no [a-z0-9] character): ${empty.join(' | ')}`);
+  assert.deepEqual(collisions, [], `no two functional forms of one record may normalise to the same slug — they would share one URL: ${collisions.join(' | ')}`);
+  // the whole-dex form too: a form key carries the record id, so cross-record
+  // collisions are impossible by construction — asserted, not assumed
+  const allKeys = [];
+  for (const record of records) for (const form of Array.isArray(record.forms) ? record.forms : []) {
+    if (form && form.functional === true) allKeys.push(formKey(record.id, form.name));
+  }
+  assert.equal(new Set(allKeys).size, allKeys.length, `every functional form entry key is unique dex-wide (${allKeys.length} keys)`);
+  assert.ok(!records.some((r) => String(r.id).includes('~')), 'no record id contains ~ — the separator cannot collide with a base entry key');
 });
 
 test('the EX count line derives to 1296 entries · page 1 of 54 (Vanilla 386/17 invariant)', (t) => {

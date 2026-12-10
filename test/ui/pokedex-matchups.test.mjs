@@ -154,19 +154,45 @@ const matchTypesOf = (r, version) => {
   return seen.filter((t) => std.includes(t));
 };
 
+/* ISSUE #179 / PR 7 D4+D5 — THE SUBJECT IS AN ENTRY, NOT A RECORD.
+ * matchTypes reads `entry.types`: the form's OWN types when the entry is a
+ * functional form that carries them, else the record's version-scoped ones.
+ * This suite's law is "never mirrored from the page" — it re-implements the
+ * rule rather than importing it — so the rule is re-implemented HERE, over
+ * the entry, and the record-level reads above stay exactly as they were
+ * (they are the base entry's case, which D4 proves is identical by
+ * construction: a base entry has form === null).
+ *
+ * `functional` is READ from the data, never re-derived. Under Vanilla every
+ * overlay carries forms: [] (0 non-empty across all 386), so no form entry
+ * exists there and this is a strict no-op under that build. */
+const entryTypesOf = (entry, version) =>
+  entry && entry.form ? (Array.isArray(entry.form.types) ? entry.form.types : variantOf(entry.record, version, 'types')) : variantOf(entry.record, version, 'types');
+const baseEntryOf = (r) => ({ record: r, form: null });
+const formEntryOf = (r, form) => ({ record: r, form });
+const matchEntryTypes = (entry, version) => {
+  const seen = [];
+  const raw = entryTypesOf(entry, version);
+  for (const t of Array.isArray(raw) ? raw : []) {
+    if (typeof t === 'string' && !seen.includes(t)) seen.push(t);
+  }
+  const std = typeOptionsOf(version);
+  return seen.filter((t) => std.includes(t));
+};
+const offenceOfEntry = (entry, version) => offenceValuesOf(matchEntryTypes(entry, version), version);
+const defenceOfEntry = (entry, version) => defenceValuesOf(matchEntryTypes(entry, version), version);
+
 /* THE TWO RULES, recomputed here from the raw matrix — never read from the
  * page. offence(d) = the BEST of chart[own][d]; defence(a) = the PRODUCT of
  * chart[a][own]. Both returned in typeOptions() order as [{type, mult}]. */
-function offenceValuesOf(record, version) {
-  const types = matchTypesOf(record, version);
+function offenceValuesOf(types, version) {
   return typeOptionsOf(version).map((def) => {
     let best = 0;
     for (const t of types) best = Math.max(best, multOf(version, t, def));
     return { type: def, mult: best };
   });
 }
-function defenceValuesOf(record, version) {
-  const types = matchTypesOf(record, version);
+function defenceValuesOf(types, version) {
   return typeOptionsOf(version).map((atk) => {
     let product = 1;
     for (const t of types) product *= multOf(version, atk, t);
@@ -228,6 +254,12 @@ for (const mod of ['data', 'render']) {
 const typeChipHtml = dexSandbox.window.ROGUE.typeChip;
 assert.equal(typeChipHtml('Fire'), '<span class="chip chip--fire">Fire</span>', 'the shared type chip renders the .chip--<type> modifier');
 
+/* THE ONE entry-key rule (issue #179 / PR 7 D1+D3) from the SAME sandbox: the
+ * site's REAL `ROGUE.formKey`, never a mirrored slug. The form fixture's key
+ * below is therefore derived by the shipped normalisation. */
+const formKey = dexSandbox.window.ROGUE.formKey;
+assert.equal(typeof formKey, 'function', 'site/js/render.js exposes ROGUE.formKey in the vm sandbox');
+
 /* --- the fixtures (each guard fails loudly on a degenerate choice) -------- */
 
 const inBothBuilds = (r) => Array.isArray(r.versions) && r.versions.includes('ex') && r.versions.includes('vanilla');
@@ -239,10 +271,10 @@ const inBothBuilds = (r) => Array.isArray(r.versions) && r.versions.includes('ex
 const DEFENSIVE = byId.charizard;
 assert.ok(DEFENSIVE && inBothBuilds(DEFENSIVE), 'the readout fixture needs a species in both builds (charizard)');
 assert.equal(matchTypesOf(DEFENSIVE, 'ex').length, 2, 'the readout fixture is dual-type under EX');
-const CHAR_EX_OFF = offenceValuesOf(DEFENSIVE, 'ex');
-const CHAR_EX_DEF = defenceValuesOf(DEFENSIVE, 'ex');
-const CHAR_VAN_OFF = offenceValuesOf(DEFENSIVE, 'vanilla');
-const CHAR_VAN_DEF = defenceValuesOf(DEFENSIVE, 'vanilla');
+const CHAR_EX_OFF = offenceValuesOf(matchTypesOf(DEFENSIVE, 'ex'), 'ex');
+const CHAR_EX_DEF = defenceValuesOf(matchTypesOf(DEFENSIVE, 'ex'), 'ex');
+const CHAR_VAN_OFF = offenceValuesOf(matchTypesOf(DEFENSIVE, 'vanilla'), 'vanilla');
+const CHAR_VAN_DEF = defenceValuesOf(matchTypesOf(DEFENSIVE, 'vanilla'), 'vanilla');
 for (const v of [4, 0.25, 0]) {
   assert.ok(CHAR_EX_DEF.some((e) => e.mult === v), `the readout fixture's EX defence reaches \u00D7${v} — the value the old ramp could not show`);
 }
@@ -263,8 +295,8 @@ const MONO = byId.mawile;
 assert.ok(MONO && inBothBuilds(MONO), 'the row-4 fixture needs a species in both builds (mawile)');
 assert.equal(matchTypesOf(MONO, 'ex').length, 2, 'the row-4 fixture is dual-type under EX (Steel/Fairy)');
 assert.equal(matchTypesOf(MONO, 'vanilla').length, 1, 'the row-4 fixture is SINGLE-type under Vanilla — the dedupe/mono case');
-const MAW_EX_DEF = defenceValuesOf(MONO, 'ex');
-const MAW_VAN_DEF = defenceValuesOf(MONO, 'vanilla');
+const MAW_EX_DEF = defenceValuesOf(matchTypesOf(MONO, 'ex'), 'ex');
+const MAW_VAN_DEF = defenceValuesOf(matchTypesOf(MONO, 'vanilla'), 'vanilla');
 assert.ok(MAW_EX_DEF.some((e) => e.mult === 0.25), 'the row-4 fixture carries a \u00D70.25 under EX (two multiplying types)');
 assert.ok(!MAW_VAN_DEF.some((e) => e.mult === 0.25 || e.mult === 4), 'the row-4 fixture\u2019s Vanilla defence (one type) reaches neither \u00D74 nor \u00D70.25');
 for (const e of MAW_VAN_DEF) {
@@ -303,8 +335,8 @@ const DRIFTER = byId.scizor;
 assert.ok(DRIFTER && inBothBuilds(DRIFTER), 'the drift fixture needs a species in both builds (scizor)');
 assert.deepEqual(matchTypesOf(DRIFTER, 'ex'), matchTypesOf(DRIFTER, 'vanilla'), 'the drift fixture\u2019s type list is identical across the builds');
 assert.ok(DRIFT_DEF.every((t) => matchTypesOf(DRIFTER, 'ex').includes(t)), 'the drift fixture OWNS the drifting cells\u2019 defender type, so those cells are read');
-const DRIFT_EX = defenceValuesOf(DRIFTER, 'ex');
-const DRIFT_VAN = defenceValuesOf(DRIFTER, 'vanilla');
+const DRIFT_EX = defenceValuesOf(matchTypesOf(DRIFTER, 'ex'), 'ex');
+const DRIFT_VAN = defenceValuesOf(matchTypesOf(DRIFTER, 'vanilla'), 'vanilla');
 const DRIFT_MOVED = EX_TYPES.filter((t) => t in mapOf(DRIFT_VAN) && mapOf(DRIFT_EX)[t] !== mapOf(DRIFT_VAN)[t]);
 assert.ok(DRIFT_MOVED.length > 0, 'the drift lands on this record\u2019s defence readout');
 assert.ok(
@@ -323,6 +355,33 @@ assert.equal(
   0,
   `every record ships with ≥1 standard type in every build it is in — ${EMPTY_COPY} stays unreachable from the data`
 );
+
+/* THE FORM FIXTURE — the case D6 made UNREACHABLE: a functional form whose
+ * OWN types differ from its record's, so the readout over the form's types
+ * is a readout that no record detail could ever have shown. Found by
+ * predicate (never typed), with a guard on every assumed property, and the
+ * expected offence/defence recomputed here over the ENTRY's types — the
+ * D5 mirror. Reversed from the record-keyed mirror above by PR 7:
+ * the subject of the readout is the entry. */
+const FORM_FIXTURE_RECORD = dex.records.find(
+  (r) =>
+    [].concat(r.versions || []).includes('ex') &&
+    Array.isArray(r.forms) &&
+    r.forms.some((f) => f && f.functional === true && Array.isArray(f.types) && matchTypesOf(f, 'ex').join('|') !== matchTypesOf(r, 'ex').join('|'))
+);
+assert.ok(FORM_FIXTURE_RECORD, 'the form fixture needs an EX record carrying a differently-typed functional form');
+const FORM_FIXTURE_FORM = FORM_FIXTURE_RECORD.forms.find(
+  (f) => f && f.functional === true && Array.isArray(f.types) && matchTypesOf(f, 'ex').join('|') !== matchTypesOf(FORM_FIXTURE_RECORD, 'ex').join('|')
+);
+const FORM_FIXTURE = formEntryOf(FORM_FIXTURE_RECORD, FORM_FIXTURE_FORM);
+const FORM_FIXTURE_KEY = formKey(FORM_FIXTURE_RECORD.id, FORM_FIXTURE_FORM.name);
+const FORM_EX_TYPES = matchEntryTypes(FORM_FIXTURE, 'ex');
+const FORM_BASE_TYPES = matchEntryTypes(baseEntryOf(FORM_FIXTURE_RECORD), 'ex');
+assert.notDeepEqual(FORM_EX_TYPES, FORM_BASE_TYPES, `the form fixture must read a genuinely different type set than its record (${FORM_EX_TYPES.join('/')} vs ${FORM_BASE_TYPES.join('/')})`);
+const FORM_EX_OFF = offenceOfEntry(FORM_FIXTURE, 'ex');
+const FORM_EX_DEF = defenceOfEntry(FORM_FIXTURE, 'ex');
+assert.notDeepEqual(mapOf(FORM_EX_DEF), mapOf(defenceValuesOf(FORM_BASE_TYPES, 'ex')),
+  `the form fixture's defence differs from its record's (${FORM_EX_TYPES.join('/')} vs ${FORM_BASE_TYPES.join('/')}) — the readout D6 collapsed away`);
 
 /* --- the OVERVIEW LENS fixtures (D1 + D7) --------------------------------- */
 
@@ -375,7 +434,7 @@ const FIRST_PROSE_ID = proseIds[0];
 const STRIP_HREFS = ['#dex-browse', '#dex-typechart'].concat(proseIds.map((id) => '#' + id));
 
 const SETTLE_TIMEOUT_MS = 10_000; // guard for the settle waits (a bound, not a sleep)
-const DETAIL_HASH = (id) => '#rec-pokedex-' + id;
+const DETAIL_HASH = (key) => '#rec-pokedex-' + key;
 const LENS_BTN = (type) => '.dex-match__btn[data-type="' + type + '"]';
 
 let server;
@@ -514,6 +573,39 @@ test('the defensive readout: every rendered \u00D7n is the independently recompu
   }
 });
 
+test('the FORM readout (D5/D6 reversed): a differently-typed functional form\u2019s own entry renders the product / best over ITS types', async (t) => {
+  if (skipIfNoPlaywright(t)) return;
+  const { errors, close, facts } = await readDetail(null, FORM_FIXTURE_KEY);
+  try {
+    assert.ok(
+      facts.present,
+      `NO MATCHUP READOUT EXISTS FOR ${FORM_FIXTURE_FORM.name}: the entry ${DETAIL_HASH(FORM_FIXTURE_KEY)} must render the #dex-f-matchups field over [${FORM_EX_TYPES.join(', ')}] — ` +
+        `today the form has no destination at all, so clicking its tile opens ${FORM_FIXTURE_RECORD.name}, whose readout is over [${FORM_BASE_TYPES.join(', ')}] (issue #179)`
+    );
+    const defPane = facts.panes[1];
+    const offPane = facts.panes[0];
+    // ASSERT — the defence pane IS the product over the ENTRY\u2019S distinct types
+    assert.deepEqual(
+      mapOf(defPane.groups.flatMap((g) => g.cells).map((c) => ({ type: c.type, mult: Number(c.mult.replace('\u00D7', '')) }))),
+      mapOf(FORM_EX_DEF),
+      `every rendered defence \u00D7n equals \u220F typeChart[attacker][ownType] over the FORM's distinct types (${FORM_EX_TYPES.join('/')})`
+    );
+    // ASSERT — the offence pane is BEST-of-the-entry's-types (never the product)
+    assert.deepEqual(
+      mapOf(offPane.groups.flatMap((g) => g.cells).map((c) => ({ type: c.type, mult: Number(c.mult.replace('\u00D7', '')) }))),
+      mapOf(FORM_EX_OFF),
+      `every rendered offence \u00D7n equals the BEST of typeChart[ownType][defender] over the FORM's distinct types`
+    );
+    // ASSERT — the readout genuinely differs from the record's (the D6 case)
+    assert.notDeepEqual(mapOf(FORM_EX_DEF), mapOf(defenceValuesOf(FORM_BASE_TYPES, 'ex')),
+      `the fixture is a real D6 case: the form's defence over [${FORM_EX_TYPES.join('/')}] differs from its record's over [${FORM_BASE_TYPES.join('/')}]`);
+    assert.equal(defPane.total, EX_TYPES.length, `the defence group counts still sum to N (${EX_TYPES.length})`);
+    assert.deepEqual(errors, [], `unexpected page errors: ${errors.join('; ')}`);
+  } finally {
+    await close();
+  }
+});
+
 test('the copy contract: the field label, both pane heads + notes, the group labels, and the field sits FIRST', async (t) => {
   if (skipIfNoPlaywright(t)) return;
   const { errors, close, facts } = await readDetail(null, DEFENSIVE.id);
@@ -636,7 +728,7 @@ test('mono-type invariant (behaviour-matrix row 4): a single-type read is the pl
       [paneNoteOf('off', 1), paneNoteOf('def', 1)],
       'a single-type record carries the 1-type note in BOTH panes'
     );
-    assert.deepEqual(facts.thesis, thesisLinesOf(offenceValuesOf(MONO, 'vanilla'), MAW_VAN_DEF), 'the thesis runs over N = 17 under Vanilla');
+    assert.deepEqual(facts.thesis, thesisLinesOf(offenceValuesOf(matchTypesOf(MONO, 'vanilla'), 'vanilla'), MAW_VAN_DEF), 'the thesis runs over N = 17 under Vanilla');
     assert.ok(facts.thesis[0].endsWith('of ' + VAN_TYPES.length + ' types'), 'N is the Vanilla standard-type count');
     assert.equal(defPane.total, VAN_TYPES.length, 'the Vanilla group counts sum to 17');
     assert.deepEqual(errors, [], `unexpected page errors: ${errors.join('; ')}`);

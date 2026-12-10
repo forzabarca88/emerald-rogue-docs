@@ -11,8 +11,15 @@
  *     chip per PRESENT section in body order (Type matchups, Base stats,
  *     Abilities, [Evolutions], [Forms], Moves, Included in, [Ride],
  *     [Notes]), jumped by ONE delegated scrollIntoView() that NEVER writes
- *     the hash (the detail's contract is #rec-pokedex-<id>; any other hash
- *     drops back to the overview).
+ *     the hash. Since issue #179 / PR 7 the detail's hash contract is
+ *     #rec-pokedex-<entryKey> — the record id for a base entry, or
+ *     ROGUE.formKey(record.id, form.name) for a functional form — so ANY
+ *     hash outside that scheme still drops back to the overview, chip
+ *     clicks included. NOTE (D1): a form key contains `~`, a CSS
+ *     combinator, so such an anchor is never usable as a CSS selector —
+ *     every lookup is getElementById. Nothing this suite asserts changes:
+ *     its species is charizard, opened and re-rendered under its own bare
+ *     record key throughout.
  *
  * Selection: the detail strip is selected as
  * `#dex-species .section-nav` — the HIDDEN overview strip is FIRST in

@@ -10,17 +10,26 @@
  * overlays keep it at 386 base entries (the invariant).
  *
  * The DOM contract (site/js/pages/pokedex.js dexTile):
- *   - every tile carries data-dex-entry="<key>" (a base entry's key is
- *     the record id; a form entry's is "<id>~<formIndex>") and links
- *     the SPECIES' record (#rec-pokedex-<id> — no new hash scheme; the
- *     form's detail is the species' structured Forms section);
+ *   - every tile carries data-dex-entry="<key>" — the ONE key of the
+ *     system (issue #179 / PR 7 D1): a base entry's is the record id, a
+ *     form entry's is ROGUE.formKey(record.id, form.name) — and the tile
+ *     links that SAME key (#rec-pokedex-<entryKey>). The href, the
+ *     data-dex-entry, the article id, the prev/next href and the scroll
+ *     target are all one string;
  *   - a form tile adds the `dex-tile--form` modifier, the
  *     `.dex-tile__form` mono form-name label,
  *     `aria-label="<form name> (#<NNN>)"`, and the form's own sprite
  *     (the base's when the data ships no `form.sprite`);
  *   - the count line reads "<N> entries · page <x> of <y>" and the
  *     empty state says "No entries match …"; the detail's prev/next
- *     navigation stays record-level (the pokedex-nav suite pins it).
+ *     navigation walks the same ENTRIES (the pokedex-nav suite pins it).
+ *
+ * NOTE (PR 7): the href pins this file used to hold — the species
+ * href at :262 and the shared-href assertion at :268, plus the two
+ * same-class pins at :307 (the type filter) and :337 (bst-desc) — are all
+ * reversed to the entry key. The plan cited only the first two; :307 and
+ * :337 are the identical claim on two more tiles and would have gone red
+ * at T3 otherwise.
  *
  * Coverage:
  *   1. drift guard — the `functional` flag re-derived for EVERY form in
@@ -28,9 +37,9 @@
  *      the ability-collapse loop), then the rendered EX count line
  *      equals records + functional forms;
  *   2. the first-page form tile — the first functional-form entry on
- *      page 1 renders its label + form sprite + species href (asserted
- *      on data-dex-entry + label — page 1 can hold several tiles
- *      sharing one href);
+ *      page 1 renders its label + form sprite and links the FORM's own
+ *      entry (asserted on data-dex-entry + label — page 1 can hold
+ *      several tiles of one record, each with its own key);
  *   3. the type filter — a form-only type (Dragon on the derived Mega
  *      Charizard X) surfaces the derived form entry;
  *   4. the stat sort — bst-desc leads with the derived form entry (the
@@ -49,8 +58,19 @@ import { readFileSync } from 'node:fs';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { startServer, openPage, closeAll, resolvePlaywright, skipIfNoPlaywright } from './harness.mjs';
+import { loadRogue } from '../helpers/rogue-sandbox.mjs';
 
 const root = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..', '..');
+
+/* THE ONE key rule (issue #179 / PR 7 D1), derived from the site's OWN source
+ * rather than mirrored — the "never a mirrored slug" rule (the slug is
+ * loaded, never re-implemented): the shared helper
+ * vm-loads the real `ROGUE.formKey` out of site/js/render.js and supplies D1's
+ * one-line `entryKey` rule (a base entry's key IS its record id; a form's is
+ * formKey of its display name). The slug normalisation itself has no copy in
+ * this file. */
+const { entryKey } = loadRogue();
+
 const site = JSON.parse(readFileSync(path.join(root, 'data', 'site.json'), 'utf8'));
 const PAGE_SIZE = Number(site && site.dex ? site.dex.pageSize : NaN);
 if (!Number.isFinite(PAGE_SIZE) || PAGE_SIZE <= 0) throw new Error('data/site.json: missing a positive dex.pageSize');
@@ -119,10 +139,10 @@ function entriesOf(version) {
     const baseStats = fieldOf(rec, version, 'stats');
     const forms = Array.isArray(fieldOf(rec, version, 'forms')) ? fieldOf(rec, version, 'forms') : [];
     out.push({ key: rec.id, record: rec, form: null, name: rec.name, dexNum: rec.dexNum, types: baseTypes, stats: baseStats });
-    forms.forEach((f, i) => {
+    forms.forEach((f) => {
       if (f.functional !== true) return;
       out.push({
-        key: rec.id + '~' + i,
+        key: entryKey(rec, f),
         record: rec,
         form: f,
         name: typeof f.name === 'string' ? f.name : '',
@@ -259,13 +279,14 @@ test('the first-page functional-form tile renders its label, its sprite and the 
     assert.ok(tile, `page 1 renders the first functional-form entry ${FIRST_FORM.key} (the ${FIRST_FORM.form.name} form of ${FIRST_FORM.record.id})`);
     assert.equal(tile.form, FIRST_FORM.form.name, 'the tile carries the .dex-tile__form label with the form\u2019s display name');
     assert.equal(tile.sprite, spriteOf(FIRST_FORM), 'the tile shows the form\u2019s own sprite (the base\u2019s only when the data ships no form.sprite)');
-    assert.equal(tile.href, '#rec-pokedex-' + FIRST_FORM.record.id, 'the form tile links the SPECIES\u2019 record (no new hash scheme)');
-    /* the base entry of the SAME record is on the page too — two tiles
-     * share the href, which is why the assertions above key on
-     * data-dex-entry + label, not the href alone */
+    assert.equal(tile.href, '#rec-pokedex-' + FIRST_FORM.key, 'the form tile links the form\u2019s own entry (issue #179: the tile\u2019s destination IS its key)');
+    /* the base entry of the SAME record is on the page too — it keeps the
+     * record key EXACTLY as it was (the back-compat proof), so the two
+     * tiles of one record now carry DIFFERENT hrefs */
     const base = tiles.find((x) => x.entry === FIRST_FORM.record.id);
     assert.ok(base, 'the base entry of the same record renders on page 1 as well');
-    assert.equal(base.href, tile.href, 'base + form tiles of one record share the species href');
+    assert.notEqual(base.href, tile.href, 'the base and the form tile of one record no longer share an href — that shared href WAS the symptom (issue #179)');
+    assert.equal(base.href, '#rec-pokedex-' + FIRST_FORM.record.id, 'the base tile\u2019s href is unchanged (the bare #rec-pokedex-<id> deep link is a hard back-compat requirement)');
     assert.equal(base.form, null, 'the base tile carries no form label');
     /* and the modifier class marks the form tiles */
     const mods = await page.evaluate((key) => {
@@ -304,7 +325,7 @@ test('a type filter on a form-only type surfaces the derived form entry', async 
     assert.ok(tile, `the filtered page 1 is full enough to hold the ${FORM_TYPE}-only form (index ${FORM_TYPE_INDEX})`);
     assert.equal(tile.entry, FORM_TYPE_ENTRY.key, `the form-only ${FORM_TYPE} surfaces the derived form entry (${FORM_TYPE_ENTRY.form.name} — the base ${FORM_TYPE_ENTRY.record.id} is not ${FORM_TYPE})`);
     assert.equal(tile.form, FORM_TYPE_ENTRY.form.name, 'the form entry renders its label');
-    assert.equal(tile.href, '#rec-pokedex-' + FORM_TYPE_ENTRY.record.id, 'the form tile links the species record');
+    assert.equal(tile.href, '#rec-pokedex-' + FORM_TYPE_ENTRY.key, 'the form tile links the form\u2019s own entry');
     assert.deepEqual(errors, [], `unexpected page errors: ${errors.join('; ')}`);
   } finally {
     await close();
@@ -334,7 +355,7 @@ test('bst-desc leads with the derived functional-form entry (the form\u2019s own
     const first = (await tileFacts(page))[0] || null;
     assert.equal(first.entry, BST_LEADER.key, `bst-desc leads with ${BST_LEADER.form.name} — a functional-form entry sorting on its own ${bstValue(BST_LEADER)}-BST stats (issue #174)`);
     assert.equal(first.form, BST_LEADER.form.name, 'the leader tile carries the form label');
-    assert.equal(first.href, '#rec-pokedex-' + BST_LEADER.record.id, 'the leader tile links the species record');
+    assert.equal(first.href, '#rec-pokedex-' + BST_LEADER.key, 'the leader tile links the form\u2019s own entry');
     /* the BASE entry of the leader is far down the list — the same
      * href does NOT lead (the entry, not the record, is the unit) */
     assert.notEqual(first.entry, BST_LEADER.record.id, 'the leader is the form entry, not the base entry of the same record');
