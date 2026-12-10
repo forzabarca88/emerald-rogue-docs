@@ -11,10 +11,11 @@
  *     resolver, so under Vanilla the sort compares the Vanilla stats /
  *     catchRate / baseExp values. A STABLE decorate-sort-undecorate
  *     (the original dex order breaks ties; nulls last in either
- *     direction). The default "Dex # (asc)" is the data order, so the
- *     default view is byte-identical — pinned here (the same pinned
- *     count lines + first-page tiles the smoke suite asserts). The sort
- *     SURVIVES a version re-render (the keys are version-independent).
+ *     direction). The default "Dex # (asc)" is the entry list's own order,
+ *     so it REORDERS NOTHING — what this suite pins is the count lines and
+ *     the first-page tiles (each tile's entry key, href and form label), not
+ *     byte-identity with any earlier view of the grid. The sort SURVIVES a
+ *     version re-render (the keys are version-independent).
  *   - #dex-type — "All types" + the active build's standard types from
  *     the top-level typeChart (Mystery/Stellar — the non-defenders —
  *     excluded). A selection the new build lacks (Fairy under Vanilla)
@@ -73,8 +74,17 @@ import { readFileSync } from 'node:fs';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { startServer, openPage, closeAll, resolvePlaywright, skipIfNoPlaywright } from './harness.mjs';
-
+import { loadRogue } from '../helpers/rogue-sandbox.mjs';
 const root = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..', '..');
+
+/* THE ONE key rule (issue #179 / PR 7 D1), derived from the site's OWN source
+ * rather than mirrored — the "never a mirrored slug" rule (the slug is
+ * loaded, never re-implemented): the shared helper
+ * vm-loads the real `ROGUE.formKey` out of site/js/render.js and supplies D1's
+ * one-line `entryKey` rule (a base entry's key IS its record id; a form's is
+ * formKey of its display name). The slug normalisation itself has no copy in
+ * this file. (`vm` is still imported below for the haystack sandbox.) */
+const { entryKey } = loadRogue();
 
 /* --- derived literals (data/pokedex.json, data/site.json) ------------------ */
 
@@ -118,10 +128,10 @@ function entriesOf(version) {
       stats: baseStats,
     });
     const forms = Array.isArray(fieldOf(record, version, 'forms')) ? fieldOf(record, version, 'forms') : [];
-    forms.forEach((f, i) => {
+    forms.forEach((f) => {
       if (!f || f.functional !== true) return;
       out.push({
-        key: record.id + '~' + i,
+        key: entryKey(record, f),
         record,
         form: f,
         name: typeof f.name === 'string' ? f.name : '',
@@ -242,7 +252,7 @@ const haystack = (() => {
  * listing — issue #174). */
 const FIRST_TILES = exEntries.slice(0, 3).map((e) => ({
   entry: e.key,
-  href: '#rec-pokedex-' + e.record.id,
+  href: '#rec-pokedex-' + e.key,
   form: e.form ? e.form.name : null,
 }));
 assert.deepEqual(FIRST_TILES, [
@@ -357,7 +367,7 @@ test('default: both selects render their exact option lists and every pinned def
     // ASSERT — every pinned default is untouched by the new controls
     assert.equal(facts.count, FULL_EX_LINE, 'the pinned full EX count line (1296 entries — records + functional forms)');
     assert.equal(facts.tiles.length, PAGE_SIZE, 'the first (full) page of tiles');
-    assert.deepEqual(facts.tiles.slice(0, 3), FIRST_TILES, 'the default sort is the entry list order — the first tiles are #1–#3 (byte-identical view)');
+    assert.deepEqual(facts.tiles.slice(0, 3), FIRST_TILES, 'the default sort is the entry list order — the first tiles are #1–#3 (the list reorders nothing)');
     assert.equal(facts.regionButtons, 10, 'the 10 region buttons — the selects are not among them');
     assert.deepEqual(errors, [], `unexpected page errors: ${errors.join('; ')}`);
   } finally {
@@ -399,7 +409,7 @@ test('sorting (EX): bst-desc / bst-asc / dexnum-desc lead with the derived speci
     }));
     assert.equal(facts.tiles[0].entry, BST_DESC_EX[0].key, `bst-desc leads with ${BST_DESC_EX[0].name} (the derived unique leader)`);
     assert.equal(facts.tiles[0].form, BST_DESC_EX[0].form.name, 'the leader tile carries the .dex-tile__form label (the form display name)');
-    assert.equal(facts.tiles[0].href, '#rec-pokedex-' + BST_DESC_EX[0].record.id, 'the form tile links the species record (no new hash scheme)');
+    assert.equal(facts.tiles[0].href, '#rec-pokedex-' + BST_DESC_EX[0].key, 'the form tile links the form\u2019s own entry (issue #179: the tile\u2019s destination IS its key)');
     assert.equal(facts.tiles[1].entry, BST_DESC_EX[1].key, 'the second tile is the derived second');
     assert.equal(facts.count, FULL_EX_LINE, 'a pure sort does not change the count line');
     assert.equal(facts.sort, 'bst-desc', 'the select holds the selection');
@@ -553,7 +563,8 @@ test('composed: type + sort + query together (Ghost + bst-desc + the derived que
 
     // ASSERT — the derived intersection count + the derived leader
     // (issue #174: the matching record surfaces its base entry AND its
-    // functional form — the form tile follows the base, same href)
+    // functional form — the form tile follows the base, and since PR 7 /
+    // issue #179 it carries the FORM's own key, not the shared record href)
     const facts = await page.evaluate(() => ({
       type: document.getElementById('dex-type').value,
       sort: document.getElementById('dex-sort').value,
@@ -573,7 +584,9 @@ test('composed: type + sort + query together (Ghost + bst-desc + the derived que
     assert.equal(facts.tiles[0].entry, COMPOSED_LIST[0].key, `the derived leader is ${COMPOSED_LIST[0].name}`);
     assert.equal(facts.tiles[1].entry, COMPOSED_LIST[1].key, 'the matching functional-form entry follows its base entry');
     assert.equal(facts.tiles[1].form, COMPOSED_LIST[1].form.name, 'the form tile carries the form label');
-    assert.equal(facts.tiles[1].href, facts.tiles[0].href, 'both tiles link the same species record');
+    assert.notEqual(facts.tiles[1].href, facts.tiles[0].href, 'the form tile links the form\u2019s own entry, not its species\u2019 (issue #179 — the shared href was the symptom)');
+    assert.equal(facts.tiles[0].href, '#rec-pokedex-' + COMPOSED_LIST[0].key, 'the base tile keeps the record key (back-compat)');
+    assert.equal(facts.tiles[1].href, '#rec-pokedex-' + COMPOSED_LIST[1].key, 'the form tile carries the form entry key');
     assert.deepEqual(errors, [], `unexpected page errors: ${errors.join('; ')}`);
   } finally {
     await close();

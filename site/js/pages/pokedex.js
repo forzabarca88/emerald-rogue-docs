@@ -50,9 +50,11 @@
  *      <a> links per page — one per entry, each a lazy-loaded sprite
  *      (onerror → the placeholder tile showing the dex number in mono)
  *      + the active version's #NNN. The base entry is the base tile
- *      plus data-dex-entry="<key>"; a functional-form entry is the
- *      SAME species link (#rec-pokedex-<id> — the form's detail is the
- *      species' structured Forms section; no new hash scheme) plus the
+ *      plus data-dex-entry="<key>"; a functional-form entry links the
+ *      FORM'S OWN entry (#rec-pokedex-<entryKey>, the key being
+ *      ROGUE.formKey(record.id, form.name) — issue #179 / PR 7 D1: one
+ *      string for the href, data-dex-entry, the article's id and
+ *      state.selection, so clicking a form opens the form) plus the
  *      dex-tile--form modifier, the form's sprite (the base's for the
  *      no-art forms — the existing fallback) and the .dex-tile__form
  *      mono form-name label. Hovering or keyboard-focusing a tile opens
@@ -79,16 +81,18 @@
  *      their ids stay intact, so the search palette's same-page Enter
  *      still scrolls to them. Any filter change (search, region,
  *      variant, type or sort) resets to page 1.
- *   2. the species detail view (#dex-species) — rendered only while a
+ *   2. the ENTRY detail view (#dex-species) — rendered only while a
  *      selection exists; the .dex-species panel's root carries
- *      id = ROGUE.recId('pokedex', record.id) (the issue-#45 deep-link
- *      scheme, #rec-pokedex-<id>): the pixelated sprite, the name, the
+ *      id = ROGUE.recId('pokedex', entry.key) (the issue-#45 anchor
+ *      scheme over the ENTRY key: #rec-pokedex-<entryKey>, the record id
+ *      for a base entry and ROGUE.formKey(record.id, form.name) for a
+ *      form): the pixelated sprite, the name, the
  *      version badge, the #NNN chip, the colour-coded type chips (ROGUE.typeChip — the .chip--<type>
  *      family, issue #173), the category, the
- *      .dex-nav prev/next strip (issue #86 — plain #rec-pokedex-<id>
- *      hash links to the neighbours in the active version's FULL
- *      dex-order list, the grid's list before the on-page filter, so
- *      the neighbours always match what the grid shows; each link is a
+ *      .dex-nav prev/next strip (issue #86 — #rec-pokedex-<entryKey>
+ *      hash links to the neighbours in the active version's ENTRY list,
+ *      the same `entries` the grid pages, so the strip's neighbours ARE
+ *      the grid's own neighbours (issue #179 / PR 7 D6); each link is a
  *      mono label (arrow + "Prev"/"Next" + #NNN, the trailing arrow on
  *      the next side) + the display-face name span — the 360px
  *      ellipsis point, full name in the link's title; the missing side
@@ -106,7 +110,7 @@
  *      ONE delegated click listener: getElementById(target).
  *      scrollIntoView() with NO behavior argument (the CSS-gated
  *      motion) and NO hash write (the detail's hash stays
- *      #rec-pokedex-<id>). The strip is a child of the article (sticky
+ *      #rec-pokedex-<entryKey>). The strip is a child of the article (sticky
  *      across the whole detail, Mew's 292-row move list included),
  *      pinned under the site header (the base `top:
  *      var(--site-header-h)` — the --dex-scroll-clear override is
@@ -158,7 +162,7 @@
  *      ride chips, the notes list and the .card__source citation
  *      (ROGUE.citeHtml).
  *
- * Routing: a hash of #rec-pokedex-<id> selects that species (the
+ * Routing: a hash of #rec-pokedex-<entryKey> selects that ENTRY (the
  * overview hides, the detail shows and scrolls into view); any other
  * hash — including the empty one and #dex-overview itself — returns to
  * the overview. A deep link that arrives on load is honoured by the
@@ -264,7 +268,8 @@
 (function () {
   'use strict';
 
-  /** A #rec-pokedex-<id> hash — the issue-#45 deep-link scheme. */
+  /** A #rec-pokedex-<entryKey> hash — the issue-#45 anchor scheme over the
+   *  entry key (a record id, or ROGUE.formKey's <id>~<slug> for a form). */
   var REC_HASH = /^#rec-pokedex-(.+)$/;
 
   /** The seven stat rows in display order (the BST row is last). */
@@ -341,8 +346,8 @@
      * join the same state: `type` ("all" or a standard type from the
      * top-level typeChart — the same reset rule as the variant) and
      * `sort` (a "<key>-asc|desc" SORT_KEYS entry — version-independent,
-     * so it never resets; "dexnum-asc" is the data order, which keeps
-     * the default view byte-identical). The issue-#179 overview lens keeps
+     * so it never resets; "dexnum-asc" is the entry list's own order, so
+     * the default sort reorders nothing). The issue-#179 overview lens keeps
      * its own subject in `tcType` (below). */
     var state = {
       query: '',
@@ -419,6 +424,37 @@
         return v[field];
       }
       return record[field];
+    }
+
+    /**
+     * The active version's value for one ENTRY's field (issue #179 / PR 7
+     * D4): the FORM's own field when the entry is a functional form that
+     * carries one, else the record's version-scoped value — i.e. `dexVariant`
+     * with a form level in front of it. This is the THIRD level of the
+     * resolver above (record → Vanilla overlay → EX top-level) and the ONLY
+     * place that knows how a form inherits: a name-only form (one of the 21
+     * rogue-only custom forms — the seven Minior cores and the fourteen
+     * Alcremie creams, swirls and decorations — that carry no
+     * `types`/`stats`/`abilities`) reads exactly the record's value,
+     * so it renders like its base entry apart from its display name, and the
+     * inheritance falls out of the data instead of being re-derived here.
+     *
+     * `buildEntries` fills `entry.types` / `entry.stats` / `entry.name`
+     * through it and the detail reads the five fields it does not precompute
+     * (`description`, `abilities`, `height`, `weight`, `evo`) through it.
+     * There is deliberately NO second copy of this rule anywhere: a
+     * per-call-site `f.types ? f.types : baseTypes` fallback is a fourth
+     * mirror of it, and mirrors are how the four copies of the `functional`
+     * rule drifted in the first place.
+     *
+     * A base entry carries `form === null`, so this is exactly
+     * `dexVariant(record, field)` — which is what makes a BASE detail's
+     * markup identical field for field to before the entry-keyed change.
+     */
+    function entryField(entry, field) {
+      var f = entry && entry.form;
+      if (f && f[field] !== undefined) return f[field];
+      return dexVariant(entry.record, field);
     }
 
     /**
@@ -517,10 +553,11 @@
      * (issue #174 — a form entry sorts on its form's stats, never the
      * base's); dexnum/catch/exp read the base record through
      * dexVariant(), so the Vanilla stats/catchRate/baseExp overlays are
-     * what the sort compares under Vanilla. "dexnum-asc" is the data
-     * order (records in national-dex order, each base entry before its
-     * forms — the entry list's own order), so the default sort is the
-     * identity and the default view is byte-identical. */
+     * what the sort compares under Vanilla. "dexnum-asc" is the entry
+     * list's own order (records in national-dex order, each base entry
+     * before its forms), so the default sort is the identity and
+     * reorders nothing — measured against `main`'s build: page 1's 24
+     * tiles keep their order and their `#NNN`/aria-label sequence. */
     var SORT_KEYS = [
       ['dexnum', 'Dex #'],
       ['bst', 'BST'],
@@ -742,17 +779,24 @@
     }
 
     /**
-     * The record's own matchup types: its version-scoped types DEDUPED
-     * FIRST, then filtered to the active build's standard types. The dedupe
-     * is the whole point — the in-game representation repeats a mono type
-     * (type1 == type2), and a product over a repeated type would square
-     * every mono-type defender's defence (\u00D72 \u2192 \u00D74, \u00D70.5 \u2192 \u00D70.25) —
+     * The ENTRY's own matchup types (issue #179 / PR 7 D5 — the subject of
+     * the readout is the entry, not the record): its types DEDUPED FIRST,
+     * then filtered to the active build's standard types. `entry.types` is
+     * the form's own typing when the entry is a functional form carrying it,
+     * and the record's version-scoped typing otherwise (entryField) — so a
+     * differently-typed form is read over ITS types, which is the case D6
+     * collapsed away. Everything downstream (the dedupe, typeOptions(),
+     * offenseValues/defenseValues, MATCH_BINS, MATCH_COPY) is untouched.
+     *
+     * The dedupe is the whole point — the in-game representation repeats a
+     * mono type (type1 == type2), and a product over a repeated type would
+     * square every mono-type defender's defence (\u00D72 \u2192 \u00D74, \u00D70.5 \u2192 \u00D70.25) —
      * silently wrong on every single-type species. Mystery/Stellar are
      * chart rows, never a species type, so they are dropped.
      */
-    function matchTypes(record) {
+    function matchTypes(entry) {
       var out = [];
-      var raw = dexVariant(record, 'types');
+      var raw = entry.types;
       (Array.isArray(raw) ? raw : []).forEach(function (t) {
         if (typeof t === 'string' && out.indexOf(t) === -1) out.push(t);
       });
@@ -900,14 +944,14 @@
     }
 
     /**
-     * The whole readout for one record: the thesis + the two panes. The
-     * degenerate state is ONE muted line — no usable chart in the data, or a
-     * species whose types are none of the active build's standard types —
+     * The whole readout for one ENTRY: the thesis + the two panes. The
+     * degenerate state is ONE muted line — no usable chart in the data, or an
+     * entry whose types are none of the active build's standard types —
      * never a pair of empty panes. STATIC markup: nothing here is bound, so
      * it survives every re-render with no listener to re-attach.
      */
-    function speciesMatchHtml(record) {
-      var types = matchTypes(record);
+    function speciesMatchHtml(entry) {
+      var types = matchTypes(entry);
       if (!activeTypeChart() || !types.length) {
         return '<div class="dex-match"><p class="dex-match__empty">' + ROGUE.esc(MATCH_COPY.empty) + '</p></div>';
       }
@@ -1060,11 +1104,15 @@
     }
 
     /**
-     * The active version's FULL record list in data order (= dex
-     * order) — the RECORD-level list. The detail's prev/next
-     * neighbours (issue #86) come from this unfiltered list, so they
-     * always match the records the grid shows for the active build (the
-     * listing itself is entries — buildEntries below).
+     * The active version's complete record list in data order (= dex
+     * order) — the RECORD-level list, and since issue #179 / PR 7 D6 its
+     * only remaining consumer is compareResults(): the radar's compare
+     * picks a SPECIES, never a form, exactly as its "Compare with a
+     * species" placeholder says. It is NOT the grid's list any more — that
+     * is `entries` (buildEntries below) — and NOT the prev/next order
+     * either: the detail's strip (issue #86) walks `entries`, so its
+     * neighbours are the grid's own neighbours. Keeping the two lists
+     * apart is the whole point of D6: a form is an ENTRY, never a record.
      */
     function orderedList() {
       return ROGUE.filter(records);
@@ -1082,42 +1130,66 @@
      * Version-scoped through dexVariant(): Vanilla's `forms: []`
      * overlays expand to base entries only (386 entries, zero form
      * tiles). Rebuilt on every render (load, hashchange, version
-     * re-render) — trivial at 1296 entries. */
+     * re-render) — trivial at 1296 entries.
+     *
+     * The entry's KEY is the system's ONE key (issue #179 / PR 7 D1):
+     * `record.id` for the base entry, `ROGUE.formKey(record.id, form.name)`
+     * for a form — the same string as the tile href, `data-dex-entry`, the
+     * article's DOM id, `state.selection`, the prev/next and evo-cell hrefs
+     * and the deep-link scroll target. The name-derived slug (not the
+     * `forms[]` index) is what keeps a shared link pointing at the same
+     * Pokémon across a data refresh, and `formKey`'s docblock carries the
+     * `~`-is-not-a-CSS-selector rule.
+     *
+     * Every inherited field is read through entryField() — the ONE resolver
+     * that knows how a form falls back to its record — so there is no
+     * per-call-site `f.types ? f.types : baseTypes` fallback here (that was
+     * a second copy of the inheritance rule).
+     *
+     * What the entry list does NOT preserve is byte identity of the default
+     * view, and that is the fix rather than a regression: measured against
+     * `main`'s build, page 1 of the default unfiltered view renders the same
+     * 24 tiles in the same order under the same `1296 entries · page 1 of 54`
+     * count line, but 6 of those 24 are form tiles whose href now carries the
+     * `~` entry key instead of repeating the record's (#179 / PR 7 D1). The
+     * ORDER is unchanged; the form tiles' DESTINATIONS necessarily are not.
+     */
     var entries = buildEntries();
 
     function buildEntries() {
       var out = [];
       ROGUE.filter(records).forEach(function (record) {
-        var baseTypes = Array.isArray(dexVariant(record, 'types')) ? dexVariant(record, 'types') : [];
-        var baseStats = dexVariant(record, 'stats');
-        out.push({
-          key: record.id,
-          record: record,
-          form: null,
-          name: dexVariant(record, 'name'),
-          dexNum: record.dexNum,
-          types: baseTypes,
-          stats: baseStats,
-          spriteSrc: spriteSrc(record)
-        });
         var forms = Array.isArray(dexVariant(record, 'forms')) ? dexVariant(record, 'forms') : [];
-        for (var i = 0; i < forms.length; i++) {
-          var f = forms[i];
-          if (!f || f.functional !== true) continue;
-          out.push({
-            key: record.id + '~' + i,
+        /* the record's own run: its base entry, then its functional forms in
+         * `forms`-array order — one builder, so a base and a form entry can
+         * never drift apart in shape */
+        var run = [null].concat(forms.filter(function (f) {
+          return f && f.functional === true;
+        }));
+        run.forEach(function (f) {
+          var entry = {
+            key: f ? ROGUE.formKey(record.id, f.name) : record.id,
             record: record,
             form: f,
-            name: typeof f.name === 'string' ? f.name : '',
+            name: '',
             dexNum: record.dexNum,
-            /* the name-only functional forms carry none of
-             * types/stats/abilities — the fallbacks render them
-             * identically to the base, only the display name differs */
-            types: Array.isArray(f.types) ? f.types : baseTypes,
-            stats: f.stats && typeof f.stats === 'object' ? f.stats : baseStats,
+            types: [],
+            stats: null,
+            /* formSpriteSrc already falls back to the record's sprite when
+             * the form owns no art, so one call serves the base entry too */
             spriteSrc: formSpriteSrc(f, record)
-          });
-        }
+          };
+          /* the three inherited fields go through the ONE resolver (D4);
+           * the name-only functional forms carry none of them, so they read
+           * the record's value and render like the base entry, only the
+           * display name differing */
+          var name = entryField(entry, 'name');
+          var types = entryField(entry, 'types');
+          entry.name = typeof name === 'string' ? name : '';
+          entry.types = Array.isArray(types) ? types : [];
+          entry.stats = entryField(entry, 'stats');
+          out.push(entry);
+        });
       });
       return out;
     }
@@ -1139,23 +1211,39 @@
       });
       /* the default sort is the entry list's own order (records in dex
        * order, base first, then its forms) — skip the decorate pass
-       * entirely so the default view is byte-identical */
+       * entirely so it reorders nothing */
       return state.sort === 'dexnum-asc' ? list : sortList(list);
     }
 
     /**
-     * The selected record, or null: the hash-derived id must exist AND
-     * resolve under the active version — an EX-only selection cannot
-     * resolve under Vanilla (it clears to the overview).
+     * The selected ENTRY, or null (issue #179 / PR 7 D2): ONE lookup in
+     * `entryIndex`, which is rebuilt from `entries = buildEntries()` — a list
+     * already scoped to the active build by ROGUE.filter(). So the version
+     * rule is ONE rule instead of two:
+     *
+     *   a selection resolves iff it is an ENTRY of the active build;
+     *   otherwise there is no detail and the page shows the overview.
+     *
+     * That single rule gives every required case for free: a bare
+     * #rec-pokedex-<id> is the base entry (the back-compat contract), an
+     * EX-only record under Vanilla misses, and ANY form key under Vanilla
+     * misses too (every overlay carries `forms: []`). There is deliberately
+     * NO fallback to the record's base entry when only the FORM is missing —
+     * a URL that names a form must not render a different Pokémon, which is
+     * the same class of untruth this change exists to remove.
+     *
+     * `indexEntries()` runs before this in render() (that order is
+     * load-bearing). Returns null on a miss — never throws, never renders a
+     * blank panel.
      */
-    function selectedRecord() {
-      if (!state.selection || !byId[state.selection]) return null;
-      var rec = byId[state.selection];
-      if (!rec.versions || rec.versions.indexOf(ROGUE.version) === -1) return null;
-      return rec;
+    function selectedEntry() {
+      if (!state.selection) return null;
+      return Object.prototype.hasOwnProperty.call(entryIndex, state.selection) ? entryIndex[state.selection] : null;
     }
 
-    /** The record id carried by the current URL hash, or null. */
+    /** The ENTRY key carried by the current URL hash, or null (a record id
+     *  for a base entry, `<id>~<slug>` for a form — it is looked up in
+     *  `entryIndex` and nothing else, so a key with no entry clears). */
     function hashSelection() {
       var m = String(window.location.hash).match(REC_HASH);
       return m ? m[1] : null;
@@ -1164,7 +1252,7 @@
     /* --- the overview view ------------------------------------------------ */
 
     /**
-     * One of the four prose blocks (issue #84): the SAME structure
+     * One of the FIVE prose blocks (issue #84): the SAME structure
      * ROGUE.proseSections emits — <section class="section" id="…">
      * with a .section__head h2 and a .section__body — the ids are
      * load-bearing anchors (the search index indexes its pokedex
@@ -1195,22 +1283,26 @@
     /**
      * One .dex-tile link for one ENTRY (issue #174): lazy sprite
      * (+ onerror placeholder), the #NNN line. Every tile carries
-     * `data-dex-entry="<key>"` (the base entry's key is the record id;
-     * a form entry's is `<id>~<formIndex>`) and links the SPECIES' record
-     * in both cases — the hash stays #rec-pokedex-<id> (the form's
-     * detail is the species' structured Forms section). The form entry
-     * adds the `dex-tile--form` modifier, the form's sprite (the base's
-     * for the no-art forms — formSpriteSrc's fallback), and the
+     * `data-dex-entry="<key>"` and links that SAME key
+     * (#rec-pokedex-<entryKey>) — the entry's key is the system's ONE
+     * identity (issue #179 / PR 7 D1), so the href, the data attribute, the
+     * article's id, the deep-link scroll target and `state.selection` are
+     * one string and a form tile opens the FORM. A base entry's key is its
+     * record id, so a bare #rec-pokedex-<id> deep link keeps resolving
+     * exactly as it always did; a form entry's is
+     * ROGUE.formKey(record.id, form.name). The form entry adds the
+     * `dex-tile--form` modifier, the form's sprite (the base's for the
+     * no-art forms — formSpriteSrc's fallback), and the
      * `.dex-tile__form` mono label naming the form, with
      * `aria-label="<form name> (#<NNN>)"`. Neither tile carries a native
      * `title` (issue #171 — the delegated .dex-tip tooltip supersedes it;
      * the aria-labels carry the names and the tooltip is aria-hidden).
      */
     function dexTile(entry) {
-      var id = ROGUE.esc(ROGUE.recId('pokedex', entry.record.id));
+      var href = '#' + ROGUE.esc(ROGUE.recId('pokedex', entry.key));
       if (entry.form) {
         return (
-          '<a class="dex-tile dex-tile--form" href="#' + id + '" data-dex-entry="' + ROGUE.esc(entry.key) + '" aria-label="' +
+          '<a class="dex-tile dex-tile--form" href="' + href + '" data-dex-entry="' + ROGUE.esc(entry.key) + '" aria-label="' +
           ROGUE.esc(entry.name) + ' (#' + entry.dexNum + ')">' +
           '<img class="dex-tile__sprite" src="' + ROGUE.esc(entry.spriteSrc) + '" alt="" loading="lazy" width="128" height="128">' +
           '<span class="dex-tile__ph" aria-hidden="true">#' + entry.dexNum + '</span>' +
@@ -1223,7 +1315,7 @@
        * `name` only when it differs (e.g. ho_oh: "Ho-Oh" → "Ho-oh") */
       var name = ROGUE.esc(entry.name);
       return (
-        '<a class="dex-tile" href="#' + id + '" data-dex-entry="' + ROGUE.esc(entry.key) + '" aria-label="' + name + '">' +
+        '<a class="dex-tile" href="' + href + '" data-dex-entry="' + ROGUE.esc(entry.key) + '" aria-label="' + name + '">' +
         '<img class="dex-tile__sprite" src="' + ROGUE.esc(entry.spriteSrc) + '" alt="" loading="lazy" width="128" height="128">' +
         '<span class="dex-tile__ph" aria-hidden="true">#' + entry.dexNum + '</span>' +
         '<span class="dex-tile__num">#' + entry.dexNum + '</span>' +
@@ -1317,7 +1409,7 @@
        * — a .dex-browse selector targets the bar only. */
 
       /* The section strip (issue #98): Grid + the issue-#179 "Type matchups"
-       * lens + the prose blocks (five — the fourth is the issue-#100
+       * lens + the prose blocks (five — the LAST is the issue-#100
        * "Viability" block), in the order render() emits them (D5 — the lens
        * moved up next to the grid, so its chip moved with it instead of
        * parking the feature at the foot of the page) —
@@ -1403,7 +1495,7 @@
       return (RADAR_GEOM.cx + r * Math.cos(a)).toFixed(1) + ',' + (RADAR_GEOM.cy + r * Math.sin(a)).toFixed(1);
     }
 
-    /** The polygon `points` string for one species' six stats. */
+    /** The polygon `points` string for one entry's six stats. */
     function radarPolyPoints(stats) {
       return RADAR_AXES.map(function (ax, i) {
         return radarPoint(i, stats ? stats[ax[0]] : 0);
@@ -1447,12 +1539,21 @@
      * The radar's static SVG (string-built): the 4 ring guides
      * (25/50/75/100% of 255), the 6 axis lines, the mono axis labels +
      * the "255" tick centred above the outer ring's top vertex, the
-     * species polygon
+     * ENTRY's polygon
      * (--color-emerald, solid token fill + fill-opacity), the compare
      * polygon (--color-gold) when present, the vertex dots, and the 6
      * invisible hit sectors LAST (topmost — they take the pointers).
+     *
+     * The subject is the ENTRY (issue #179 / PR 7 D4): `entry.stats` is the
+     * form's own stats when it carries them and the record's otherwise, so
+     * the polygon can never disagree with the stat bars directly above it —
+     * a radar drawn over the record's stats while the bars show the form's
+     * would be a fresh self-contradiction on the very page this change makes
+     * trustworthy. The COMPARE stays SPECIES-keyed (compareRecord reads
+     * byId, exactly as its typeahead placeholder "Compare with a species"
+     * says) — so its polygon keeps going through dexVariant().
      */
-    function radarSvg(record, compare) {
+    function radarSvg(entry, compare) {
       var g = RADAR_GEOM;
       var s = '<svg class="dex-radar__svg" viewBox="0 0 ' + g.size + ' ' + g.size + '" role="img" aria-label="Base stat radar">';
       var k;
@@ -1470,7 +1571,7 @@
         s += '<text class="dex-radar__label" x="' + lx + '" y="' + ly + '" text-anchor="middle">' + RADAR_AXES[i][1] + '</text>';
       }
       s += '<text class="dex-radar__tick" x="' + g.cx + '" y="' + (g.cy - g.r - 4) + '" text-anchor="middle">255</text>';
-      var stats = dexVariant(record, 'stats') || {};
+      var stats = entry.stats || {};
       s += '<polygon class="dex-radar__poly dex-radar__poly--main" points="' + radarPolyPoints(stats) + '"/>';
       if (compare) {
         var cstats = dexVariant(compare, 'stats') || {};
@@ -1496,16 +1597,18 @@
 
     /**
      * The mono caption for one radar axis: "<stat>: <value>" or
-     * "<stat>: <value> vs <compare value>" when a compare is active —
-     * both values version-scoped through dexVariant().
+     * "<stat>: <value> vs <compare value>" when a compare is active. The
+     * ENTRY's own value (entry.stats — D4, the same read as the bars and
+     * the polygon above it); the compare's value stays version-scoped
+     * through dexVariant(), because the compare is a species.
      */
-    function radarCaptionText(record, axisKey) {
+    function radarCaptionText(entry, axisKey) {
       var idx = -1;
       for (var i = 0; i < RADAR_AXES.length; i++) {
         if (RADAR_AXES[i][0] === axisKey) idx = i;
       }
       if (idx === -1) return '';
-      var stats = dexVariant(record, 'stats') || {};
+      var stats = entry.stats || {};
       var v = Number(stats[axisKey]);
       if (!Number.isFinite(v) || v < 0) v = 0;
       var text = RADAR_AXES[idx][1] + ': ' + v;
@@ -1555,10 +1658,10 @@
       return out.slice(0, RADAR_COMPARE_CAP);
     }
 
-    /** The legend's swatch keys (the selected species + the compare when present). */
-    function radarLegend(record, compare) {
+    /** The legend's swatch keys (the selected ENTRY + the compare species when present). */
+    function radarLegend(entry, compare) {
       return (
-        '<span class="dex-radar__key"><span class="dex-radar__swatch dex-radar__swatch--main"></span>' + ROGUE.esc(dexVariant(record, 'name')) + '</span>' +
+        '<span class="dex-radar__key"><span class="dex-radar__swatch dex-radar__swatch--main"></span>' + ROGUE.esc(entry.name) + '</span>' +
         (compare ? '<span class="dex-radar__key"><span class="dex-radar__swatch dex-radar__swatch--compare"></span>' + ROGUE.esc(dexVariant(compare, 'name')) + '</span>' : '')
       );
     }
@@ -1575,21 +1678,21 @@
      * delegated container listeners sit on the container, never on the
      * swapped markup.
      */
-    function radarInner(record) {
+    function radarInner(entry) {
       var compare = compareRecord();
       return (
         '<div class="dex-radar__controls">' +
         '<input type="search" id="dex-radar-compare" class="search dex-radar__compare" placeholder="Compare with a species" aria-label="Compare the stat radar with a species" value="' + ROGUE.esc(compare ? dexVariant(compare, 'name') : '') + '">' +
         '</div>' +
         '<ul id="dex-radar-compare-list" class="dex-radar__compare-list" hidden></ul>' +
-        '<div class="dex-radar__stage">' + radarSvg(record, compare) + '</div>' +
-        '<div class="dex-radar__legend">' + radarLegend(record, compare) + '</div>' +
+        '<div class="dex-radar__stage">' + radarSvg(entry, compare) + '</div>' +
+        '<div class="dex-radar__legend">' + radarLegend(entry, compare) + '</div>' +
         '<p class="dex-radar__caption" id="dex-radar-caption">' + RADAR_CAPTION_DEFAULT + '</p>'
       );
     }
 
-    function radarHtml(record) {
-      return fieldBlock('Stat profile', '<div class="dex-radar" id="dex-radar">' + radarInner(record) + '</div>');
+    function radarHtml(entry) {
+      return fieldBlock('Stat profile', '<div class="dex-radar" id="dex-radar">' + radarInner(entry) + '</div>');
     }
 
     /**
@@ -1613,7 +1716,7 @@
      * The container listeners outlive renderRadar's partial stage/
      * legend swaps (they sit on the container, not the inner markup).
      */
-    function bindRadar(record) {
+    function bindRadar(entry) {
       var radar = document.getElementById('dex-radar');
       if (!radar) return;
       radar.addEventListener('pointerover', function (e) {
@@ -1622,21 +1725,21 @@
         var axis = t.getAttribute('data-axis');
         if (!axis) return;
         var cap = document.getElementById('dex-radar-caption');
-        if (cap) cap.textContent = radarCaptionText(record, axis);
+        if (cap) cap.textContent = radarCaptionText(entry, axis);
       });
       radar.addEventListener('click', function (e) {
         var t = e.target;
         if (!t || !t.getAttribute) return;
         var id = t.getAttribute('data-id');
         if (!id) return;
-        selectCompare(record, id);
+        selectCompare(entry, id);
       });
       var input = document.getElementById('dex-radar-compare');
       if (input) {
         input.addEventListener('input', function () {
           if (input.value.trim() === '') {
             state.radarCompare = null;
-            renderRadar(record);
+            renderRadar(entry);
           }
           renderCompareList();
         });
@@ -1644,10 +1747,10 @@
           if (e.key !== 'Enter') return;
           e.preventDefault();
           var row = document.querySelector('#dex-radar-compare-list .dex-radar__compare-row');
-          if (row) selectCompare(record, row.getAttribute('data-id'));
+          if (row) selectCompare(entry, row.getAttribute('data-id'));
         });
       }
-      renderRadar(record);
+      renderRadar(entry);
     }
 
     /**
@@ -1681,7 +1784,7 @@
      * the picked species' name in the input, hides the list, and
      * refreshes the compare parts of the radar.
      */
-    function selectCompare(record, id) {
+    function selectCompare(entry, id) {
       var rec = byId[id];
       if (!rec || !rec.versions || rec.versions.indexOf(ROGUE.version) === -1) return;
       state.radarCompare = id;
@@ -1692,7 +1795,7 @@
         list.innerHTML = '';
         list.hidden = true;
       }
-      renderRadar(record);
+      renderRadar(entry);
     }
 
     /**
@@ -1701,14 +1804,14 @@
      * did the same). The typeahead input is untouched, so its value and
      * focus survive (no full re-swap of the radar block).
      */
-    function renderRadar(record) {
+    function renderRadar(entry) {
       var radar = document.getElementById('dex-radar');
       if (!radar) return;
       var compare = compareRecord();
       var stage = radar.querySelector('.dex-radar__stage');
-      if (stage) stage.innerHTML = radarSvg(record, compare);
+      if (stage) stage.innerHTML = radarSvg(entry, compare);
       var legend = radar.querySelector('.dex-radar__legend');
-      if (legend) legend.innerHTML = radarLegend(record, compare);
+      if (legend) legend.innerHTML = radarLegend(entry, compare);
       var cap = document.getElementById('dex-radar-caption');
       if (cap) cap.textContent = RADAR_CAPTION_DEFAULT;
     }
@@ -1820,15 +1923,27 @@
       };
     }
 
-    function mountViewer(record) {
-      var id = record.id;
-      disposeViewer(); /* re-init on every detail render (species change, version re-render) */
+    /**
+     * Mounts the 3D viewer on the selected ENTRY (issue #179 / PR 7 D4):
+     * the entry's OWN sprite (`entry.spriteSrc` — the form's art when the
+     * data ships it, the record's otherwise), so the canvas can never show a
+     * different Pokémon than the static <img> fallback behind it.
+     *
+     * BOTH supersede guards compare `state.selection` against `entry.key` —
+     * the system's one identity string — not against a record id: two
+     * entries of one record share a record id, so a record-keyed guard would
+     * let a stale mount land on the wrong form's detail during a fast deep
+     * link or a version toggle.
+     */
+    function mountViewer(entry) {
+      var key = entry.key;
+      disposeViewer(); /* re-init on every detail render (entry change, version re-render) */
       if (!window.ROGUE3D) return;
-      var src = spriteSrc(record);
+      var src = entry.spriteSrc;
       var start = function () {
         /* a later render may have superseded this one (a fast deep link or
-         * toggle) — mount only if this species is still the selection */
-        if (state.selection !== id || !window.ROGUE3D) return;
+         * toggle) — mount only if this entry is still the selection */
+        if (state.selection !== key || !window.ROGUE3D) return;
         var box = document.querySelector('#dex-species .dex-viewer');
         if (!box) return;
         /* The sprite image loads async (a few ms locally): the canvas is
@@ -1838,7 +1953,7 @@
         var image = new Image();
         image.onload = function () {
           /* the same supersede guard — the load can race a newer render */
-          if (state.selection !== id) return;
+          if (state.selection !== key) return;
           var mount = document.querySelector('#dex-species .dex-viewer');
           if (!mount) return;
           window.ROGUE3D.mount(mount, {
@@ -1873,7 +1988,20 @@
       }).join('');
     }
 
-    function metaHtml(record) {
+    /**
+     * The detail's Details rows — SPLIT by what a form can own (issue #179 /
+     * PR 7 D4). Height and Weight are read through entryField(): the data
+     * carries them per form (Mega Charizard X is 1.7 m / 110.5 kg), so a form
+     * detail states the FORM's measurements. Catch rate, Gender, Egg groups
+     * and Base EXP are SPECIES-ONLY facts — no form in the data carries any
+     * of them — so they stay on the record and are read version-scoped.
+     * Splitting them is what keeps the row honest: reading all six off the
+     * record would print the species' weight under the form's name, and
+     * reading all six through the entry would be identical anyway (a form
+     * has none of the four species fields to inherit from).
+     */
+    function metaHtml(entry) {
+      var record = entry.record;
       var num = function (v) {
         var n = Number(v);
         return Number.isFinite(n) ? String(n) : '—';
@@ -1881,8 +2009,8 @@
       var egg = Array.isArray(dexVariant(record, 'eggGroups')) ? dexVariant(record, 'eggGroups') : [];
       var rows = [
         ['Catch rate', num(dexVariant(record, 'catchRate'))],
-        ['Height', dexVariant(record, 'height') || '—'],
-        ['Weight', dexVariant(record, 'weight') || '—'],
+        ['Height', entryField(entry, 'height') || '—'],
+        ['Weight', entryField(entry, 'weight') || '—'],
         ['Gender', dexVariant(record, 'gender') || '—'],
         ['Egg groups', egg.join(', ') || '—'],
         ['Base EXP', num(dexVariant(record, 'baseExp'))]
@@ -1915,19 +2043,50 @@
      * carry several (Eevee's eight) — and the same method can appear
      * twice with different targets (Kubfu's two stones). `form` names
      * the target's form (Quilava's Hisuian Typhlosion, Galarian Yamask
-     * as Runerigus' pre-ev) — the cell shows the form name, the link
-     * still lands on the target record.
+     * as Runerigus' pre-ev) and arrives RAW — this function owns the
+     * escaping, because the same value is also the input to
+     * ROGUE.formKey() and an already-escaped name would slug wrongly
+     * (measured over data/pokedex.json: exactly one of the 113 form-named
+     * cells holds an HTML-escapable character, and feeding the ESCAPED
+     * string to formKey would corrupt its key — the cell on `sirfetchd`'s
+     * detail targeting `farfetchd`'s "Galarian Farfetch'd (Galarian)"
+     * slugs `farfetchd~galarian-farfetch-d-galarian` from the raw name but
+     * `farfetchd~galarian-farfetch-39-d-galarian` from the escaped one:
+     * `&#39;` contributes a stray `-39-` run. No cell's raw slug contains
+     * `39`, so the corrupted key can never be produced by the raw path).
+     *
+     * The deep link follows issue #179 / PR 7 D7: a form-named cell links
+     * the FORM's OWN entry (`entryIndex[ROGUE.formKey(id, form)]`) when the
+     * active build carries that entry, and keeps today's behaviour
+     * otherwise — the record link when the record is in the build, the
+     * non-link `.dex-evo__cell--absent` span when it is not. Measured over
+     * the 113 form-named cells under EX (a form entry = the TARGET record is
+     * in the build AND the named form is `functional`): 81 gain a form link,
+     * 32 keep a record link, 0 render as an absent span. A fallback cell is
+     * one whose TARGET record carries the named form but not as a
+     * `functional` entry — read the three below as TARGET -> form name:
+     * dudunsparce -> "Dudunsparce (Three Segment)",
+     * gastrodon -> "Gastrodon (East Sea)",
+     * maushold -> "Maushold (Family Of Four)" (the owning detail is not the
+     * target: the first two render on `dunsparce`'s and `shellos`'s details
+     * respectively). Under Vanilla every overlay carries `forms: []`, so no
+     * form entry exists there and every one of these cells falls back to a
+     * record link automatically — a strict no-op.
      */
     function evoCellHtml(id, formName) {
       var rec = byId[id];
       if (!rec) return '';
       // a form-targeted branch (issue #97) shows the form's display name —
-      // exactly the target record's forms entry — while the deep link still
-      // lands on the target record itself
-      var name = formName || ROGUE.esc(dexVariant(rec, 'name'));
+      // exactly the target record's forms entry
+      var name = ROGUE.esc(formName || dexVariant(rec, 'name'));
       var inBuild = rec.versions && rec.versions.indexOf(ROGUE.version) !== -1;
       if (inBuild) {
-        return '<a class="dex-evo__cell dex-evo__link" href="#' + ROGUE.esc(ROGUE.recId('pokedex', id)) + '"><span class="dex-evo__name">' + name + '</span></a>';
+        // one entryIndex lookup, keyed by THE ONE key (issue #179 D7): the
+        // FORM's own entry when the build has one, the record's base entry
+        // when the target form is not an entry (not functional) at all
+        var entry = formName ? entryIndex[ROGUE.formKey(id, formName)] : null;
+        var key = entry ? entry.key : id;
+        return '<a class="dex-evo__cell dex-evo__link" href="#' + ROGUE.esc(ROGUE.recId('pokedex', key)) + '"><span class="dex-evo__name">' + name + '</span></a>';
       }
       return '<span class="dex-evo__cell dex-evo__cell--absent"><span class="dex-evo__name">' + name + '</span></span>';
     }
@@ -1948,7 +2107,10 @@
       var dirText = isPrev ? '\u2190 Evolves from' : '\u2192 Evolves into';
       var dirLabel = '<span class="' + dirClass + '">' + dirText + '</span>';
       var caption = evo && typeof evo.method === 'string' ? '<span class="dex-evo__method">' + ROGUE.esc(evo.method) + '</span>' : '';
-      var formName = evo && typeof evo.form === 'string' ? ROGUE.esc(evo.form) : '';
+      // the RAW form name: evoCellHtml owns the escaping and also feeds the
+      // value to ROGUE.formKey() (issue #179 D7), so escaping it here would
+      // corrupt the key it resolves
+      var formName = evo && typeof evo.form === 'string' ? evo.form : '';
       var cell = evoCellHtml(evo.id, formName);
       /* no wrappers — .dex-evo__branch stays a direct child of .dex-evo (the
        * detail-nav's and the UI suite's :scope > selectors read it there) */
@@ -1962,8 +2124,8 @@
      *  version (the form half is EX-only by DATA: a Vanilla overlay carries
      *  forms: []).
      *
-     *  Known limitation (issue #178): the 6 name-only Alcremie forms get no
-     *  evo row because the extractor's prev fixpoint can only claim a form
+     *  Known limitation (issue #178): Alcremie's 14 name-only functional forms
+     *  get no evo row because the extractor's prev fixpoint can only claim a form
      *  that has a species entry to match against — a derivation gap, not a
      *  render one. */
     function evoRowsHtml(evo) {
@@ -1977,12 +2139,21 @@
       return rows.join('');
     }
 
-    function evoHtml(record) {
-      var evo = dexVariant(record, 'evo');
+    /**
+     * The Evolutions field for one ENTRY (issue #179 / PR 7 D4): the entry's
+     * own `evo` (a form carries branches of its own — Basculin
+     * (White-Striped), Alolan Rattata (Alolan) — and Mega Charizard X
+     * carries NONE, so this returns '' and the detail renders no Evolutions
+     * chip at all, which is correct rather than a missing field), and the
+     * current cell is the ENTRY's display name. '' when the entry has no
+     * evo or no branch row renders — the strip's chip guard mirrors it.
+     */
+    function evoHtml(entry) {
+      var evo = entryField(entry, 'evo');
       if (!evo || typeof evo !== 'object') return '';
       var rows = evoRowsHtml(evo);
       if (!rows) return '';
-      var current = '<span class="dex-evo__cell dex-evo__cell--current"><span class="dex-evo__name">' + ROGUE.esc(dexVariant(record, 'name')) + '</span></span>';
+      var current = '<span class="dex-evo__cell dex-evo__cell--current"><span class="dex-evo__name">' + ROGUE.esc(entry.name) + '</span></span>';
       /* id="dex-f-evos" — the detail strip's Evolutions chip jump
        * target (JS-only, never a hash anchor) */
       return '<div class="dex-species__field" id="dex-f-evos"><span class="field-label">Evolutions</span><div class="dex-evo">' + current + rows + '</div></div>';
@@ -2198,33 +2369,48 @@
     }
 
     /**
-     * The detail's prev/next strip (issue #86): the neighbours in the
-     * active version's FULL record list (orderedList — data order =
-     * dex order, the grid's list before the on-page region/query
-     * filter, so the neighbours always match what the grid shows for
-     * the active build). Each neighbour is a plain hash link
-     * (#rec-pokedex-<id>) — the existing hashchange routing re-renders
-     * the detail without a page load — a mono label (arrow +
-     * "Prev"/"Next" + the neighbour's #NNN dexNum, the trailing arrow
-     * on the next side) + the active-version name in its own span:
-     * pages.css makes the name the ellipsis point at 360px (the full
-     * name stays in the link's title attribute). At the ends of the
-     * list the missing side renders as an empty slot, so the strip
-     * keeps its two-sided layout.
+     * The detail's prev/next strip (issue #86, re-keyed by issue #179 /
+     * PR 7 D6): the neighbours in the active version's ENTRY list — the
+     * same `entries` buildEntries() produces and the grid pages — walked
+     * with `entries.indexOf(entry)`, so the strip's neighbours ARE the
+     * grid's own neighbours. That is a coherence fix, not merely a scope
+     * item: the grid has listed a record's functional forms inline since
+     * #174 while this strip jumped over them, so the two orders disagreed.
+     * Measured consequence on the page-1 fixtures: NEXT from base
+     * Charizard is now Mega Charizard X, where it used to be Squirtle
+     * (Charmeleon is Charizard's PREV and did not move). From a FORM the
+     * strip finally moves within the record — PREV/NEXT from Mega Charizard X are Charizard and
+     * Mega Charizard Y — which is what makes a FORM detail navigable at all
+     * without going back to the grid. It can never leave the build: the
+     * form entries `entries` carries are exactly the `functional` ones, so a
+     * non-functional form's name stays a grid label and never becomes a
+     * neighbour. Under Vanilla `entries` is base-entries-only (every overlay
+     * carries `forms: []`), so the pinned 386-entry list and the "deoxys is
+     * last, empty NEXT slot" end-of-list behaviour are unchanged.
+     *
+     * Each neighbour is a plain hash link (#rec-pokedex-<entryKey>) — the
+     * existing hashchange routing re-renders the detail without a page
+     * load — a mono label (arrow + "Prev"/"Next" + the neighbour's #NNN
+     * dexNum, the trailing arrow on the next side) + the neighbour's own
+     * display name in its own span: pages.css makes the name the ellipsis
+     * point at 360px (the full name stays in the link's title attribute).
+     * At the ends of the entry list the missing side renders as an empty
+     * slot, so the strip keeps its two-sided layout. This is the issue #49
+     * navigation — the strip's second job is to carry a reader across a form
+     * boundary (#179).
      */
-    function dexNavHtml(record) {
-      var list = orderedList();
-      var idx = list.indexOf(record);
+    function dexNavHtml(entry) {
+      var idx = entries.indexOf(entry);
       if (idx === -1) return '';
-      var link = function (rec, dir) {
-        var name = ROGUE.esc(dexVariant(rec, 'name'));
-        var label = dir === 'prev' ? '&larr; Prev\u00A0\u00A0#' + rec.dexNum : 'Next\u00A0\u00A0#' + rec.dexNum;
+      var link = function (neighbour, dir) {
+        var name = ROGUE.esc(neighbour.name);
+        var label = dir === 'prev' ? '&larr; Prev\u00A0\u00A0#' + neighbour.dexNum : 'Next\u00A0\u00A0#' + neighbour.dexNum;
         var tail = dir === 'next' ? '<span class="dex-nav__label">&rarr;</span>' : '';
         return (
           '<a class="dex-nav__link dex-nav__link--' +
           dir +
           '" href="#' +
-          ROGUE.esc(ROGUE.recId('pokedex', rec.id)) +
+          ROGUE.esc(ROGUE.recId('pokedex', neighbour.key)) +
           '" title="' +
           name +
           '">' +
@@ -2237,23 +2423,51 @@
           '</a>'
         );
       };
-      var slot = function (rec, dir) {
-        return rec ? link(rec, dir) : '<span class="dex-nav__end" aria-hidden="true"></span>';
+      var slot = function (neighbour, dir) {
+        return neighbour ? link(neighbour, dir) : '<span class="dex-nav__end" aria-hidden="true"></span>';
       };
       return (
         '<nav class="dex-nav" aria-label="Adjacent species in dex order">' +
-        slot(idx > 0 ? list[idx - 1] : null, 'prev') +
-        slot(idx < list.length - 1 ? list[idx + 1] : null, 'next') +
+        slot(idx > 0 ? entries[idx - 1] : null, 'prev') +
+        slot(idx < entries.length - 1 ? entries[idx + 1] : null, 'next') +
         '</nav>'
       );
     }
 
-    function speciesSection(record) {
-      var name = dexVariant(record, 'name');
+    /**
+     * The whole species detail for one ENTRY (issue #179 / PR 7 D4 — D6's
+     * record-keyed detail is REVERSED). Every field is read from the ONE
+     * source that owns it, and the split is deliberate, field by field:
+     *
+     *   THE ENTRY (a functional form carries its own value for each):
+     *     <h2> name · head type chips · sprite + alt (head AND the 3D
+     *     viewer's src) · the Type-matchups field · the Base-stat bars ·
+     *     the stat radar · Details' Height + Weight · the Pokédex text ·
+     *     Abilities · Evolutions (the entry's own branches + its own name
+     *     as the current cell)
+     *   THE RECORD (species facts — no form in the data carries them):
+     *     the version badge + #NNN chip · the category line · Catch rate /
+     *     Gender / Egg groups / Base EXP · Moves · Forms · Included in ·
+     *     Ride · Notes · source
+     *
+     * ⚠️ This function must be converted ATOMICALLY. Reading half the fields
+     * off the entry and half off the record is not a partial state of this
+     * change — it is a NEW self-contradiction of exactly the kind this
+     * change exists to remove (a form's stat bars above a record's matchup
+     * readout, or the form's name over the species' sprite). If you touch one
+     * read here, check every row of the split above.
+     *
+     * A BASE entry has `form === null`, so every entry read below is exactly
+     * the record's version-scoped value (entryField's docblock) — which is
+     * what keeps the base detail's markup identical.
+     */
+    function speciesSection(entry) {
+      var record = entry.record;
+      var name = entry.name;
       var category = dexVariant(record, 'category');
-      var description = dexVariant(record, 'description');
-      var stats = dexVariant(record, 'stats');
-      var abilities = Array.isArray(dexVariant(record, 'abilities')) ? dexVariant(record, 'abilities') : [];
+      var description = entryField(entry, 'description');
+      var stats = entry.stats;
+      var abilities = Array.isArray(entryField(entry, 'abilities')) ? entryField(entry, 'abilities') : [];
       var moves = dexVariant(record, 'moves');
       var forms = Array.isArray(dexVariant(record, 'forms')) ? dexVariant(record, 'forms') : [];
       var ride = Array.isArray(dexVariant(record, 'ride')) ? dexVariant(record, 'ride') : [];
@@ -2261,15 +2475,21 @@
       var variants = dexVariant(record, 'dexVariants');
 
       /* the in-game representation repeats a mono type twice (type1 ==
-       * type2 under Vanilla) — display the distinct types only */
+       * type2 under Vanilla) — display the distinct types only. The ENTRY's
+       * types (D4/D5): a differently-typed form's head shows the FORM's
+       * typing, which is the cause the matchup field below states as its
+       * effect. */
       var types = [];
-      (Array.isArray(dexVariant(record, 'types')) ? dexVariant(record, 'types') : []).forEach(function (t) {
+      (Array.isArray(entry.types) ? entry.types : []).forEach(function (t) {
         if (typeof t === 'string' && types.indexOf(t) === -1) types.push(t);
       });
 
       var html = '<section class="section" id="dex-species">';
       html += '<a class="dex-back" href="#dex-overview">\u2190 Back to the dex</a>';
-      html += '<article class="dex-species" id="' + ROGUE.esc(ROGUE.recId('pokedex', record.id)) + '">';
+      /* the article's id IS the entry key's anchor (D1) — the same string as
+       * the tile href, `data-dex-entry` and `state.selection`, so the deep
+       * link, the scroll target and the selection can never disagree */
+      html += '<article class="dex-species" id="' + ROGUE.esc(ROGUE.recId('pokedex', entry.key)) + '">';
 
       html +=
         '<div class="dex-species__head">' +
@@ -2278,7 +2498,7 @@
          * texture-failure fallback layer; the box geometry is unchanged,
          * so the canvas (when present) occupies the exact same box */
         '<div class="dex-viewer">' +
-        '<img class="dex-species__sprite" src="' + ROGUE.esc(spriteSrc(record)) + '" alt="' + ROGUE.esc(name) + '" width="128" height="128">' +
+        '<img class="dex-species__sprite" src="' + ROGUE.esc(entry.spriteSrc) + '" alt="' + ROGUE.esc(name) + '" width="128" height="128">' +
         '</div>' +
         '<div class="dex-species__id">' +
         '<h2>' + ROGUE.esc(name) + '</h2>' +
@@ -2291,7 +2511,7 @@
       /* The prev/next strip (issue #86) sits directly under the head,
        * so the neighbouring species are reachable without scrolling
        * back to the grid or the page top. */
-      html += dexNavHtml(record);
+      html += dexNavHtml(entry);
 
       /* The detail's OWN .section-nav strip (reopened #98 — the owner
        * had to scroll through up to 292 move rows to see a species'
@@ -2304,10 +2524,10 @@
        * renders, degenerate chart included). The jump is
        * bindDetailNav's ONE delegated click listener (scrollIntoView,
        * no behavior arg — the CSS-gated motion) — the hash is NEVER
-       * written (the detail's hash contract is #rec-pokedex-<id>; any
-       * other hash would drop back to the overview). A child of the
+       * written (the detail's hash contract is #rec-pokedex-<entryKey>;
+       * any other hash would drop back to the overview). A child of the
        * article → sticky across the whole detail. */
-      var evoField = evoHtml(record);
+      var evoField = evoHtml(entry);
       var detailNavItems = [
         { id: 'dex-f-matchups', label: MATCH_COPY.label, target: 'dex-f-matchups' },
         { id: 'dex-f-stats', label: 'Base stats', target: 'dex-f-stats' },
@@ -2330,13 +2550,14 @@
        * in an overview section that is hidden the moment one opens a
        * species. Static — no event binding (only the lens's type buttons
        * are interactive), and the strip's first chip jumps to it. */
-      html += fieldBlock(MATCH_COPY.label, speciesMatchHtml(record), 'dex-f-matchups');
+      html += fieldBlock(MATCH_COPY.label, speciesMatchHtml(entry), 'dex-f-matchups');
       html += fieldBlock('Base stats', '<div class="dex-stats">' + statRowsHtml(stats) + '</div>', 'dex-f-stats');
       /* the issue-#100 stat radar (PR 4b) — under the stat bars, per
-       * the plan: the 6-axis spider of this entry's (version-scoped)
-       * stats, with the compare typeahead (issue #110) */
-      html += radarHtml(record);
-      html += fieldBlock('Details', '<div class="dex-meta">' + metaHtml(record) + '</div>');
+       * the plan: the 6-axis spider of this ENTRY's stats (D4 — the same
+       * read as the bars above it), with the compare typeahead
+       * (issue #110, species-keyed) */
+      html += radarHtml(entry);
+      html += fieldBlock('Details', '<div class="dex-meta">' + metaHtml(entry) + '</div>');
       if (description) html += '<p class="dex-desc">' + ROGUE.esc(description) + '</p>';
       html += fieldBlock('Abilities', abilitiesHtml(abilities), 'dex-f-abilities');
       html += evoField;
@@ -2383,14 +2604,16 @@
        * (its tile is about to go away). */
       hideTip();
       entries = buildEntries();
+      /* indexEntries() MUST stay before selectedEntry() — the selection
+       * resolves through the index and nothing else (D2) */
       indexEntries();
-      var selected = selectedRecord();
+      var selected = selectedEntry();
       var title = ((site.pages || {}).pokedex || {}).title || 'Pokédex';
 
       var html = '<h1>' + ROGUE.esc(title) + '</h1>';
       html += '<div id="dex-overview"' + (selected ? ' hidden' : '') + '>';
       /* Grid-first (issue #86): the dex is the first thing on the page
-       * — the browse section (bar + grid) leads and the four prose
+       * — the browse section (bar + grid) leads and the five prose
        * blocks follow (their ids stay intact, so the search palette's
        * same-page Enter still scrolls to them). */
       html += browseSection();
@@ -2431,7 +2654,11 @@
        * the current count line and grid page immediately. */
       updateBrowse();
       if (selected) {
-        var panel = document.getElementById(ROGUE.recId('pokedex', selected.id));
+        /* the ENTRY's own anchor (D1) — the same key the tile linked and
+         * the hash carried, so the scroll target can never be a different
+         * entry's article. getElementById, never a CSS selector: a form key
+         * contains `~`, a combinator (ROGUE.formKey's docblock). */
+        var panel = document.getElementById(ROGUE.recId('pokedex', selected.key));
         if (panel) {
           /* the form-sprite fallback (DESIGN.md §6): the extractor
            * gates every form file's presence, but a sprite that is
@@ -2800,7 +3027,7 @@
      * pins at, just under the bar; plus
      * --dex-section-clear = header + the bar + the strip's rendered
      * offsetHeight + 16px — the scroll-margin-top the overview's
-     * sections (the #dex-browse section + the four prose blocks) use
+     * sections (the #dex-browse section + the five prose blocks) use
      * so hash-navigated targets land BELOW the sticky header AND the
      * sticky bar AND the strip. The bar's height varies with the
      * viewport (the 10
@@ -2868,7 +3095,7 @@
      * scroll-behavior is CSS-gated (base.css — smooth under
      * no-preference, forced auto under reduce), the jump is
      * reduced-motion-safe by construction, and the URL hash is NEVER
-     * written (the detail's contract is #rec-pokedex-<id>; any other
+     * written (the detail's contract is #rec-pokedex-<entryKey>; any other
      * hash would drop the page back to the overview). */
     function bindDetailNav() {
       var strip = document.querySelector('#dex-species .section-nav');

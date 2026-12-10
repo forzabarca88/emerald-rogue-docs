@@ -5,6 +5,7 @@
  * Exposes: ROGUE.esc(s), ROGUE.badgeClass(record), ROGUE.badge(record),
  * ROGUE.paragraphs(text), ROGUE.cards(records[, fileStem]),
  * ROGUE.simpleCard(record[, id]), ROGUE.recId(fileStem, recordId),
+ * ROGUE.formKey(recordId, formName),
  * ROGUE.table(records, columns), ROGUE.proseSections(prose),
  * ROGUE.section(id, eyebrow, heading, intro, body), ROGUE.chip(text),
  * ROGUE.typeChip(type),
@@ -38,11 +39,62 @@
    * is VERSION-INDEPENDENT — a Vanilla/EX re-render emits the same id for
    * the same record (a record that only exists in one build simply is not
    * rendered under the other). The search index (search-index.js) anchors
-   * its record entries at this same string — this helper is the single
-   * source of the scheme.
+   * its record entries at this same string.
+   *
+   * HALF ONE OF THE ANCHOR SCHEME — `formKey` below is half two, and the
+   * pair is one contract (issue #179 / PR 7 D1): this function builds the
+   * `rec-<stem>-…` anchor, `formKey` builds the key that goes INSIDE it.
+   * On the Pokédex page the second argument is an ENTRY key, not always a
+   * bare record id — `record.id` for a base entry, `ROGUE.formKey(record.id,
+   * form.name)` for a functional form — so a pokedex anchor is
+   * 'rec-pokedex-<entryKey>' either way. Every other page passes a record
+   * id and is untouched: no other data file carries forms.
    */
   ROGUE.recId = function (fileStem, recordId) {
     return 'rec-' + fileStem + '-' + recordId;
+  };
+
+  /**
+   * A FORM entry's key (issue #179 / PR 7 D1 + D3): the record id, a `~`
+   * separator, then the form's display name normalised — lowercase → every
+   * character outside [a-z0-9] becomes '-' → collapse runs of '-' → trim
+   * leading and trailing '-'. 'charizard' + 'Mega Charizard X' →
+   * 'charizard~mega-charizard-x'. The slug is [a-z0-9-], so it is URL-safe
+   * by construction and `~` is unreserved in a fragment (no %-encoding).
+   *
+   * THIS IS THE SINGLE SOURCE OF THE ENTRY-KEY SCHEME, and with recId above
+   * (the anchor scheme) the two halves are one contract: a base entry's key
+   * is its record id, a functional form's key is this, and every other
+   * identity string on the Pokédex page — the article's DOM id, the tile
+   * href, `data-dex-entry`, the entry index's map key, `state.selection`,
+   * the prev/next and evolution-cell hrefs — is that SAME string. Tests
+   * load this file into a node:vm sandbox to derive the expected keys rather
+   * than mirror the normalisation.
+   *
+   * Injectivity is a DATA invariant, not a property of this function: two
+   * forms of one record whose names normalise ALIKE (Ho-Oh / Ho Oh) would
+   * share one URL. It is pinned per record — non-empty and unique — by
+   * test/mega-roster.test.mjs, so a future collision fails loudly instead of
+   * silently repointing a link.
+   *
+   * ⚠️ HARD RULE: a form key contains `~`, which is a CSS COMBINATOR, so a
+   * form anchor is NEVER a valid CSS selector —
+   * '#rec-pokedex-charizard~mega-charizard-x' parses as a sibling
+   * combinator, and querySelector on it throws or matches nothing. EVERY
+   * lookup of a form entry is document.getElementById(key), in the page and
+   * in every test.
+   *
+   * Pure, dependency-free and total: any string in, any string out. An empty
+   * result (a name with no [a-z0-9] character at all) is a DATA fault the
+   * test guard catches, not a condition this function special-cases.
+   */
+  ROGUE.formKey = function (recordId, formName) {
+    var slug = String(formName)
+      .toLowerCase()
+      .replace(/[^a-z0-9]+/g, '-')
+      .replace(/-+/g, '-')
+      .replace(/^-|-$/g, '');
+    return recordId + '~' + slug;
   };
 
   /** Version badge CSS class for a record: badge--both | badge--ex | badge--vanilla. */

@@ -1,0 +1,76 @@
+{
+  "note": "FROZEN SNAPSHOTS of #dex-species outerHTML taken from the PRE-CHANGE tree (the commit before PR 7 landed), at 1280x800, for the byte-identity guard in test/ui/pokedex-form-detail.test.mjs (1b). They CANNOT be regenerated against the current tree: the pre-change code no longer exists here, and a capture taken now would compare the change against itself. Re-capturing is only meaningful against a tree at or before the PR 7 baseline. \"file\" is a BASENAME relative to this directory (the original sidecar carried absolute capture-machine paths).",
+  "capturedAt": "2026-12-09T12:15:42.931Z",
+  "viewport": {
+    "width": 1280,
+    "height": 800
+  },
+  "settle": "outerHTML identical for 4 consecutive polls 300ms apart AND >=2000ms since #dex-species article first seen; then re-read once and asserted unchanged",
+  "derivedVanillaBase": {
+    "id": "bulbasaur",
+    "name": "Bulbasaur",
+    "versions": [
+      "vanilla",
+      "ex"
+    ],
+    "functionalForms": 0,
+    "totalForms": 0
+  },
+  "captures": {
+    "charizard": {
+      "file": "charizard.dex-species.html",
+      "hash": "#rec-pokedex-charizard",
+      "version": "ex",
+      "bytes": 50004,
+      "articleId": "rec-pokedex-charizard",
+      "h2": "Charizard",
+      "countLine": "1296 entries · page 1 of 54",
+      "stableAcrossBackToBackReads": true,
+      "pageErrors": 0
+    },
+    "pikachu": {
+      "file": "pikachu.dex-species.html",
+      "hash": "#rec-pokedex-pikachu",
+      "version": "ex",
+      "bytes": 41727,
+      "articleId": "rec-pokedex-pikachu",
+      "h2": "Pikachu",
+      "countLine": "1296 entries · page 1 of 54",
+      "stableAcrossBackToBackReads": true,
+      "pageErrors": 0
+    },
+    "turtwig": {
+      "file": "turtwig.dex-species.html",
+      "hash": "#rec-pokedex-turtwig",
+      "version": "ex",
+      "bytes": 32695,
+      "articleId": "rec-pokedex-turtwig",
+      "h2": "Turtwig",
+      "countLine": "1296 entries · page 1 of 54",
+      "stableAcrossBackToBackReads": true,
+      "pageErrors": 0
+    },
+    "bulbasaur-ex": {
+      "file": "bulbasaur-ex.dex-species.html",
+      "hash": "#rec-pokedex-bulbasaur",
+      "version": "ex",
+      "bytes": 32214,
+      "articleId": "rec-pokedex-bulbasaur",
+      "h2": "Bulbasaur",
+      "countLine": "1296 entries · page 1 of 54",
+      "stableAcrossBackToBackReads": true,
+      "pageErrors": 0
+    },
+    "bulbasaur-vanilla": {
+      "file": "bulbasaur-vanilla.dex-species.html",
+      "hash": "#rec-pokedex-bulbasaur",
+      "version": "vanilla",
+      "bytes": 32673,
+      "articleId": "rec-pokedex-bulbasaur",
+      "h2": "Bulbasaur",
+      "countLine": "386 entries · page 1 of 17",
+      "stableAcrossBackToBackReads": true,
+      "pageErrors": 0
+    }
+  }
+}

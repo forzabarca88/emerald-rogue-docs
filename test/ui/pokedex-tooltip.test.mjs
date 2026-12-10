@@ -45,6 +45,18 @@
  * the page size) at load — never hardcoded from memory; the entry
  * mirror is the same one the forms suite pins (records in dex order,
  * base first, then the `functional: true` forms).
+ *
+ * ISSUE #179 / PR 7 — the entry KEY comes from the page's own renderer.
+ * This suite used to build its keys as `rec.id + '~' + <forms[] index>`,
+ * the pre-#179 grid key. The PR's plan listed this suite among the ones it
+ * would leave untouched; that claim is FALSE — D1 replaces the index scheme
+ * with `ROGUE.formKey(record.id, form.name)`, so the old selector
+ * `[data-dex-entry="venusaur~0"]` matches nothing. The suite's CONTENT
+ * assertions were always right (a form tile's tooltip shows the FORM's
+ * typing and stats); only the key derivation was stale. It now calls the real
+ * `ROGUE.formKey` through the shared `test/helpers/rogue-sandbox.mjs` loader —
+ * the same pattern the other suites use, and one fewer mirror of the key rule
+ * than before.
  */
 import { test, before, after } from 'node:test';
 import assert from 'node:assert/strict';
@@ -52,6 +64,7 @@ import { readFileSync } from 'node:fs';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { startServer, openPage, closeAll, resolvePlaywright, skipIfNoPlaywright } from './harness.mjs';
+import { loadRogue } from '../helpers/rogue-sandbox.mjs';
 
 const root = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..', '..');
 const site = JSON.parse(readFileSync(path.join(root, 'data', 'site.json'), 'utf8'));
@@ -61,6 +74,15 @@ const dex = JSON.parse(readFileSync(path.join(root, 'data', 'pokedex.json'), 'ut
 const records = Array.isArray(dex.records) ? dex.records : [];
 if (records.length === 0) throw new Error('data/pokedex.json: no records');
 
+/* --- the page's OWN entry-key renderer (node:vm over the real source) -----
+ * The ONE entry-key rule (issue #179 / PR 7 D1 + D3). The shared helper
+ * vm-loads the real `ROGUE.formKey` out of site/js/render.js — never
+ * re-typing the normalisation, and never the old `~<forms[] index>` guess —
+ * which is what keeps this suite honest about which tile a functional form
+ * actually owns. */
+const { formKey } = loadRogue();
+assert.equal(formKey('charizard', 'Mega Charizard X'), 'charizard~mega-charizard-x', 'the vm-loaded ROGUE.formKey applies D3’s normalisation');
+
 /* --- the entry-list mirror (site/js/pages/pokedex.js buildEntries) --------
  * Records in dex order, the base entry first, then its functional forms
  * in `forms`-array order; EX reads the record's top-level fields. */
@@ -69,10 +91,10 @@ const entries = [];
 for (const rec of exRecords) {
   const baseTypes = Array.isArray(rec.types) ? rec.types : [];
   entries.push({ key: rec.id, record: rec, form: null, name: rec.name, dexNum: rec.dexNum, types: baseTypes, stats: rec.stats });
-  (Array.isArray(rec.forms) ? rec.forms : []).forEach((f, i) => {
+  (Array.isArray(rec.forms) ? rec.forms : []).forEach((f) => {
     if (f && f.functional === true) {
       entries.push({
-        key: rec.id + '~' + i,
+        key: formKey(rec.id, f.name),
         record: rec,
         form: f,
         name: typeof f.name === 'string' ? f.name : '',
