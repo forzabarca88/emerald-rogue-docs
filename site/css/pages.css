@@ -2214,7 +2214,7 @@
 }
 
 /* Deep-link / search-Enter targets. The overview's sections (the
-   #dex-browse section + the four prose blocks below the grid) must
+   #dex-browse section + the five prose blocks below the grid) must
    land BELOW the sticky header PLUS the sticky .dex-browse bar PLUS
    the sticky .section-nav strip (issue #98): the bar's and strip's
    heights are viewport-dependent (the region chips wrap to extra rows
@@ -2257,7 +2257,7 @@
   display: none !important;
 }
 
-/* --- the four prose blocks (issue #84) -------------------------------------
+/* --- the five prose blocks (issue #84) ------------------------------------
    Each block's short 1–2 sentence text + its `list` facts as a
    scannable .dex-facts list (the mechanics .mech-list pattern — plain
    list, token spacing; the contract .chip is white-space: nowrap, so

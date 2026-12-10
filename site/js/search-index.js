@@ -538,9 +538,9 @@
     // pokeblock-anatomy, and one per non-berry category)
     items: { page: './items.html', self: true },
     quests: { page: './quests.html', self: true, map: { 'display-groups': '#quest-log' } },
-    // the pokedex page renders its four prose blocks via the page-local
+    // the pokedex page renders its five prose blocks via the page-local
     // proseBlockHtml (pages/pokedex.js) — each block keeps its own DOM id
-    // (the-dex, reading-entries, moves, sprite-provenance)
+    // (the-dex, reading-entries, moves, sprite-provenance, viability)
     pokedex: { page: './pokedex.html', self: true },
     routes: {
       page: './routes.html',
