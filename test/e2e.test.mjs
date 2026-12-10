@@ -19,14 +19,21 @@
  *     asserts every content page — index, gameplay, versions, quests, config,
  *     hub, safari, routes, pokedex, items, mechanics and the 404 fallback —
  *     returns 200 with its page-specific static marker strings (titles from
- *     data/site.json), that every one of the 12 pages wires in the search
- *     overlay scripts (search-index.js before search.js, both after main.js),
+ *     data/site.json), that the root serves the home page and an
+ *     extension-less /<id> serves the same bytes as /<id>.html with no
+ *     redirect while an unknown path 404s (the two URL rules GitHub Pages
+ *     already applies — issue #175, measured against production), that every
+ *     served page links its nav pages as clean href="./<id>" and carries no
+ *     href="./<id>.html" anywhere (the drift tripwire for the 12-shell link
+ *     rewrite — issue #175), that every one of the 12 pages wires in the
+ *     search overlay scripts (search-index.js before search.js, both after
+ *     main.js),
  *     that the served sitemap.xml is well-formed XML listing exactly the
- *     eleven nav pages with
- *     the site.json site.url base (no 404.html), that robots.txt allows all
- *     and references the sitemap, that every nav page's static og:title /
- *     og:description / og:url match its site.json `pages` entry (404.html
- *     carries none — it is not indexable), and that the internal design
+ *     eleven nav pages with the site.json site.url base in the CLEAN form
+ *     (no 404.html), that robots.txt allows all and references the sitemap,
+ *     that every nav page's static og:title / og:description / og:url match
+ *     its site.json `pages` entry (og:url in the CLEAN form — issue #175
+ *     D-D) (404.html carries none — it is not indexable), and that the internal design
  *     contract site/css/DESIGN.md is NOT published (404), that the
  *     self-hosted font assets (site/fonts/ — issue #49) ship in dist and
  *     serve 200 while no page references the Google Fonts CDN, and that
@@ -659,6 +666,110 @@ test('served mechanics page returns 200 and contains its static markers', async 
   }
 });
 
+test('served clean URLs return 200 byte-identical to their .html twin and an unknown path 404s', async () => {
+  // ARRANGE — the URL forms GitHub Pages already serves, which the shared
+  // static server reproduces (test/helpers/static-server.mjs): both page ids
+  // come from data/site.json (nav[0] is the home page for the directory
+  // index, nav[1] a content page for the extension resolution), so no page
+  // name is mirrored here.
+  const site = JSON.parse(readFileSync(path.join(root, 'data', 'site.json'), 'utf8'));
+  const [homeId, pageId] = site.nav;
+  server = createStaticServer(distDir);
+  await new Promise((resolve) => server.listen(0, '127.0.0.1', resolve));
+  const base = `http://127.0.0.1:${server.address().port}`;
+
+  try {
+    // ACT
+    const [rootRes, homeRes, cleanRes, pageRes, missingRes] = await Promise.all([
+      fetch(`${base}/`),
+      fetch(`${base}/${homeId}.html`),
+      fetch(`${base}/${pageId}`),
+      fetch(`${base}/${pageId}.html`),
+      fetch(`${base}/zzzz`),
+    ]);
+    const [rootBody, homeBody, cleanBody, pageBody] = await Promise.all([
+      rootRes.text(),
+      homeRes.text(),
+      cleanRes.text(),
+      pageRes.text(),
+    ]);
+
+    // ASSERT — the root serves the home page, a clean URL serves its page
+    // directly (Pages has no redirect primitive, so the status must be 200
+    // and the response must not be a redirect), and an unknown path 404s
+    // with no catch-all
+    assert.equal(rootRes.status, 200, `GET / returned ${rootRes.status} (a directory must serve its index.html)`);
+    assert.equal(rootBody, homeBody, `GET / must serve the same bytes as GET /${homeId}.html`);
+    assert.equal(cleanRes.status, 200, `GET /${pageId} returned ${cleanRes.status} (a clean URL must serve its page)`);
+    assert.equal(cleanRes.redirected, false, `GET /${pageId} must be answered directly — a redirect is not what Pages does`);
+    assert.equal(cleanBody, pageBody, `GET /${pageId} must be byte-identical to GET /${pageId}.html`);
+    assert.equal(missingRes.status, 404, `GET /zzzz returned ${missingRes.status} (an unknown path must 404)`);
+  } finally {
+    await new Promise((resolve) => server.close(resolve));
+    server = undefined;
+  }
+});
+
+test('every served page links its nav pages as clean ./<id> hrefs and never as .html page links', async () => {
+  // ARRANGE — the shipped markup of every shell, read over HTTP so this is
+  // the DRIFT TRIPWIRE for the clean-URL rewrite (issue #175): 12 shells x
+  // 11 nav links is far too many hand edits for review to catch a forgotten
+  // one. DEFENCE IN DEPTH, NOT A SHELL-INTEGRITY GUARD — what this proves is
+  // only "no `.html` page link survives anywhere" plus "each nav page links
+  // itself cleanly"; a shell that lost nav links altogether still passes it
+  // (measured: deleting 10 of the 11 static nav links from hub.html leaves
+  // this file 29/29 green, while test/ui/responsive.test.mjs fails by name on
+  // "the static nav must carry exactly the eleven sections"). The ids and the
+  // link form come from data/site.json; nothing is mirrored.
+  const site = JSON.parse(readFileSync(path.join(root, 'data', 'site.json'), 'utf8'));
+  server = createStaticServer(distDir);
+  await new Promise((resolve) => server.listen(0, '127.0.0.1', resolve));
+  const base = `http://127.0.0.1:${server.address().port}`;
+
+  try {
+    // ACT + ASSERT — each of the eleven nav pages, fetched at its CLEAN URL
+    // (the same bytes as its .html twin — pinned by the test above): it
+    // links itself cleanly, and no shell link anywhere is in .html form
+    for (const id of site.nav) {
+      const res = await fetch(`${base}/${id}`);
+      assert.equal(res.status, 200, `GET /${id} returned ${res.status}`);
+      const body = await res.text();
+      // the defect check first: when a shell has been left behind, the
+      // message names the offending href rather than only the missing one
+      for (const other of site.nav) {
+        assert.ok(
+          !body.includes(`href="./${other}.html"`),
+          `/${id} still links the ${other} page in .html form (href="./${other}.html") — a shell left behind by the clean-URL rewrite (issue #175)`
+        );
+      }
+      assert.ok(
+        body.includes(`href="./${id}"`),
+        `/${id} must link itself as the clean href="./${id}" (issue #175 D-A); the served markup has no such link`
+      );
+    }
+
+    // ASSERT — 404.html keeps its NAME (Pages requires it at the artifact
+    // root, and it is not a nav page), but a 404 must never send a visitor
+    // back into .html space, so its outbound links are clean too
+    const notFound = await fetch(`${base}/404.html`);
+    assert.equal(notFound.status, 200, `GET /404.html returned ${notFound.status}`);
+    const notFoundBody = await notFound.text();
+    assert.ok(
+      notFoundBody.includes(`href="./${site.nav[0]}"`),
+      `404.html must link home as the clean href="./${site.nav[0]}" (issue #175 D-C)`
+    );
+    for (const other of site.nav) {
+      assert.ok(
+        !notFoundBody.includes(`href="./${other}.html"`),
+        `404.html still links the ${other} page in .html form (href="./${other}.html") — a shell left behind by the clean-URL rewrite (issue #175 D-C)`
+      );
+    }
+  } finally {
+    await new Promise((resolve) => server.close(resolve));
+    server = undefined;
+  }
+});
+
 test('served sitemap.xml is well-formed and lists every nav page with the site.json base URL', async () => {
   // ARRANGE
   const site = JSON.parse(readFileSync(path.join(root, 'data', 'site.json'), 'utf8'));
@@ -693,10 +804,14 @@ test('served sitemap.xml is well-formed and lists every nav page with the site.j
       site.nav.length,
       `sitemap.xml must close exactly one </url> per nav page (found ${body.split('</url>').length - 1}, expected ${site.nav.length})`
     );
+    // REVERSED PIN (issue #175 D-D): the declared URL is the clean URL —
+    // the sitemap is the highest-traffic path, so leaving it on .html
+    // would defeat the issue. build.mjs emits it (scripts/build.mjs's
+    // nav-page url), so this pin and that one line must move together
     for (const id of site.nav) {
       assert.ok(
-        body.includes(`<loc>${base}/${id}.html</loc>`),
-        `sitemap.xml is missing <loc>${base}/${id}.html</loc>`
+        body.includes(`<loc>${base}/${id}</loc>`),
+        `sitemap.xml is missing <loc>${base}/${id}</loc> (the declared URL is the clean form, issue #175 D-D)`
       );
     }
     assert.ok(!body.includes('404.html'), 'sitemap.xml must not list the 404 fallback');
@@ -763,9 +878,14 @@ test('every served nav page exposes og:title/og:description/og:url matching its 
         body.includes(`<meta property="og:description" content="${esc(page.description)}">`),
         `${id}.html og:description must match its site.json pages entry`
       );
+      // REVERSED PIN (issue #175 D-D): og:url declares the CLEAN URL, so
+      // the declared canonical form and the link form agree. Nothing in
+      // the build validates these 11 tags (grep -c "og:url"
+      // scripts/build.mjs → 0 — measured by PR 8 T0), so THIS pin is the
+      // only enforcement they have
       assert.ok(
-        body.includes(`<meta property="og:url" content="${base}/${id}.html">`),
-        `${id}.html og:url must be the absolute URL under the site.json base`
+        body.includes(`<meta property="og:url" content="${base}/${id}">`),
+        `${id}.html og:url must be the clean absolute URL under the site.json base (${base}/${id}), issue #175 D-D`
       );
     }
 

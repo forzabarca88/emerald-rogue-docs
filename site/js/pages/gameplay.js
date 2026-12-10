@@ -29,7 +29,7 @@
 
     function guideLink(href, label) {
       return (
-        '<p class="loop__more"><a href="./' + ROGUE.esc(href) + '.html">' +
+        '<p class="loop__more"><a href="' + ROGUE.esc(ROGUE.pageHref(href)) + '">' +
         'Open the full ' + ROGUE.esc(label) + ' guide →</a></p>'
       );
     }

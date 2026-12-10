@@ -46,8 +46,13 @@
  *      in the active build's text is never labeled);
  *   5. keyboard: ArrowDown/ArrowUp move the active row (WRAP-AROUND, via
  *      aria-activedescendant + [data-active]); Enter navigates to
- *      entry.page + entry.anchor as a RELATIVE url (./quests.html#rec-…
- *      form — the per-card deep link, issue #45). Cross-page targets
+ *      entry.page + entry.anchor as a RELATIVE url (./quests#rec-… form —
+ *      the per-card deep link, issue #45, in the site's clean link form,
+ *      issue #175 D-A). SAME-page vs cross-page is decided by PAGE STEM
+ *      (pageStem below), so the decision is the same whether the address
+ *      bar reads /quests or /quests.html — back-compat is a requirement
+ *      here, not a courtesy, because already-shared links and old search
+ *      results arrive on the .html form. Cross-page targets
  *      additionally keep the active version (issue #122): the url gains
  *      ?version=<active>, so a one-time ?version= URL override does not
  *      drop when the target page loads — the stored preference stays
@@ -242,10 +247,37 @@
       return page && page.title ? page.title : stem || '\u2026';
     }
 
+    /**
+     * The PAGE STEM of a page reference — either side of navigate()'s
+     * comparison (issue #175 D-F): the last path segment, with a trailing
+     * `.html` removed, so './quests', 'quests', './quests.html' and
+     * '/quests.html' all read 'quests'. One helper for BOTH sides is the
+     * point: the index emits the clean form while old shared links and old
+     * search results still land on `.html`, so a literal comparison would
+     * send every same-page result down the cross-page branch on one of the
+     * two forms — no console error, a visible quality loss in the most-used
+     * search path.
+     *
+     * The leading `./` needs no strip of its own: `split('/').pop()` already
+     * drops it (measured — the two variants agree on every string over a
+     * `.`, `/` and page-id-letter alphabet up to length 7, 67,977,560 of
+     * them, so the redundant strip was removed rather than left in as
+     * documentation of a no-op).
+     *
+     * An empty/`/` reference reads 'index' (the root is the home page).
+     * Note this is NOT the same normalisation as pageLabel()'s, which
+     * keeps an empty stem as an ellipsis for display; the two are separate
+     * on purpose and only this one feeds the comparison.
+     */
+    function pageStem(pathLike) {
+      var s = String(pathLike || '').replace(/\.html$/, '');
+      var seg = s.split('/').pop() || '';
+      return seg || 'index';
+    }
+
     /** The current page's stem ('pokedex', 'quests', …; 'index' at home). */
     function currentPageStem() {
-      var p = String(window.location.pathname).split('/').filter(Boolean).pop() || '';
-      return p ? p.replace(/\.html$/, '') : 'index';
+      return pageStem(window.location.pathname);
     }
 
     /**
@@ -262,7 +294,7 @@
         return html + ' ' + ROGUE.esc(config.dexIncluded);
       }
       var dexTitle = pages[DEX_STEM] && pages[DEX_STEM].title ? pages[DEX_STEM].title : 'Pok\u00e9dex';
-      var link = '<a href="./' + DEX_STEM + '.html">' + ROGUE.esc(dexTitle) + '</a>';
+      var link = '<a href="' + ROGUE.esc(ROGUE.pageHref(DEX_STEM)) + '">' + ROGUE.esc(dexTitle) + '</a>';
       return html + ' ' + config.dexRoute.split('{dex}').map(ROGUE.esc).join(link);
     }
 
@@ -471,11 +503,10 @@
     }
 
     function navigate(result) {
-      var targetFile = String(result.page || '').replace(/^\.\//, '');
-      var segments = window.location.pathname.split('/');
-      var currentFile = segments.length ? segments[segments.length - 1] : '';
-      if (!currentFile) currentFile = 'index.html';
-      if (targetFile === currentFile) {
+      // PAGE STEMS on both sides (issue #175 D-F) — see pageStem: the
+      // comparison must hold on /quests AND /quests.html, because both URL
+      // forms are live
+      if (pageStem(result.page) === pageStem(window.location.pathname)) {
         // same page: scroll to the per-card anchor (issue #45) without a
         // reload or URL change; fall back to the containing section
         // anchor (re-render race / card hidden), else the page top —

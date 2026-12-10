@@ -73,13 +73,19 @@
         var p = pages[id];
         var cls = 'site-nav__link' + (id === active ? ' site-nav__link--active' : '');
         return (
-          '<a class="' + cls + '" href="./' + ROGUE.esc(id) + '.html"' +
+          '<a class="' + cls + '" href="' + ROGUE.esc(ROGUE.pageHref(id)) + '"' +
           (id === active ? ' aria-current="page"' : '') + '>' +
           ROGUE.esc(p.title) +
           '</a>'
         );
       })
       .join('');
+    /* The brand links the HOME page — data/site.json nav[0] (`index`), the
+     * page the root directory index serves (issue #175 D-A/D-B). No id
+     * literal here: scripts/build.mjs rejects a nav that is empty or names a
+     * page with no `pages` entry, so nav[0] is always defined in a built
+     * site, and the brand then rides the same one rule as the nav links. */
+    var homeId = nav[0];
     var brand = (site.site || {}).name || 'Rogue Docs';
 
     /* the trigger's accessible label (data/site.json search.label, with the
@@ -100,7 +106,7 @@
 
     header.innerHTML =
       '<div class="container site-header__inner">' +
-        '<a class="site-brand" href="./index.html">' + ROGUE.esc(brand) + '</a>' +
+        '<a class="site-brand" href="' + ROGUE.esc(ROGUE.pageHref(homeId)) + '">' + ROGUE.esc(brand) + '</a>' +
         '<nav class="site-nav" aria-label="Primary">' + links + '</nav>' +
         searchTrigger +
         '<div class="version-toggle" role="group" aria-label="Game version">' +

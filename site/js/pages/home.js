@@ -345,7 +345,7 @@
           .map(function (id) {
             var p = pages[id];
             return (
-              '<a class="card card--link" href="./' + ROGUE.esc(id) + '.html">' +
+              '<a class="card card--link" href="' + ROGUE.esc(ROGUE.pageHref(id)) + '">' +
               '<h3 class="card__title">' + ROGUE.esc(p.title) + '</h3>' +
               '<p class="card__desc">' + ROGUE.esc(p.description || '') + '</p>' +
               '</a>'

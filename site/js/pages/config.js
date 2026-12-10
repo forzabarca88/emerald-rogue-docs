@@ -369,7 +369,7 @@
 
       var mechanicsLabel = (pages.mechanics || {}).title || 'Mechanics';
       body +=
-        '<p class="config__more"><a href="./mechanics.html">Open the full ' +
+        '<p class="config__more"><a href="' + ROGUE.esc(ROGUE.pageHref('mechanics')) + '">Open the full ' +
         ROGUE.esc(mechanicsLabel) + ' guide →</a></p>';
 
       var intro = (Array.isArray(campaigns.prose) ? campaigns.prose : [])[0] || null;

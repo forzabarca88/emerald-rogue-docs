@@ -758,7 +758,7 @@
       html += '<div class="section__body">';
       if (p) html += ROGUE.paragraphs(p.text);
       html +=
-        '<p class="item-xlink">Charms &amp; Curses are documented on the <a href="./mechanics.html">' +
+        '<p class="item-xlink">Charms &amp; Curses are documented on the <a href="' + ROGUE.esc(ROGUE.pageHref('mechanics')) + '">' +
         ROGUE.esc((site.pages && site.pages.mechanics && site.pages.mechanics.title) || 'Mechanics') +
         ' page</a>.</p>';
       if (p && p.source) html += '<p class="item-prose__source">' + ROGUE.citeHtml(p.source) + '</p>';

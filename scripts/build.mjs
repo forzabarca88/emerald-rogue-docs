@@ -293,8 +293,9 @@ function xmlEscape(value) {
  * Validate the site.json config the SEO output needs and return
  * `{ base, pages }` where `pages` is the nav order mapped to
  * `{ id, title, description, url }` with each page's absolute URL
- * (`<base>/<id>.html`). Adds a named error instead of returning when the
- * config is missing or incomplete.
+ * (`<base>/<id>` — the clean form issue #175 D-D declares, matching the
+ * shells' `og:url` and the sitemap `<loc>`). Adds a named error instead of
+ * returning when the config is missing or incomplete.
  */
 function seoConfigFrom(siteData) {
   const ctx = 'data/site.json:';
@@ -336,7 +337,7 @@ function seoConfigFrom(siteData) {
     }
     if (!isNonEmptyString(page.title)) fail(`${ctx} pages.${id}.title must be a non-empty string`);
     if (!isNonEmptyString(page.description)) fail(`${ctx} pages.${id}.description must be a non-empty string`);
-    out.push({ id, title: page.title, description: page.description, url: `${base}/${id}.html` });
+    out.push({ id, title: page.title, description: page.description, url: `${base}/${id}` });
   }
   if (errors.length) return null;
   return { base, pages: out };
