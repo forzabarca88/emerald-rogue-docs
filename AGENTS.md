@@ -26,3 +26,7 @@
 ### Project Maintenance
 
 - [project-maintenance.md](project-maintenance.md) — the game-repo subject-matter expert notes (baseline, repo access, citation legend, data-file→game-code map, drift hotspots, maintenance workflow, hard rules) and the agent's GitHub access notes.
+
+### Decision Records
+
+- [docs/adr/README.md](docs/adr/README.md) — the ADR index: why the codebase is the way it is; each record is one consequential decision.
