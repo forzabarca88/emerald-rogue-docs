@@ -16,3 +16,7 @@ No npm dependencies to install — Node is the only requirement.
 ## How it works
 
 `data/*.json` is the single source of truth — every record carries a verified source citation pinned to the game-repo SHAs recorded in `scripts/verify/baseline.json`. `scripts/build.mjs` validates the data files and bundles them with the page shells from `site/` into `dist/`, which `.github/workflows/pages.yml` deploys to GitHub Pages. For deeper detail, see `AGENTS.md` and the data files themselves.
+
+## AI disclosure
+
+This project was primarily implemented with generative AI. Please review all code/content accordingly before use. Every game fact carries a source citation pinned to the game repo, so you can check any claim for yourself.

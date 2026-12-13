@@ -9,7 +9,7 @@
     "tagline": "A field guide to the Pokémon Emerald Rogue romhack",
     "url": "https://forzabarca88.github.io/emerald-rogue-docs",
     "footer": {
-      "text": "Pokémon Emerald Rogue is a fan-made Pokémon Emerald romhack. This is an independent AI generated guide based on its Github source code, and is not affiliated with the romhack's authors.",
+      "text": "Pokémon Emerald Rogue is a fan-made Pokémon Emerald romhack. This is an independent AI generated guide based on its Github source code, and is not affiliated with the romhack's authors. This project was primarily implemented with generative AI. Please review all code/content accordingly before use.",
       "source": "Game facts are cited per record to the pokeemerald-rogue source on its vanilla and expansion branches; worked examples and commentary are the guide's own, and are labelled as such."
     }
   },
