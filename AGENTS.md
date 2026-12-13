@@ -21,6 +21,14 @@ All content intended for users (such as `README.md`, as well as the footer for e
 
 This is a mandatory requirement.
 
+### Writing style
+
+- Don't use em-dashes as most humans would dislike them for the purposes of this project.
+- For prose, use a writing style which would be suitable for a video gaming magazine/guide/article.
+- **Don't** use heavy formal language, or a robotic flat tone. **Do** use a light, enthusiastic tone that is engaging to the reader.
+- Keep the writing suitable for a non-technical audience. Defer complex technical explanations to the actual source code by always ensuring complete and accurate citations.
+- **A picture paints a thousand words.** Anything which can be expressed visually **must** be expressed visually.
+
 ### Running commands
 
 - **Every bash command must be run with a timeout set.** Any command that could block (servers, browsers, network fetches, builds/tests) needs an explicit timeout — never run one bare. A command that hangs to its timeout is a bug in the command's teardown (e.g. a server handle never closed, a browser context left open): fix the teardown, keep the timeout as the backstop.
