@@ -115,7 +115,7 @@
   "hero": {
     "eyebrow": "Field guide · Pokémon Emerald romhack",
     "title": "Pokémon Emerald Rogue",
-    "subtitle": "A roguelite take on Pokémon Emerald: settle into your hub, then head out on a generated run and climb the boss ladder. The guide documents both builds — Vanilla (the gen 1–3 roster) and EX, the expansion build (gen 4–9 plus modern mechanics) — with their differences itemised on the Versions page. New here? Gameplay walks through a first run.",
+    "subtitle": "A roguelite take on Pokémon Emerald: settle into your hub, then head out on a generated run and climb the boss ladder. The guide documents both builds, Vanilla (the gen 1–3 roster) and EX, the expansion build (gen 4–9 plus modern mechanics), with their differences itemised on the Versions page. New here? Gameplay walks through a first run.",
     "stats": [
       { "value": "36", "label": "Routes" },
       { "value": "14", "label": "Bosses" },
@@ -127,7 +127,7 @@
     {
       "id": "about",
       "heading": "About these docs",
-      "text": "This is an independent, fan-made field guide to Pokémon Emerald Rogue — an AI-generated reference to the romhack, not affiliated with the romhack's authors. It covers the run loop, the hub, quests, configuration, the Safari Zone, the routes and the mechanics, for both documented builds: Vanilla and EX (the expansion). Game facts are cited per record to the pokeemerald-rogue source on its vanilla and expansion branches; worked examples and commentary are the guide's own, and are labelled as such. New to the game? Gameplay explains a first run; Quests lists the nine quest groups ('Starter Challenges' is currently empty in both builds); Versions compares the two builds."
+      "text": "This is an independent, fan-made field guide to Pokémon Emerald Rogue, an AI-generated reference to the romhack and not affiliated with the romhack's authors. It covers the run loop, the hub, quests, configuration, the Safari Zone, the routes and the mechanics, for both documented builds: Vanilla and EX (the expansion). Game facts are cited per record to the pokeemerald-rogue source on its vanilla and expansion branches; worked examples and commentary are the guide's own, and are labelled as such. New to the game? Gameplay explains a first run, Quests lists the nine quest groups ('Starter Challenges' is currently empty in both builds), and Versions compares the two builds."
     }
   ],
   "quickLinks": {

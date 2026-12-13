@@ -2,23 +2,23 @@
   "meta": {
     "id": "followmons",
     "title": "Overworld Followmons",
-    "description": "How wild Pokémon live in the overworld during a run: the six spawn slots, the spawn timers and placement rules, water and Safari Zone spawning, shiny sparkles, shiny odds, the lead Pokémon follower, encounter chains, and what happens when you catch one. The whole system is identical between Vanilla and EX — only the species available to spawn differs."
+    "description": "How wild Pokémon live in the overworld during a run: the six spawn slots, the spawn timers and placement rules, water and Safari Zone spawning, shiny sparkles, shiny odds, the lead Pokémon follower, encounter chains, and what happens when you catch one. The whole system is identical between Vanilla and EX; only the species available to spawn differs."
   },
   "prose": [
     {
       "id": "what-they-are",
       "heading": "Pokémon you can see before the battle",
-      "text": "During a run, wild Pokémon don't just appear out of tall grass when you walk — they are visible, wandering sprites in the overworld. Up to six of them can be on screen at once, each drawn from the current route's wild table at a random level (and, with a bit of luck, shiny). You choose which ones to engage: walk into one to battle it, or walk around it and keep going. This is the default mode; if you turn off the Visible Wild Pokémon setting you get classic random encounters while moving instead."
+      "text": "During a run, wild Pokémon don't just appear out of tall grass when you walk. They are visible, wandering sprites in the overworld. Up to six can be on screen at once, each drawn from the current route's wild table at a random level (and, with a bit of luck, shiny). You choose which ones to engage: walk into one to battle it, or walk around it and keep going. That's the default mode; turn off the Visible Wild Pokémon setting and you get classic random encounters while moving instead."
     },
     {
       "id": "how-they-spawn",
       "heading": "Spawning is paced, not constant",
-      "text": "Spawn slots refill on a countdown. When the screen is nearly empty, new Pokémon appear almost immediately; as the screen fills up, refills slow to a comfortable pace, and a Pokémon that you defeated takes longer to be replaced than one that simply wandered off. The game also refuses to spawn over the top of you — it picks a random tile a short distance away (a wider ring when you're surfing), skips elevation changes and bridges, and won't put one directly in front of you so it never seems to 'spawn in' as you run. In the Safari Zone the same follower slots are fed from your Safari pool instead of the route table."
+      "text": "Spawn slots refill on a countdown. When the screen is nearly empty, new Pokémon appear almost immediately; as it fills up, refills slow to a comfortable pace. A Pokémon you defeated takes longer to replace than one that simply wandered off. The game also refuses to spawn over the top of you. It picks a random tile a short distance away (a wider ring when you're surfing), skips elevation changes and bridges, and won't put one directly in front of you, so nothing seems to 'spawn in' as you run. In the Safari Zone the same follower slots are fed from your Safari pool instead of the route table."
     },
     {
       "id": "why-they-matter",
       "heading": "Catching is a rhythm game",
-      "text": "Because you can see exactly what is about to battle you, followmons turn catching into a deliberate activity: spot the species you want, let the screen fill, and work through the useful ones. Defeating consecutive wild Pokémon of the same species builds an encounter chain (the chain popups track the streak — see Encounter chains), shiny or 'unique' Pokémon trigger a special slow-motion battle intro, and a caught Pokémon is always healed to at least half health, cured of status, and rolled for IV adjustments from any Strength Charms or Curses you hold."
+      "text": "Because you can see exactly what is about to battle you, followmons turn catching into a deliberate activity: spot the species you want, let the screen fill, and work through the useful ones. Defeating consecutive wild Pokémon of the same species builds an encounter chain (the popups track the streak; see Encounter chains). Shiny or 'unique' Pokémon trigger a special slow-motion battle intro, and a caught Pokémon is always healed to at least half health, cured of status, and rolled for IV adjustments from any Strength Charms or Curses you hold."
     }
   ],
   "records": [
@@ -27,7 +27,7 @@
       "name": "Overworld wild spawns",
       "category": "followmon-mechanic",
       "versions": ["vanilla", "ex"],
-      "description": "During a run, each room with wild encounters has visible wandering Pokémon in the overworld instead of (or alongside) random-encounter grass. Each spawn is drawn from the current route's wild table — grass or water species at a random level, rolled at the run's shiny odds (see Shiny odds below) — and playing the run's legendary roamer cry if the spawned species happens to be it.",
+      "description": "During a run, each room with wild encounters has visible wandering Pokémon in the overworld instead of (or alongside) random-encounter grass. Each spawn is drawn from the current route's wild table: grass or water species at a random level, rolled at the run's shiny odds (see Shiny odds below). If the spawned species happens to be the run's legendary roamer, it plays the roamer cry.",
       "source": "src/rogue_followmon.c @vanilla L905-930 (Rogue_CreateWildMon from the route table, roamer cry) (identical @origin/expansion); src/rogue_controller.c @vanilla L8383-8400 / @origin/expansion L8374-8391 (spawns enabled while a run room has wild encounters)"
     },
     {
@@ -35,7 +35,7 @@
       "name": "Six spawn slots",
       "category": "followmon-mechanic",
       "versions": ["vanilla", "ex"],
-      "description": "At most six wild followmons can exist at once (plus the lead Pokémon follower, which uses a separate slot). The cap exists partly to limit palette usage and partly to avoid lag — if the map already has eight or more active object events, no new followmon will spawn until one leaves.",
+      "description": "At most six wild followmons can exist at once (plus the lead Pokémon follower, which uses a separate slot). The cap exists partly to limit palette usage and partly to avoid lag: if the map already has eight or more active object events, no new followmon will spawn until one leaves.",
       "source": "include/constants/rogue.h @vanilla L795-797 / @origin/expansion L797-799 (FOLLOWMON_MAX_SPAWN_SLOTS 6, FOLLOWMON_IDEAL_OBJECT_EVENT_COUNT 8); src/rogue_followmon.c @vanilla L842-855 (valid slot count), L894-898 (lag guard) (identical @origin/expansion)"
     },
     {
@@ -51,7 +51,7 @@
       "name": "Where they appear",
       "category": "followmon-mechanic",
       "versions": ["vanilla", "ex"],
-      "description": "A spawn tile is picked at random in a band around you (roughly ±7 tiles wide, ±4 tall) with three attempts per spawn. Tiles immediately in front of you are rejected — the excluded radius widens while surfing — as are elevation changes and multi-elevation tiles like bridges, so followmons never pop into existence mid-step or on awkward terrain.",
+      "description": "A spawn tile is picked at random in a band around you (roughly ±7 tiles wide, ±4 tall) with three attempts per spawn. Tiles immediately in front of you are rejected (the excluded radius widens while surfing), as are elevation changes and multi-elevation tiles like bridges. Followmons never pop into existence mid-step or on awkward terrain.",
       "source": "src/rogue_followmon.c @vanilla L950-1015 (TrySelectTile: tile range, facing-direction exclusion, elevation/bridge rejection) (identical @origin/expansion)"
     },
     {
@@ -75,7 +75,7 @@
       "name": "Shiny sparkles",
       "category": "followmon-mechanic",
       "versions": ["vanilla", "ex"],
-      "description": "Shiny followmons use their shiny sprite palettes and a sparkle animation so you can spot them in the overworld before the battle. The sparkle plays as soon as the spawn is on screen — except in the hub's Safari Zone tutorial layout and when wild Pokémon are disabled, where it waits until you're within a few tiles of the spawn.",
+      "description": "Shiny followmons use their shiny sprite palettes and a sparkle animation so you can spot them in the overworld before the battle. The sparkle plays as soon as the spawn is on screen, except in the hub's Safari Zone tutorial layout and when wild Pokémon are disabled: there it waits until you're within a few tiles of the spawn.",
       "source": "src/rogue_followmon.c @vanilla L207 (shiny offset in follow species id), L431-440 (shiny palettes), L1059-1076 (sparkle animation range: instant for wild spawns; within 4 tiles only in the Safari Zone tutorial layout or with wild mons disabled) (identical @origin/expansion)"
     },
     {
@@ -83,7 +83,7 @@
       "name": "Your lead Pokémon follows you",
       "category": "followmon-mechanic",
       "versions": ["vanilla", "ex"],
-      "description": "Separate from wild followmons, your lead Pokémon — the first usable mon in your party — walks with you in the overworld, as standard in the series. While you're riding, the ride Pokémon takes its place. The follower uses its own sprite slot and its own (possibly unique-mon) palette.",
+      "description": "Separate from wild followmons, your lead Pokémon (the first usable mon in your party) walks with you in the overworld, as is standard in the series. While you're riding, the ride Pokémon takes its place. The follower uses its own sprite slot and its own (possibly unique-mon) palette.",
       "source": "src/rogue_followmon.c @vanilla L472-495 (lead mon / ride mon selection), L509-519 (partner species for the follower object) (identical @origin/expansion)"
     },
     {
@@ -91,7 +91,7 @@
       "name": "Shiny odds",
       "category": "followmon-mechanic",
       "versions": ["vanilla", "ex"],
-      "description": "Every wild Pokémon is rolled for shiny the moment it is created, at whatever odds are active then. Ordinary encounters — the overworld spawns and the three starters — roll at 1/400, and the fixed rooms (the Legendary Encounter, the Wild Den and the Honey Tree) roll at 1/100, pre-rolled when your board is generated. An active Shiny Pokéblock halves the denominator — i.e. doubles the odds — to 1/200 for ordinary encounters and 1/50 for the fixed rooms; the Snag Curse makes wild shinies impossible while it is active. When the block must already be active depends on when the roll happens: overworld spawns read it at spawn time, but a fixed room's shiny state is locked at board generation, so feeding the pie later in a run does not re-roll dens, Honey Trees or Legendary rooms that are already on your path. Chasing a chain improves only the chain species' forced spawns, never ordinary encounters: from your fifth consecutive win over the species, its forced spawns roll with a denominator that falls linearly from 400 (200 with the block) down to a floor of 16 — best odds at the 48th consecutive win, the 24th with the block. Two cases outside these odds entirely: the run's legendary roamer keeps the shiny state of the mon it first rolled, so a shiny roamer stays shiny for every later roamer battle; and the Shiny Pie is deterministic, not a roll — if your Pokédex shows you've caught a shiny of the lead's species, feeding it a pie with a Shiny Pokéblock filling makes it shiny (an already-shiny lead never 'likes' the filling, so feeding it a Shiny Pie un-shinies it instead).",
+      "description": "Every wild Pokémon is rolled for shiny the moment it is created, at whatever odds are active then. Ordinary encounters (the overworld spawns and the three starters) roll at 1/400, and the fixed rooms (the Legendary Encounter, the Wild Den and the Honey Tree) roll at 1/100, pre-rolled when your board is generated. An active Shiny Pokéblock halves the denominator, doubling the odds, to 1/200 for ordinary encounters and 1/50 for the fixed rooms. The Snag Curse makes wild shinies impossible while it is active. Timing matters: overworld spawns read the block at spawn time, but a fixed room's shiny state is locked at board generation, so feeding the pie later in a run does not re-roll dens, Honey Trees or Legendary rooms already on your path. Chasing a chain improves only the chain species' forced spawns, never ordinary encounters. From your fifth consecutive win over the species, its forced spawns roll with a denominator that falls linearly from 400 (200 with the block) down to a floor of 16: best odds at the 48th consecutive win, the 24th with the block. Two cases sit outside these odds entirely. The run's legendary roamer keeps the shiny state of the mon it first rolled, so a shiny roamer stays shiny for every later roamer battle. And the Shiny Pie is deterministic, not a roll: if your Pokédex shows you've caught a shiny of the lead's species, feeding it a pie with a Shiny Pokéblock filling makes it shiny. An already-shiny lead never 'likes' the filling, so feeding it a Shiny Pie un-shinies it instead.",
       "source": "src/rogue_controller.c @vanilla L260-320 (Rogue_GetShinyOdds: base 400 dynamic / 100 static, denominator halved by the active Shiny Pokéblock, zeroed by the Snag Curse; Rogue_RollShinyState's roll; GetEncounterChainShinyOdds: base odds until four wins, then the denominator falls linearly from the dynamic base to 16, bottoming at the 48th win — the 24th with the block), L3178 (the three starters roll dynamic shiny), L7336 (the roamer latches the shiny state of its first battle mon), L8239-8253 (GetChainSpawnOdds / ForceChainSpeciesSpawn: the chain species forces its way in from the second win, the spawn odds rising to certain at nine), L8267-8359 (Rogue_CreateWildMon: ordinary wilds roll dynamic at spawn time, only forced chain-species spawns use the chain ramp, the roamer reuses its latched shiny state) / @origin/expansion L260-320, L3165, L7327, L8230-8244, L8258-8350; src/rogue_adventurepaths.c @vanilla L1028 (Legendary Encounter pre-rolls static shiny at board generation), L1048 (Wild Den), L1054 (Honey Tree) (identical @origin/expansion); src/rogue_script.c @vanilla L1460-1523 (Shiny Pie: gated on the species' caught-shiny Pokédex flag, a shiny lead never 'likes' the filling, and feeding it deterministically sets the lead's shiny state) (identical @origin/expansion)"
     },
     {
@@ -99,7 +99,7 @@
       "name": "Encounter chains",
       "category": "followmon-mechanic",
       "versions": ["vanilla", "ex"],
-      "description": "The chain counts consecutive wins against one species: each win advances it, catching anything resets it, and losing, drawing or fleeing the chain species breaks it (running from a different species leaves it alone). From your second win, the chain species starts forcing its way onto the route (a 1 in 8 chance, certain from the ninth win, while it is on the route's wild table). Once the chain reaches three, a green 'N Chain' popup confirms the streak, and if it breaks after running four or more, a red 'Broken Chain' popup names the species — a handy signal that you've been farming one area for a while. The chain's forced spawns also carry the improved shiny odds (see Shiny odds).",
+      "description": "The chain counts consecutive wins against one species: each win advances it, catching anything resets it, and losing, drawing or fleeing the chain species breaks it (running from a different species leaves it alone). From your second win, the chain species starts forcing its way onto the route (a 1 in 8 chance, certain from the ninth win, while it is on the route's wild table). Once the chain reaches three, a green 'N Chain' popup confirms the streak. If it breaks after running four or more, a red 'Broken Chain' popup names the species: a handy signal that you've been farming one area for a while. The chain's forced spawns also carry the improved shiny odds (see Shiny odds).",
       "source": "src/rogue_followmon.c @vanilla L327-346 (chain count per species: 'N Chain' popup at count ≥ 3, 'Broken Chain' popup when breaking at count > 3) (identical @origin/expansion); src/rogue_popup.c @vanilla L305-306 (popup texts) (identical @origin/expansion); src/rogue_controller.c @vanilla L6874-6911 (DidCompleteWildChain: only a win advances the chain; DidFailWildChain: catching anything ends it, and losing, drawing or fleeing the chain species does too), L7269-7275 (the chain updates at the end of every wild battle), L8239-8253 (from the second win the chain species forces its way in, spawn odds rising to certain at nine) / @origin/expansion L6865-6902, L7260-7266, L8230-8244"
     },
     {
@@ -107,7 +107,7 @@
       "name": "Important battles",
       "category": "followmon-mechanic",
       "versions": ["vanilla", "ex"],
-      "description": "A wild battle is flagged 'important' — getting the slow, cinematic battle intro — when the opponent is shiny or is one of your run's unique (custom-set) Pokémon, or when it is the Game Show's Electrode. Normal wild followmons use the standard fast intro.",
+      "description": "A wild battle is flagged 'important' (the slow, cinematic battle intro) when the opponent is shiny, is one of your run's unique (custom-set) Pokémon, or is the Game Show's Electrode. Normal wild followmons use the standard fast intro.",
       "source": "src/rogue_controller.c @vanilla L543-547 / @origin/expansion L543-547 (shiny or unique wilds treated as important battles)"
     },
     {
@@ -115,7 +115,7 @@
       "name": "Classic random encounters",
       "category": "followmon-mechanic",
       "versions": ["vanilla", "ex"],
-      "description": "If you turn off the Visible Wild Pokémon setting, runs use classic movement-based random encounters instead of overworld spawns — the followmon system is simply bypassed, and no wandering sprites appear during the run.",
+      "description": "If you turn off the Visible Wild Pokémon setting, runs use classic movement-based random encounters instead of overworld spawns. The followmon system is simply bypassed, and no wandering sprites appear during the run.",
       "source": "src/rogue_controller.c @vanilla L8373-8381 / @origin/expansion L8364-8372 (CONFIG_TOGGLE_OVERWORLD_MONS gates overworld spawning; the toggle is documented on the Configuration page)"
     },
     {

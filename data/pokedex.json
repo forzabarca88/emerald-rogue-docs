@@ -2,20 +2,20 @@
   "meta": {
     "id": "pokedex",
     "title": "Pokédex",
-    "description": "Every species in both builds — stats, types, evolutions, learnsets, dex-variant membership and Pokédex text — with the Vanilla build's differing values alongside the Expansion defaults.",
+    "description": "Every species in both builds: stats, types, evolutions, learnsets, dex-variant membership and Pokédex text, with the Vanilla build's differing values alongside the Expansion defaults.",
     "lazy": true
   },
   "prose": [
     {
       "id": "the-dex",
       "heading": "The dex",
-      "text": "This file holds 1025 species records — one per numbered species in the Expansion national dex (#1–#1025).",
+      "text": "This file holds 1025 species records, one per numbered species in the Expansion national dex (#1–#1025).",
       "list": [
         "1025 records = 386 shared + 639 EX-only",
         "1505 [SPECIES_X] initializers; the 540 dex-less forms ride in their base's forms list",
         "60 form groups get a synthesized base record",
         "25 legacy Unown letters are not records",
-        "7 dex variants in Vanilla / 37 in EX — the same 13 families, split per generation in EX",
+        "7 dex variants in Vanilla / 37 in EX: the same 13 families, split per generation in EX",
         "variant membership = the game's RoguePokedex_IsSpeciesAllowed rule"
       ],
       "source": "src/rogue_pokedex.c @vanilla; src/rogue_pokedex.c @origin/expansion; src/data/rogue_pokedex.h @vanilla; src/data/rogue_pokedex.h @origin/expansion; include/constants/rogue_pokedex.h @vanilla; include/constants/rogue_pokedex.h @origin/expansion"
@@ -23,31 +23,31 @@
     {
       "id": "reading-entries",
       "heading": "Reading an entry",
-      "text": "Top-level fields carry the Expansion (EX) values. The vanilla overlay holds only the fields that differ between the builds — an absent field means the two builds agree.",
+      "text": "Top-level fields carry the Expansion (EX) values. The vanilla overlay holds only the fields that differ between the builds: an absent field means the two builds agree.",
       "list": [
-        "forms are EX-only — the Vanilla overlay mirrors them as an empty list",
+        "forms are EX-only: the Vanilla overlay mirrors them as an empty list",
         "height/weight pre-formatted for display (dm/hg ÷ 10)",
         "description is null when a build has no Pokédex text (one case: Minior)",
-        "evo.evos = the branches the in-game Pokédex shows (the raw table rewritten by Rogue_ModifyEvolution — friendship evos become level 30, trades become Link Cable items, and per-species overrides rewrite the rest); evo.prev = the lowest-dex-number record whose evo.evos target this species",
-        "know-move evos are checked against the species' level-up profile (ModifyKnowMoveEvo): the branch becomes a level evo at max(38, the profile's level for that move) when the profile knows it — only a profile that LACKS the move takes the level-30 fallback, and only for plain EVO_MOVE",
-        "out of scope — Revised Mode: with the range-revision-mode setting active, GetBaseEvolution reads the per-species _revised profile evos instead of the species table (the site documents the default state)",
-        "out of scope — a run's restricted Pokédex variant blanks out-of-variant evo targets mid-run (the \"invalid evo\" check; it cannot fire in the documented out-of-run state)",
-        "out of scope — the Everstone evo curse blanks a mon's evos mid-run (Rogue_ModifyEvolution_ApplyCurses, applied by DisplayMonEvosText after each rewrite)",
-        "two/three-segment know-move evos whose profile LACKS the move keep their raw method — the in-game display switch has no case for them and falls to the TODO placeholder (\"EVO TEXT TODO\"); the site documents the intended method instead (both dunsparce branches know Hyper Drill, so they display as level evos)",
-        "X_MISC_INFO family stat blocks are expanded — values shown are final"
+        "evo.evos = the branches the in-game Pokédex shows (the raw table rewritten by Rogue_ModifyEvolution: friendship evos become level 30, trades become Link Cable items, and per-species overrides rewrite the rest); evo.prev = the lowest-dex-number record whose evo.evos target this species",
+        "know-move evos are checked against the species' level-up profile (ModifyKnowMoveEvo): the branch becomes a level evo at max(38, the profile's level for that move) when the profile knows it; only a profile that LACKS the move takes the level-30 fallback, and only for plain EVO_MOVE",
+        "out of scope: Revised Mode. With the range-revision-mode setting active, GetBaseEvolution reads the per-species _revised profile evos instead of the species table (the site documents the default state)",
+        "out of scope: a run's restricted Pokédex variant blanks out-of-variant evo targets mid-run (the \"invalid evo\" check; it cannot fire in the documented out-of-run state)",
+        "out of scope: the Everstone evo curse blanks a mon's evos mid-run (Rogue_ModifyEvolution_ApplyCurses, applied by DisplayMonEvosText after each rewrite)",
+        "two/three-segment know-move evos whose profile LACKS the move keep their raw method: the in-game display switch has no case for them and falls to the TODO placeholder (\"EVO TEXT TODO\"); the site documents the intended method instead (both dunsparce branches know Hyper Drill, so they display as level evos)",
+        "X_MISC_INFO family stat blocks are expanded; values shown are final"
       ],
       "source": "src/rogue_pokedex.c @vanilla L1877, L1884-2014 (DisplayMonEvosText: applies the evo curses, the method display switch + the TODO placeholder) (identical @origin/expansion); src/rogue_baked.c @vanilla L348-376 (ModifyKnowMoveEvo: the level-up profile's move VALUE == evo param, u16) (identical @origin/expansion); src/rogue_baked.c @vanilla L296-306 (GetBaseEvolution: Revised Mode swaps in the _revised profile evos) (identical @origin/expansion); src/rogue_baked.c @vanilla L512-520 (the \"invalid evo\" check: a run's restricted dex variant blanks out-of-variant targets) (identical @origin/expansion); src/rogue_baked.c @vanilla L732-749 (Rogue_ModifyEvolution_ApplyCurses: the Everstone evo curse) (identical @origin/expansion); src/rogue_pokedex.c @vanilla; src/rogue_pokedex.c @origin/expansion; src/data/pokemon/species_info.h @origin/expansion; src/data/pokemon/base_stats.h @vanilla; data/settings.json (site data)"
     },
     {
       "id": "moves",
       "heading": "Moves",
-      "text": "moves comes from each species' baked-in learnset profile — the JSON the game bakes into the Pokédex.",
+      "text": "moves comes from each species' baked-in learnset profile, the JSON the game bakes into the Pokédex.",
       "list": [
-        "levelUp = [move, level] — level 0 = learned on evolving",
+        "levelUp = [move, level]: level 0 = learned on evolving",
         "tm = the build's TM table (50) ∩ the species' levelUp/tutor moves",
-        "forms share the base species' profile — the game resolves the base form first",
+        "forms share the base species' profile: the game resolves the base form first",
         "the base profile, not the trainer-revised one",
-        "catalog — the move & ability reference behind the detail tables: every move’s type / power / accuracy / PP and in-game description, plus each ability’s description, per build (the top-level values are the Expansion build’s; catalog.vanilla holds only the entries that differ under Vanilla)"
+        "catalog: the move & ability reference behind the detail tables, with every move’s type / power / accuracy / PP and in-game description plus each ability’s description, per build (the top-level values are the Expansion build’s; catalog.vanilla holds only the entries that differ under Vanilla)"
       ],
       "source": "src/pokemon.c @vanilla; src/pokemon.c @origin/expansion; src/data/party_menu.h @vanilla; src/data/party_menu.h @origin/expansion; src/data/battle_moves.h @vanilla; src/data/battle_moves.h @origin/expansion; src/data/text/move_descriptions.h @vanilla; src/data/text/move_descriptions.h @origin/expansion; src/data/text/abilities.h @vanilla; src/data/text/abilities.h @origin/expansion"
     },
@@ -57,8 +57,8 @@
       "text": "Species art is committed under site/assets/pokemon/.",
       "list": [
         "a record's art is <id>.png (128×128 RGBA)",
-        "spriteEx — 385 species also ship <id>-ex.png, used under Expansion",
-        "structured forms that own their art carry form.sprite = <formEntryId> — their art ships as <formEntryId>.png (423 forms), through the same composite pipeline",
+        "spriteEx: 385 species also ship <id>-ex.png, used under Expansion",
+        "structured forms that own their art carry form.sprite = <formEntryId>; their art ships as <formEntryId>.png (423 forms), through the same composite pipeline",
         "palette-swap forms composite the base bitmap with the form palette (Arceus plates, Silvally, Genesect, Alcremie, Minior, …)",
         "base-identical forms and the one ternary-macro form (Silvally (Fairy)) use the base art",
         "the custom forms without their own art fall back to the base sprite",
@@ -69,15 +69,15 @@
     {
       "id": "viability",
       "heading": "Viability",
-      "text": "How a species holds up in a run, computed from this file alone — the typeChart, the records and the routes wild tables. Every formula below is exact, and the dex toolbar reads the same fields when it sorts or filters.",
+      "text": "How a species holds up in a run, computed from this file alone: the typeChart, the records and the routes wild tables. Every formula below is exact, and the dex toolbar reads the same fields when it sorts or filters.",
       "list": [
-        "typeChart — the build's damage-multiplier table: EX is a dense 20×20 matrix (20 types, Mystery and Stellar included); Vanilla is a flat triple list that becomes an 18×18 matrix (an unlisted pair is neutral); every multiplier is ×0, ×0.5, ×1 or ×2",
-        "offensive coverage (best-of-own-types, issue #150) — for each SINGLE defender type d: best(d) = the best of chart[t][d] over the species' own attack types t; a move is one type, so the strongest of its own-type moves decides and best(d) tops out at ×2 (the product rule let Bug + Grass on Psychic reach ×4); super coverage = the standard defenders with best(d) = 2, at-or-below-neutral = best(d) ≤ 1. A type-chart-only bound — it ignores learnable moves, STAB and dual-type defenders",
-        "zero-hit count (offense, not a defensive immunity) — the standard defender types that none of the species' own attack types hits (best(d) = 0); the standard defenders are the build's species types — 18 in EX (Fairy included), 17 in Vanilla (no Fairy) — since Mystery and Stellar are never defenders",
-        "role percentile — 100 × (species in the active dex strictly below the stat) ÷ (N − 1), N = the active dex size: physical = Atk, special = Sp. Atk, wall = HP + Def + Sp. Def, speed = Speed",
-        "wild hint overlap — the number of the 36 routes whose 3-type wild HINT table shares a type with the species (an overlap of the route hint tables, not encounter odds — the hint types are not guaranteed rosters; per build: the six Fairy-swap routes read their Vanilla wild types)",
-        "economy — catch rate (3–255; higher is easier to pocket, legendaries sit at 3) and base EXP straight from the record (the Vanilla overlay holds the differing values)",
-        "movepool depth — the count of distinct move types across the species' level-up/TM/tutor learnset, each move's type from the active build's catalog",
+        "typeChart: the build's damage-multiplier table. EX is a dense 20×20 matrix (20 types, Mystery and Stellar included); Vanilla is a flat triple list that becomes an 18×18 matrix (an unlisted pair is neutral); every multiplier is ×0, ×0.5, ×1 or ×2",
+        "offensive coverage (best-of-own-types, issue #150): for each SINGLE defender type d, best(d) = the best of chart[t][d] over the species' own attack types t. A move is one type, so the strongest of its own-type moves decides and best(d) tops out at ×2 (the product rule let Bug + Grass on Psychic reach ×4). Super coverage = the standard defenders with best(d) = 2; at-or-below-neutral = best(d) ≤ 1. A type-chart-only bound: it ignores learnable moves, STAB and dual-type defenders",
+        "zero-hit count (offense, not a defensive immunity): the standard defender types that none of the species' own attack types hits (best(d) = 0). The standard defenders are the build's species types: 18 in EX (Fairy included), 17 in Vanilla (no Fairy), since Mystery and Stellar are never defenders",
+        "role percentile: 100 × (species in the active dex strictly below the stat) ÷ (N − 1), N = the active dex size. Physical = Atk, special = Sp. Atk, wall = HP + Def + Sp. Def, speed = Speed",
+        "wild hint overlap: the number of the 36 routes whose 3-type wild HINT table shares a type with the species. An overlap of the route hint tables, not encounter odds (the hint types are not guaranteed rosters; per build: the six Fairy-swap routes read their Vanilla wild types)",
+        "economy: catch rate (3–255; higher is easier to pocket, legendaries sit at 3) and base EXP straight from the record (the Vanilla overlay holds the differing values)",
+        "movepool depth: the count of distinct move types across the species' level-up/TM/tutor learnset, each move's type from the active build's catalog",
         "the two charts differ on exactly two shared cells: Steel resists incoming Ghost and Dark moves (×0.5) in Vanilla and loses that resistance in EX (B_STEEL_RESISTANCES = GEN_LATEST)"
       ],
       "source": "src/battle_util.c @origin/expansion L1196-1230; src/battle_main.c @vanilla L329-443 (the metrics are computed from the site data at run time — typeChart, the records and data/routes.json)"

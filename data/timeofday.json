@@ -2,23 +2,23 @@
   "meta": {
     "id": "timeofday",
     "title": "Time of Day & Seasons",
-    "description": "The run has a live clock and a four-season year. Time is mostly atmospheric — it tints the world from dawn gold through day, sunset and night — but the season you're in shows on your status screen, changes the hub's music, and (in EX) determines which seasonal Pokémon can be found in the wild. The clock, seasons and all their behaviour are identical between the versions; only the seasonal species that EX adds are new."
+    "description": "The run has a live clock and a four-season year. Time is mostly atmosphere: it tints the world from dawn gold through day, sunset and night. The season you're in shows on your status screen, changes the hub's music, and (in EX) decides which seasonal species you can find in the wild. The clock and the seasons behave identically in both versions; only EX adds new seasonal species."
   },
   "prose": [
     {
       "id": "what-time-does",
       "heading": "Time sets the mood, not the rules",
-      "text": "The world clock drives the look of the world: the overworld and battle palettes smoothly blend through six keyframe tints — night, sunrise, daylight, sunset and back to night — as the minutes pass. It does not, however, change the route tables themselves — the same species are listed at any hour (in EX the clock does gate the time-of-day form of a few species, such as Lycanroc and Rockruff). What the clock and the season do change: the season stamp on your run's status screen, the hub's music, and — in EX — which seasonal or time-of-day forms of certain species can be found. Note that this is the world's day and night clock — it is separate from your run's play time, which runs in real time from the moment a run starts and is what the \"I am Speed\" quest measures."
+      "text": "The world clock sets the mood, not the rules. Overworld and battle palettes blend through six keyframe tints as the minutes pass: night, sunrise, daylight, sunset, and back to night. The route tables stay put. The same species wait at any hour, with one EX twist: the clock gates the time-of-day forms of a few species, Lycanroc and Rockruff among them. What the clock and season do change is all on display: the season stamp on your status screen, the hub's music, and in EX which seasonal forms you can find. One caution before you mix the two up: this is the world's day and night clock, not your run's play time. Play time counts real minutes from the moment a run starts, and the \"I am Speed\" quest measures that one."
     },
     {
       "id": "a-day-in-the-run",
       "heading": "A day goes by quickly",
-      "text": "The world clock is set to 10:00 once, when a new save is created — after that it simply keeps going from run to run, so a run picks up from whatever time the clock already shows. Every time you move between rooms the clock advances — one hour during an active run, a quarter hour in the hub — so how far a single run carries it depends on where you go. This is the world's day and night clock: it tints the world and keeps the day and season counts, and it is not the timer the \"I am Speed\" quest measures (that one counts your run's real play time from the moment the run starts). When the clock rolls past midnight, a day is counted; every two days the season advances, so a long campaign of runs takes you from spring through winter and around again."
+      "text": "The clock is set to 10:00 once, when you create a new save. After that it just keeps going, so every run picks up from whatever time it already shows. Moving between rooms winds it forward: one hour per room change during a run, a quarter hour in the hub. How far a single run carries the clock depends on where you go. When it rolls past midnight a day is counted, and every two days the season advances. Run enough adventures and you'll cycle from spring through winter and around again. Remember what this clock is for: it tints the world and keeps the day and season counts. It is not the timer the \"I am Speed\" quest measures; that one counts your run's real play time from the moment the run starts."
     },
     {
       "id": "waking-up",
       "heading": "Choose when you wake up",
-      "text": "The bed in your home sets the world clock directly. Lying down asks what time you'd like to wake up — Dawn, Day, Dusk or Night — and which season, so you choose the hub's clock and season before your next run. It does not touch your run's play time: that counter always starts fresh when the run itself starts. In multiplayer, the host's time and season are the ones everyone shares."
+      "text": "The bed in your home sets the world clock directly. Lying down asks what time you'd like to wake up (Dawn, Day, Dusk or Night) and which season, so you choose the hub's clock and season before your next run. It never touches your run's play time; that counter starts fresh every run. In multiplayer, everyone shares the host's time and season."
     }
   ],
   "records": [
@@ -43,7 +43,7 @@
       "name": "The world clock during a run",
       "category": "timeofday-mechanic",
       "versions": ["vanilla", "ex"],
-      "description": "The world clock is set to 10:00 once, when a new save is created (Rogue_OnNewGame — not at run start); after that runs continue from whatever time it already shows. Each room change during an active run adds one hour, so how far the clock moves over a run depends on where you go. When the clock wraps past 24:00 a new day is counted and the season day-counter advances. This day and night clock is separate from the run play time counter — reset when each run begins and what the \"I am Speed\" quest measures.",
+      "description": "The world clock is set to 10:00 once, when a new save is created (Rogue_OnNewGame, not at run start); after that runs continue from whatever time it already shows. Each room change during an active run adds one hour, so how far the clock moves over a run depends on where you go. When it wraps past 24:00 a new day is counted and the season day-counter advances. Keep it separate from the run play time counter: that one resets when each run begins, and the \"I am Speed\" quest measures it.",
       "source": "src/rogue_controller.c @vanilla L3328 (new game: RogueToD_SetTime(60 × 10) in Rogue_OnNewGame L3276-3361, not in BeginRogueRun), L4751-4752 (run play time: PlayTimeCounter_Reset + Start in BeginRogueRun L4638-4843), L5686-5688 (+60 min per warp while a run is active) / @origin/expansion L3315, L4742-4743, L5677-5679; src/rogue_timeofday.c @vanilla L152-165 (time set with 24h wrap and day counter increment) (identical @origin/expansion); src/rogue_quest.c @vanilla L1787-1792 (RunTimerLessThanMins reads the play-time counter) (identical @origin/expansion)"
     },
     {
@@ -59,7 +59,7 @@
       "name": "Waking up (time presets)",
       "category": "timeofday-mechanic",
       "versions": ["vanilla", "ex"],
-      "description": "The bed in your home asks 'What time would you like to wake up?' with four presets: Dawn (6:00), Day (8:00), Dusk (21:00) and Night (23:00). It then asks which season you'd like to wake up in, and the hub adopts both — your chosen clock time and season carry the hub forward until the next room changes drift it.",
+      "description": "The bed in your home asks 'What time would you like to wake up?' with four presets: Dawn (6:00), Day (8:00), Dusk (21:00) and Night (23:00). It then asks which season you'd like to wake up in, and the hub adopts both. Your chosen clock time and season carry the hub forward until the next room changes drift it.",
       "source": "data/maps/Rogue_Area_Home/scripts.pory @vanilla L400-430 (bed: time + season multichoice) (identical @origin/expansion); src/rogue_script.c @vanilla L1227-1241 (Rogue_SetTimeAndSeason) (identical @origin/expansion); src/rogue_timeofday.c @vanilla L214-235 (presets map to the 6:00/8:00/21:00/23:00 keyframes) (identical @origin/expansion)"
     },
     {

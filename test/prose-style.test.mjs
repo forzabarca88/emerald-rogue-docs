@@ -6,16 +6,20 @@
  * of the sweep's contract: the banned-phrase scan in test/e2e.test.mjs
  * owns the wrong-claim phrases, this owns the em-dash.
  *
- * The sweep runs as FOUR PRs over disjoint data-file groups (2/4 items,
+ * The sweep ran as FOUR PRs over disjoint data-file groups (2/4 items,
  * 3/4 config/routes/quests/settings/game-modes/campaigns, 4/4 the
- * remainder + home chrome), so the guard carries a PENDING list: every
- * not-yet-swept data file is skipped, and each later sweep PR removes its
- * own files from the list (red first, then green after the rewrite).
+ * remainder + home chrome), so the guard carried a PENDING list: every
+ * not-yet-swept data file was skipped, and each later sweep PR removed
+ * its own files from the list (red first, then green after the rewrite).
  * Sweep 1/4 swept data/adventure.json + data/hub.json and the hardcoded
  * gameplay.js captions; sweep 2/4 swept data/items.json; sweep 3/4 swept
  * data/routes.json + data/quests.json + data/settings.json +
  * data/game-modes.json + data/campaigns.json and extended the guard to
- * the structured prose-block sub-fields (see PROSE_TEXT_PATHS).
+ * the structured prose-block sub-fields (see PROSE_TEXT_PATHS); sweep
+ * 4/4 swept the remaining nine files + site.json's hero/about, draining
+ * PENDING to empty. The sweep is now complete site-wide: every data file
+ * is SWEPT, and the PENDING list stays in the guard (empty) so the
+ * two-way accounting below keeps any FUTURE data file honest.
  *
  * Scope of the scan, per swept file: the prose blocks (text, list items,
  * trailing, and the structured sub-fields the pages render: PROSE_TEXT_
@@ -41,26 +45,21 @@ const ROOT = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..');
 const DATA_DIR = path.join(ROOT, 'data');
 
 /**
- * The not-yet-swept data files (issue #197). Sweep 4/4 owns the whole
- * list below (charms, followmons, gameshow, pokedex, safari, site,
- * timeofday, unique-mons, versions; incl. site.json's hero/about).
- * A file listed here is never scanned.
+ * The not-yet-swept data files (issue #197). EMPTY since sweep 4/4:
+ * that PR swept the last nine files (charms, followmons, gameshow,
+ * pokedex, safari, site, timeofday, unique-mons, versions; incl.
+ * site.json's hero/about). A file listed here would be skipped by the
+ * scan below; the list stays (empty) so the accounting guard still
+ * rejects any NEW data file that is neither claimed here nor swept.
  */
-const PENDING = [
-  'charms.json',
-  'followmons.json',
-  'gameshow.json',
-  'pokedex.json',
-  'safari.json',
-  'site.json',
-  'timeofday.json',
-  'unique-mons.json',
-  'versions.json',
-];
+const PENDING = [];
 
 /**
- * The data files already swept by the #197 prose sweep (1/4: gameplay +
- * hub, 2/4: items, 3/4: routes/quests/settings/game-modes/campaigns).
+ * The data files swept by the #197 prose sweep: 1/4 adventure + hub,
+ * 2/4 items, 3/4 routes/quests/settings/game-modes/campaigns, 4/4 the
+ * remainder (charms, followmons, gameshow, pokedex, safari, site,
+ * timeofday, unique-mons, versions) + site.json's hero/about. All 17
+ * data files are covered; the sweep is complete site-wide.
  */
 const SWEPT = [
   'adventure.json',
@@ -71,6 +70,15 @@ const SWEPT = [
   'settings.json',
   'game-modes.json',
   'campaigns.json',
+  'charms.json',
+  'followmons.json',
+  'gameshow.json',
+  'pokedex.json',
+  'safari.json',
+  'site.json',
+  'timeofday.json',
+  'unique-mons.json',
+  'versions.json',
 ];
 
 /**
@@ -86,9 +94,8 @@ const SWEPT = [
  * (an object side of `differences`, say) carry no prose here and are
  * skipped. `source` is never a target: citations quote game code.
  * Sweep 3/4 fixed the settings notes, the game-modes rules and the
- * routes `differences`; sweep 4/4 owns the PENDING files whose records
- * still carry em-dashes in these fields (safari short/steps,
- * charms/gameshow differences, ...).
+ * routes `differences`; sweep 4/4 fixed the last of these fields in the
+ * swept files (safari short/steps, charms/gameshow differences, ...).
  */
 const RECORD_TEXT_PATHS = [
   'description',

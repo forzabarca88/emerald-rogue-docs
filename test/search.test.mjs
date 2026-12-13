@@ -766,8 +766,11 @@ test('the #31 structured diagram fields are searchable (trimmed-but-rendered tex
   //                          ladder.tiers[0].label (the ladder visual)
   //   "30 if shiny"          data/safari.json priority-eviction
   //                          score.terms[1].label (the chip equation)
-  //   "mid-run — releasing"  data/safari.json entry-released `short`
-  //                          (the entry-flow diagram essence)
+  //   "mid-run: releasing"   data/safari.json entry-released `short`
+  //                          (the entry-flow diagram essence; sweep 4 replaced the
+  //                          short's em-dash with a colon, and the full-query tiers
+  //                          match verbatim, so the query carries the colon the data
+  //                          now has)
   //   "spring"               data/hub.json time-weather-season
   //                          cycles.season.phases (the cycle strip)
   //   "hidden-route segments" data/adventure.json room-legendary
@@ -784,7 +787,7 @@ test('the #31 structured diagram fields are searchable (trimmed-but-rendered tex
   const structured = [
     { q: 'gym bosses', id: 'prose-settings-difficulty-scale', page: './config', total: 1 },
     { q: '30 if shiny', id: 'rec-safari-priority-eviction', page: './safari', total: 1 },
-    { q: 'mid-run \u2014 releasing', id: 'rec-safari-entry-released', page: './safari', total: 1 },
+    { q: 'mid-run: releasing', id: 'rec-safari-entry-released', page: './safari', total: 1 },
     { q: 'spring', id: 'prose-hub-time-weather-season', page: './hub', total: 18 },
     { q: 'hidden-route segments', id: 'rec-adventure-room-legendary', page: './gameplay', total: 1 },
     { q: 'odd badge', id: 'rec-adventure-room-honey-tree', page: './gameplay', total: 3 }
