@@ -147,11 +147,11 @@
  *                       its functional forms; the palette stays record-based),
  *                       first grid tile Rattata (#19, the first TM-86 learner
  *                       in dex order).
- *   "/" (a second press while open) — 100 index entries contain a "/"
- *                       (37 pre-items + the 63 item entries whose text
+ *   "/" (a second press while open) — 101 index entries contain a "/"
+ *                       (38 pre-items + the 63 item entries whose text
  *                       carries a "/") → the search.maxResults cap
  *                       (data/site.json: 30) applies (30 rows + the
- *                       moreResults overflow suffix, 70 more).
+ *                       moreResults overflow suffix, 71 more).
  *   "masteries"       — 135 index entries match under EX → the cap (30
  *                       rows + the moreResults overflow suffix, 105 more);
  *                       a narrow query ("the final run", 3 rows) keeps the
@@ -450,17 +450,20 @@ test('hub.html: "/" opens the palette, a second "/" types into it, Escape closes
 
     // second "/": the palette is already open → the key simply types into the
     // focused input (search.js: the shortcut does nothing special while open).
-    // 100 index entries contain a "/" (37 pre-items + the 63 item entries
+    // 101 index entries contain a "/" (38 pre-items + the 63 item entries
     // whose text carries a "/") → the maxResults cap, and the pre-cap
-    // total (100) exceeds the rows shown → the moreResults overflow suffix.
+    // total (101) exceeds the rows shown → the moreResults overflow suffix.
+    // (The 38th pre-items entry: the game-modes rule-application prose,
+    // whose eligibility fold carries the 'Challenge Inactive / Current
+    // Mode' popup name.)
     await page.keyboard.press('/');
     await page.waitForFunction(() => document.querySelector('.search-palette__input').value === '/', null, { timeout: SETTLE_TIMEOUT_MS });
-    await waitForCount(page, COUNT_OVERFLOW(MAX_RESULTS, 70, '/'), 'hub.html (second "/" — the capped result)');
+    await waitForCount(page, COUNT_OVERFLOW(MAX_RESULTS, 71, '/'), 'hub.html (second "/" — the capped result)');
     f = await page.evaluate(paletteFacts);
     assert.equal(f.open, true, 'a second "/" must not close the palette (it is not a toggle)');
     assert.equal(f.inputValue, '/', 'the second "/" is typed into the palette input');
-    assert.equal(f.rows.length, MAX_RESULTS, `the capped result shows exactly ${MAX_RESULTS} rows (data/site.json search.maxResults; 100 index entries contain a "/" — 37 pre-items + 63 item entries)`);
-    assert.ok(f.count.endsWith(MORE(70)), `the count line appends the site.json search.moreResults overflow copy (100 − ${MAX_RESULTS} = 70 more)`);
+    assert.equal(f.rows.length, MAX_RESULTS, `the capped result shows exactly ${MAX_RESULTS} rows (data/site.json search.maxResults; 101 index entries contain a "/" — 38 pre-items + 63 item entries)`);
+    assert.ok(f.count.endsWith(MORE(71)), `the count line appends the site.json search.moreResults overflow copy (101 − ${MAX_RESULTS} = 71 more)`);
 
     // Escape closes; reopening starts fresh (the query is reset)
     await page.keyboard.press('Escape');

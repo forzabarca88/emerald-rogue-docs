@@ -777,6 +777,11 @@ test('the #31 structured diagram fields are searchable (trimmed-but-rendered tex
   //                          modes[fast].text (the issue #196 mode chip —
   //                          after the #196 card rework no description
   //                          carries the phrase, only the chip does)
+  //   "challenge inactive"   data/game-modes.json rule-application
+  //                          eligibility.fixed[0].detail (the 'Challenge
+  //                          Inactive / Current Mode' popup name — the
+  //                          eligibility fold made it searchable; the
+  //                          block's own prose only says 'Quests Inactive')
   // "odd badge" is the exception, and after the issue #196 card rework
   // ALL THREE of its hits are placement-bar-sourced: the room
   // descriptions no longer spell out the parity weights ("15 on odd
@@ -790,6 +795,7 @@ test('the #31 structured diagram fields are searchable (trimmed-but-rendered tex
     { q: 'mid-run: releasing', id: 'rec-safari-entry-released', page: './safari', total: 1 },
     { q: 'spring', id: 'prose-hub-time-weather-season', page: './hub', total: 18 },
     { q: 'hidden-route segments', id: 'rec-adventure-room-legendary', page: './gameplay', total: 1 },
+    { q: 'challenge inactive', id: 'prose-game-modes-rule-application', page: './config', total: 1 },
     { q: 'odd badge', id: 'rec-adventure-room-honey-tree', page: './gameplay', total: 3 }
   ];
 

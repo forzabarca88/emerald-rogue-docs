@@ -407,6 +407,11 @@
    *             where-they-come-from sources; the pokedex four-block
    *             rewrite, issue #84: the pokedex page renders them as
    *             .dex-facts lists; the contract .chip is nowrap)
+   *   eligibility game-modes rule-application: the quest-eligibility
+   *             fixed/live lists (the label/detail rows config.js's
+   *             ruleApplicationBlock renders; the prose-style guard
+   *             has scanned them since sweep 3/4, this fold keeps the
+   *             guard and the index telling the same story)
    * Record fields (RECORD_STRUCTURED: the safari `legends-cave` record's
    * `steps` is already indexed by the safari extractor, so `steps` is
    * prose-only here):
@@ -421,7 +426,7 @@
    * ------------------------------------------------------------------ */
 
   /** Prose-block allow-list, in the order the parts are folded in. */
-  var PROSE_STRUCTURED = ['ladder', 'steps', 'cycles', 'roll', 'values', 'terrains', 'list'];
+  var PROSE_STRUCTURED = ['ladder', 'steps', 'cycles', 'roll', 'values', 'terrains', 'list', 'eligibility'];
 
   /** Record allow-list, in the order the parts are folded in. */
   var RECORD_STRUCTURED = ['short', 'score', 'eviction', 'placement', 'stack', 'modes'];
@@ -504,6 +509,24 @@
         if (mode && typeof mode === 'object') parts7 = parts7.concat(toParts(mode.mode), toParts(mode.text));
       }
       return parts7;
+    }
+    if (field === 'eligibility') {
+      // game-modes rule-application: the two quest-eligibility lists
+      // config.js's ruleApplicationBlock renders as label/detail rows
+      // (fixed when the run starts, then checked while the run is
+      // active), in the group order the page renders them in
+      if (typeof value !== 'object' || Array.isArray(value)) return [];
+      var parts8 = [];
+      var groups = ['fixed', 'live'];
+      for (var g = 0; g < groups.length; g++) {
+        var items = value[groups[g]];
+        if (!Array.isArray(items)) continue;
+        for (var n = 0; n < items.length; n++) {
+          var item = items[n];
+          if (item && typeof item === 'object') parts8 = parts8.concat(toParts(item.label), toParts(item.detail));
+        }
+      }
+      return parts8;
     }
     // 'steps', 'terrains', 'list', 'short', 'eviction': plain string (array) fields
     return toParts(value);
