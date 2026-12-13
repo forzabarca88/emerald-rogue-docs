@@ -300,6 +300,38 @@ async function browseFacts(page) {
   });
 }
 
+/** The in-view predicate shared by landCardInViewport (a bare function:
+ *  Playwright serialises it into the page). */
+const cardInViewport = (el) => {
+  const card = document.getElementById(el);
+  if (!card) return false;
+  const r = card.getBoundingClientRect();
+  return r.top >= 0 && r.top < window.innerHeight;
+};
+
+/** Land the deep-linked card IN VIEW before a pin reads it: the (e)/(f)
+ *  in-view wait (the search suite's waitForAnchorInViewport convention)
+ *  for the page's OWN re-page scroll, plus the stabilisation (n)'s
+ *  comment block documents for the re-render-then-scroll path: under a
+ *  loaded machine Chromium can drop or undo that scroll outright (a
+ *  full parallel run read "card top 7751.8 in a 800px viewport" with
+ *  the card never reaching the view, and a later run reproduced the
+ *  same drop as a never-in-view), so when the page's own scroll has
+ *  not landed, re-issue it (the measured one-line fix: "a SECOND
+ *  scrollIntoView() ... RESTORES it exactly", 12/12 runs) and wait
+ *  for THAT to land. Test-side only: under the suite's reduced motion
+ *  the re-issue is instant, and a second failure falls through to the
+ *  caller's assertion, which reports the card's actual position. */
+async function landCardInViewport(page, id) {
+  const wait = () => page.waitForFunction(cardInViewport, id, { timeout: SETTLE_TIMEOUT_MS });
+  try {
+    await wait();
+  } catch {
+    await page.evaluate((el) => document.getElementById(el)?.scrollIntoView(), id);
+    await wait().catch(() => {});
+  }
+}
+
 /** Click the pager's Next button (settle on the re-render). */
 async function nextPage(page) {
   await page.click('#items-next');
@@ -1178,7 +1210,21 @@ test('(n) items.html: the scope composes with the query, the query clears, and a
      * link from a fresh load lands inside ±0.7px on BOTH builds (8/8 each,
      * a pristine `git archive HEAD` build included), so what is disclosed
      * is a settle artefact of this test's own preamble, not a regression
-     * this PR introduces. */
+     * this PR introduces.
+     *
+     * Stabilised post-review (the fix this block measures): the pin
+     * below now LANDS the card in view before reading it
+     * (landCardInViewport): the (e)/(f) in-view wait, plus the second
+     * scrollIntoView this block documents, re-issued when the page's
+     * own scroll has not landed: under a loaded machine Chromium can
+     * drop or undo that scroll outright (a full parallel run read
+     * "card top 7751.8 in a 800px viewport" with the card never
+     * reaching the view, and a later run reproduced the same drop as a
+     * never-in-view). The page code stays untouched; the re-issue is
+     * test-side and instant under the suite's reduced motion. The
+     * contract stays the loose "the card is on screen" (the pixel-exact
+     * pin remains (e)'s). */
+    await landCardInViewport(page, 'rec-items-' + LIFE_ORB.id);
     const landed = await page.evaluate((id) => {
       const card = document.getElementById(id);
       const r = card.getBoundingClientRect();
@@ -1288,7 +1334,11 @@ test('(p) items.html#items-<category>: a record deep link out of the scope STRIP
     assert.equal(chips[0].pressed, 'true', 'the "All" reset is pressed again');
     assert.equal(chips.find((c) => c.target === RE_CAT).pressed, 'false', `the ${RE_CAT} chip is no longer pressed`);
 
-    /* ASSERT — the jump did its job: the record is on screen. */
+    /* ASSERT — the jump did its job: the record is on screen. The same
+     * landing as (n) (landCardInViewport): the pin reads the LANDED
+     * scroll, never a mid-flight or dropped one (the same
+     * timing-sensitive settle class under parallel load). */
+    await landCardInViewport(page, 'rec-items-' + LIFE_ORB.id);
     const landed = await page.evaluate((id) => {
       const card = document.getElementById(id);
       const r = card.getBoundingClientRect();
