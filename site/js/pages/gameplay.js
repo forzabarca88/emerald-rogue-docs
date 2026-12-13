@@ -393,8 +393,8 @@
           ROGUE.paragraphs(pathProse.text) +
             '<div class="path-diagram">' +
             boardSvg() +
-            '<p class="path-diagram__caption">One Classic segment — the board after your first badge, heading for Gym 2; every badge re-rolls a fresh one.</p>' +
-            '<p class="path-diagram__note">A lane with no marker is just empty sand — the path still runs through it. Only the boss is mandatory.</p>' +
+            '<p class="path-diagram__caption">One Classic segment: the board after your first badge, heading for Gym 2. Every badge re-rolls a fresh one.</p>' +
+            '<p class="path-diagram__note">A lane with no marker is just empty sand; the path still runs through it. Only the boss is mandatory.</p>' +
             '</div>'
         );
     }
@@ -414,14 +414,14 @@
       html +=
         ROGUE.section(
           'gp-placement',
-          'The run — placement',
+          'The run: placement',
           'How rooms are placed',
           "Routes fill every column by default; special rooms earn their spot via a one-time path roll, a competing placement weight, or a tiered badge chance. Bar length shows each room's value on its own scale: weights run 0 to 200 and rank rooms against each other when a slot is drawn (a relative priority, not a probability, so 200 is simply the highest weight around), while percentages run 0 to 100 and are the chance that room's roll succeeds (100% means the roll always lands, never that the slot is guaranteed). The mono labels carry the exact figures.",
           '<div class="placement">' +
             '<div class="placement__grid" aria-hidden="true">' +
             placementRecs.map(placementRow).join('') +
             '</div>' +
-            '<p class="placement__caption">At a glance only — the room cards below carry the full rules and citations.</p>' +
+            '<p class="placement__caption">At a glance only: the room cards below carry the full rules and citations.</p>' +
             '</div>'
         );
     }
@@ -432,7 +432,7 @@
     html +=
       ROGUE.section(
         'gp-rooms',
-        'The run — room types',
+        'The run: room types',
         'Room types',
         adventure.meta && adventure.meta.description,
         '<div class="grid">' + rooms.map(roomCard).join('') + '</div>' +
@@ -442,7 +442,7 @@
             : '') +
           '<div class="path-diagram rooms__den">' +
           denSegment +
-          '<p class="path-diagram__caption">Fast Path, hidden-route step: every leftover route in the segment becomes a wild den — that whole segment is den-hopping.</p>' +
+          '<p class="path-diagram__caption">Fast Path, hidden-route step: every leftover route in the segment becomes a wild den. That whole segment is den-hopping.</p>' +
           '</div>'
       );
 
@@ -471,7 +471,7 @@
       ladder += '</ol>';
       html += ROGUE.section(
         'gp-boss',
-        'The run — boss ladder',
+        'The run: boss ladder',
         ladderProse ? ladderProse.heading : 'The boss ladder',
         null,
         (ladderProse ? ROGUE.paragraphs(ladderProse.text) : '') + ladder

@@ -2,23 +2,23 @@
   "meta": {
     "id": "adventure",
     "title": "Adventure Paths & Bosses",
-    "description": "How every run's adventure path is generated: the 17 room types and the rules that decide which ones appear, and the boss ladder — eight gyms, four Elite Four, the Champion, and one final step we'll leave you to discover. The path generator is identical between Vanilla and EX — what differs is which species, trainers and legendaries can show up in the rooms."
+    "description": "How every run's adventure path is generated: the 17 room types and the rules that decide which ones appear, then the boss ladder of eight gyms, four Elite Four members, the Champion and one final step we'll leave you to discover. The path generator is identical between Vanilla and EX. What differs is which species, trainers and legendaries show up in the rooms."
   },
   "prose": [
     {
       "id": "how-the-path-works",
       "heading": "What a run looks like",
-      "text": "A run is a chain of short segments, one per badge. You leave the hub and a board rolls for you: a sand path of room markers — routes with type markers, a rest stop or two, the occasional wild den or special room, and the boss statue at the far right. You start on the left-hand start line, choose a lane at each fork, and talk to a room to preview it before entering. Rooms are optional — you can walk past any of them; only the boss is mandatory. Whatever room you finish in sends you back out to the board, and the boss you beat re-rolls the whole board for the next step on the ladder, segment by segment, until the ladder runs out.\n\nThe three modes change how long the segment is: Classic holds 3 room columns before the empty pre-boss split, Fast Path 4 (2 when routes are hidden, 3 at the Champion stage), and Gauntlet opens with 5 route columns on badge 0 — the column nearest the split is a full rest stop — then no room columns at all from badge 1 on, just the split and the boss. The layout is seeded from your run seed and badge count, so the same badge can still roll a different trail.\n\nThe board below is one Classic segment — the one rolled for Gym 2, right after your first badge. It follows the same rules the generator uses: three room columns of 1–3 lanes, the 2–3 lane split in front of the gym, and the empty-sand lane (a gap) that is just path with no room placed on it."
+      "text": "A run is a chain of short segments, one per badge. Leave the hub and the board rolls for you: a sand path of room markers, routes with type markers, a rest stop or two, the occasional wild den or special room, and the boss statue at the far right. You start on the left-hand start line, pick a lane at each fork, and talk to a room to preview it before entering. Rooms are optional. Walk past any of them; only the boss is mandatory. Finish a room and you're back on the board. Beat the boss and the whole board re-rolls for the next step on the ladder, segment by segment, until the ladder runs out.\n\nThe three modes change how long a segment runs: Classic holds 3 room columns before the empty pre-boss split, Fast Path 4 (2 when routes are hidden, 3 at the Champion stage), and Gauntlet opens with 5 route columns on badge 0, the column nearest the split a full rest stop, then no room columns at all from badge 1 on, just the split and the boss. The layout is seeded from your run seed and badge count, so the same badge can still roll a different trail.\n\nThe board below is one Classic segment, the one rolled for Gym 2 right after your first badge. It follows the generator's own rules: three room columns of 1–3 lanes, the 2–3 lane split in front of the gym, and the empty-sand lane (a gap), just path with no room placed on it."
     },
     {
       "id": "boss-ladder",
       "heading": "Climbing the ladder",
-      "text": "The ladder is a fixed sequence of stages, and the stage labels count the badges you have already earned when the fight begins — Badge 0 is your first gym, before you have earned anything — not the badges the fight awards. Which stage you reach is fixed by your badge count: the room at the end of the path is always the next one on the ladder, you can't skip ahead or fight a boss out of order, and each stage has its own arena — one shared gym arena for the eight gym stages, dedicated arenas for the Champion and the step after it, with the elite stages (badges 8–11) using the drawn elite's preferred arena. Who you fight is a separate roll: when your run starts, the game pre-draws one boss trainer per stage, and the Trainer Order option (Configuration page) decides which trainer classes are eligible at each stage — the cards below spell out the per-stage rules. Past the Champion there is one more step, best left for you to find in-game."
+      "text": "The ladder is a fixed sequence of stages. The labels count the badges you have already earned when the fight begins, not the badges it awards: Badge 0 is your first gym, before you have earned anything. Your badge count decides which stage you reach. The room at the end of the path is always the next one on the ladder, so you can't skip ahead or fight out of order.\n\nEvery stage has its own arena: the eight gym stages share one gym arena, the Champion and the step after it get dedicated arenas, and the elite stages (badges 8–11) use the drawn elite's preferred arena.\n\nWho you fight is a separate roll. When your run starts, the game pre-draws one boss trainer per stage, and the Trainer Order option (Configuration page) decides which trainer classes are eligible at each stage; the cards below spell out the per-stage rules. Past the Champion there is one more step, best left for you to find in-game."
     },
     {
       "id": "reading-the-rooms",
       "heading": "Reading the rooms",
-      "text": "Every room announces itself before you enter: 'It's a Mighty Trainer!', 'It's a Pokémon of Legends!', 'It's a Dark Deal…?', 'It's a Mysterious Shrine.' Only the boss at the end is mandatory — the run only advances once you've dealt with it."
+      "text": "Every room announces itself before you enter: 'It's a Mighty Trainer!', 'It's a Pokémon of Legends!', 'It's a Dark Deal…?', 'It's a Mysterious Shrine.' Only the boss at the end is mandatory: the run only advances once you've dealt with it."
     }
   ],
   "records": [
@@ -31,7 +31,7 @@
       "source": "include/constants/rogue.h @vanilla L241, L262-264 / @origin/expansion L241, L262-264 (ADVPATH_ROOM_ROUTE, sub-types); src/rogue_adventurepaths.c @vanilla L651-660 (routes pre-fill all columns) (identical @origin/expansion); src/rogue_controller.c @vanilla L9969-10005 (CalculateWildLevel: wild levels come from player level, never the sub-type) / @origin/expansion L9960-9996; src/rogue_trainers.c @vanilla L389-434 (Rogue_CalculateTrainerMonLvl: Calm = start, Average = midpoint, Tough = player − 5) (identical @origin/expansion); src/rogue_controller.c @vanilla L8029-8108, L10154-10175, L10251-10260, L5843-5863 (encounter counts, trainer spawn −20 on Calm, item drops 65/80/95, rarity −1/0/+1, weather 5/25/45) / @origin/expansion L8020-8099, L10145-10166, L10242-10251, L5834-5854; data/maps/Rogue_AdventurePaths/scripts.pory @vanilla L100-107 (Calm/Average/Tough preview text) (identical @origin/expansion)",
       "placement": {
         "kind": "fixed",
-        "note": "the default room — special encounters replace routes",
+        "note": "the default room; special encounters replace routes",
         "bars": [
           { "t": "every column" }
         ]
@@ -333,7 +333,7 @@
       "name": "Elite Four (Badges 8–11)",
       "category": "boss",
       "versions": ["vanilla", "ex"],
-      "description": "Badges 8 through 11 are Elite Four stages. Each stage is drawn when your run starts — Default order draws from all elite classes, Official locks each stage to its numbered class (Elite 1 at Badge 8 through Elite 4 at Badge 11), and Rainbow can pull any boss class in — from a pool of the regional Elite Four of your enabled regions plus the Rogue glitch-team elites (Kate, Erma, Raven and friends). The arena follows the drawn elite rather than the stage: each stage uses the drawn elite's preferred arena map, so the four stages do not guarantee four distinct arenas — though the gym room is never reused. Some elites carry a shiny ace Pokémon that differs between versions (see the Versions page).",
+      "description": "Badges 8 through 11 are Elite Four stages. Each stage is drawn when your run starts, from a pool of the regional Elite Four of your enabled regions plus the Rogue glitch-team elites (Kate, Erma, Raven and friends). Default order draws from all elite classes, Official locks each stage to its numbered class (Elite 1 at Badge 8 through Elite 4 at Badge 11), and Rainbow can pull any boss class in. The arena follows the drawn elite rather than the stage: each stage uses the drawn elite's preferred arena map, so the four stages do not guarantee four distinct arenas, though the gym room is never reused. Some elites carry a shiny ace Pokémon that differs between versions (see the Versions page).",
       "source": "include/constants/rogue.h @vanilla L381 / @origin/expansion L381 (ROGUE_ELITE_START_DIFFICULTY 8); src/rogue_adventurepaths.c @vanilla L1872-1875 (elite members use their preferred map) (identical @origin/expansion); src/data/rogue/trainers/rogue.json @vanilla L666, L790, L1121 (glitch elites KATE/ERMA/RAVEN with shiny aces), all regional trainer files (BOSS_ANY_ELITE pool) (identical @origin/expansion)"
     },
     {
@@ -341,7 +341,7 @@
       "name": "Champion (Badge 12)",
       "category": "boss",
       "versions": ["vanilla", "ex"],
-      "description": "Badge 12 is the Champion stage, fought in the dedicated Champion arena. Under Default and Official trainer orders the stage draws from the champion class, whose only member is Randoman — the same contest judge who hosts the Game Show — and his team is a six-Pokémon party the generator assembles with a soft bias toward unique types: a candidate whose type is already in the team simply gets no extra weight, so duplicate types can still appear. (Under Rainbow order any boss class can appear at this stage, and a certain late-game quest rearranges the final two stages — the Final Battle card points at the code.) It's the last battle you'd expect — what comes after is best left to the game.",
+      "description": "Badge 12 is the Champion stage, fought in the dedicated Champion arena. Under Default and Official trainer orders the stage draws from the champion class, whose only member is Randoman, the same contest judge who hosts the Game Show. His team is a six-Pokémon party the generator assembles with a soft bias toward unique types: a candidate whose type is already in the team simply gets no extra weight, so duplicate types can still appear. (Under Rainbow order any boss class can appear at this stage, and a certain late-game quest rearranges the final two stages; the Final Battle card points at the code.) It's the last battle you'd expect. What comes after is best left to the game.",
       "source": "src/data/rogue/trainers/rogue.json @vanilla L1511-1543 (RANDOMAN champ entry: 6-mon team, unique-type weight script, FINAL_BOSS_POKEBALL) (identical @origin/expansion); src/rogue_query_script.c @vanilla L322-327 (HasUniqueTypeInTeam), L409-415 (IncFavour: +1 weight only) (identical @origin/expansion); include/constants/rogue.h @vanilla L380 / @origin/expansion L380 (ROGUE_CHAMP_START_DIFFICULTY 12); src/rogue_adventurepaths.c @vanilla L1867-1871 (badge 12 uses the Champion boss room) (identical @origin/expansion)"
     },
     {
@@ -349,7 +349,7 @@
       "name": "Final Battle (Badge 13)",
       "category": "boss",
       "versions": ["vanilla", "ex"],
-      "description": "Badge 13 — the top of the ladder. Who you face here, and what the fight throws at you, are left as a surprise; the citation below points at the code if you'd rather peek.",
+      "description": "Badge 13 is the top of the ladder. Who you face here, and what the fight throws at you, are left as a surprise; the citation below points at the code if you'd rather peek.",
       "source": "include/constants/rogue.h @vanilla L379 (ROGUE_FINAL_CHAMP_DIFFICULTY 13), L394 (EX: FINAL_BOSS = Cherish) / L409 (Vanilla: Luxury) / @origin/expansion L379, L394, L409; src/rogue_adventurepaths.c @vanilla L1862-1866 (badge 13 uses the final boss room) (identical @origin/expansion); src/rogue_trainers.c @vanilla L1160-1167 (Rogue_ChooseRivalTrainerId: random draw from the enabled regions' rival pool) (identical @origin/expansion); src/data/rogue/trainers/<region>.json @vanilla (CLASS_RIVAL entries) (identical @origin/expansion)"
     },
     {
