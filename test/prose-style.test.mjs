@@ -10,15 +10,17 @@
  * 3/4 config/routes/quests/settings/game-modes/campaigns, 4/4 the
  * remainder + home chrome), so the guard carries a PENDING list: every
  * not-yet-swept data file is skipped, and each later sweep PR removes its
- * own files from the list (red first, then green after the rewrite). Sweep
- * 1/4 swept data/adventure.json + data/hub.json and the hardcoded
- * gameplay.js captions.
+ * own files from the list (red first, then green after the rewrite).
+ * Sweep 1/4 swept data/adventure.json + data/hub.json and the hardcoded
+ * gameplay.js captions; sweep 2/4 swept data/items.json.
  *
  * Scope of the scan, per swept file: the prose blocks (text, list items,
- * trailing), `meta.description`, every record `description` and every
- * rendered placement string (the note plus the bar value/condition
- * labels). Record `source` citations are EXCLUDED: they quote game code
- * and carry the repo's own typography. En-dashes are NOT flagged: ranges
+ * trailing), `meta.description` and the record's user-facing text fields
+ * (see RECORD_TEXT_PATHS: descriptions, the items one-line effects and
+ * interaction effects, the per-build `differences` notes, and the
+ * structured chip/bar/steps/label strings the pages render). Record
+ * `source` citations are EXCLUDED: they quote game code and carry the
+ * repo's own typography. En-dashes are NOT flagged: ranges
  * like "badges 0–5" and "1–3 lanes" are the repo's standard range
  * typography (test/room-types.test.mjs keeps them too); only the em-dash
  * (U+2014) and the horizontal bar (U+2015) are banned.
@@ -36,9 +38,9 @@ const DATA_DIR = path.join(ROOT, 'data');
 
 /**
  * The not-yet-swept data files (issue #197). Each later sweep PR removes
- * its group from this list: 2/4 items.json; 3/4 routes/quests/settings/
- * game-modes/campaigns; 4/4 the rest (incl. site.json's hero/about).
- * A file listed here is never scanned.
+ * its group from this list: 3/4 routes/quests/settings/game-modes/
+ * campaigns; 4/4 the rest (incl. site.json's hero/about). A file listed
+ * here is never scanned.
  */
 const PENDING = [
   'campaigns.json',
@@ -46,7 +48,6 @@ const PENDING = [
   'followmons.json',
   'game-modes.json',
   'gameshow.json',
-  'items.json',
   'pokedex.json',
   'quests.json',
   'routes.json',
@@ -58,8 +59,48 @@ const PENDING = [
   'versions.json',
 ];
 
-/** The data files already swept by the #197 prose sweep (1/4: gameplay + hub). */
-const SWEPT = ['adventure.json', 'hub.json'];
+/** The data files already swept by the #197 prose sweep (1/4: gameplay + hub, 2/4: items). */
+const SWEPT = ['adventure.json', 'hub.json', 'items.json'];
+
+/**
+ * The record text fields the guard scans, as dotted paths; a segment
+ * ending in `[]` means "every element of that array". This is the
+ * user-facing record text beyond the bare `description`: the items
+ * cards' one-line effect + interaction effects, the string-form
+ * per-build `differences` notes, the safari one-liners/steps, the
+ * settings note, the hub gate note, the game-modes rule steps, the
+ * adventure `modes` chips and `placement` bars (sweep 1/4), and the
+ * remaining structured fields the search index folds into record text
+ * (short/score/eviction/stack). Paths that resolve to a non-string
+ * (an object side of `differences`, say) carry no prose here and are
+ * skipped. `source` is never a target: citations quote game code.
+ * Sweeps 3/4 and 4/4 own the PENDING files whose records still carry
+ * em-dashes in these fields (safari short/steps, settings note,
+ * game-modes rules, routes/charms/gameshow differences, ...).
+ */
+const RECORD_TEXT_PATHS = [
+  'description',
+  'effect',
+  'short',
+  'note',
+  'gateNote',
+  'steps[]',
+  'rules[].label',
+  'rules[].detail',
+  'interactions[].effect',
+  'differences.vanilla',
+  'differences.ex',
+  'modes[].mode',
+  'modes[].text',
+  'placement.note',
+  'placement.bars[].t',
+  'placement.bars[].l',
+  'score.terms[].label',
+  'score.result',
+  'score.note',
+  'eviction[]',
+  'stack.unit',
+];
 
 const hasEmDash = (text) => /[\u2014\u2015]/.test(String(text ?? ''));
 
@@ -70,10 +111,35 @@ function dataFiles() {
 }
 
 /**
+ * Resolve one dotted record path (segments may end in `[]` to mean
+ * "every element") to the values it carries, in data order. An absent
+ * path simply yields nothing.
+ */
+function resolveTextPath(record, path) {
+  let values = [record];
+  for (const part of path.split('.')) {
+    const next = [];
+    const isArrayStep = part.endsWith('[]');
+    const key = isArrayStep ? part.slice(0, -2) : part;
+    for (const value of values) {
+      if (value === null || typeof value !== 'object') continue;
+      if (isArrayStep) {
+        const arr = key === '' ? value : value[key];
+        if (Array.isArray(arr)) next.push(...arr);
+      } else {
+        next.push(value[key]);
+      }
+    }
+    values = next;
+  }
+  return values;
+}
+
+/**
  * Every user-facing prose target of one data file: meta.description, the
- * prose blocks (text + list items + trailing), the record descriptions and
- * the rendered placement strings. `source` citations and record `name`
- * labels ("Gym Leaders (Badges 0–7)") are not swept prose and stay out.
+ * prose blocks (text + list items + trailing) and the record's text
+ * fields (RECORD_TEXT_PATHS). `source` citations and record `name` labels
+ * ("Gym Leaders (Badges 0–7)") are not swept prose and stay out.
  */
 function proseTargets(file, data) {
   const targets = [];
@@ -89,13 +155,10 @@ function proseTargets(file, data) {
     push(`${file} prose:${block.id} trailing`, block.trailing);
   }
   for (const record of Array.isArray(data.records) ? data.records : []) {
-    push(`${file} record:${record.id} description`, record.description);
-    if (record.placement && typeof record.placement === 'object') {
-      push(`${file} record:${record.id} placement.note`, record.placement.note);
-      const bars = Array.isArray(record.placement.bars) ? record.placement.bars : [];
-      bars.forEach((bar, i) => {
-        push(`${file} record:${record.id} placement.bars[${i}].t`, bar && bar.t);
-        push(`${file} record:${record.id} placement.bars[${i}].l`, bar && bar.l);
+    for (const field of RECORD_TEXT_PATHS) {
+      const values = resolveTextPath(record, field);
+      values.forEach((text, i) => {
+        push(values.length > 1 ? `${file} record:${record.id} ${field}[${i}]` : `${file} record:${record.id} ${field}`, text);
       });
     }
   }

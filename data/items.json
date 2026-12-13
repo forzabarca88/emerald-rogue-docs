@@ -2,91 +2,91 @@
  "meta": {
   "id": "items",
   "title": "Items",
-  "description": "Every item in the Emerald Rogue bag: what it does, what it interacts with, and how it differs between Vanilla and EX. Covers all ten categories — balls, consumables, training, held, field, evolution, move-items, rogue, berries and pokeblocks (charms/curses are owned by the mechanics page) — including the item×ability and item×item interaction matrix."
+  "description": "Every item in the Emerald Rogue bag: what it does, what it interacts with, and how it differs between Vanilla and EX. All ten categories are covered: balls, consumables, training, held, field, evolution, move-items, rogue, berries and pokeblocks, plus the item×ability and item×item interaction matrix. Charms and curses live on the mechanics page."
  },
  "prose": [
   {
    "id": "intro",
    "heading": "Reading this page",
-   "text": "This page documents the items of Emerald Rogue, both builds at once. Names follow EX’s title-case spelling (Vanilla builds print item names in all caps, e.g. “CHERI BERRY”), and each card’s badge shows which builds the record exists in. The category list is fixed: balls, consumables, training, held, field, evolution, move-items, rogue, berries and pokeblocks — Charms and Curses are not here; the mechanics page owns them. Every card shows the item’s one-line effect, its shop price when it has one, and its interactions: the item-by-item and item-by-ability cases that are easy to miss.",
+   "text": "This page is the Emerald Rogue item catalogue, both builds at once. Names follow EX’s title-case spelling: expect “Cheri Berry” where Vanilla prints “CHERI BERRY”. A badge on each card shows which builds carry the item. The category list is fixed: balls, consumables, training, held, field, evolution, move-items, rogue, berries and pokeblocks. Charms and curses are not here; the mechanics page owns them. Every card shows the one-line effect, the shop price when it has one, and the interactions: the item-by-item and item-by-ability cases that are easy to miss.",
    "source": "(site data) — the fixed category vocabulary and the EX-canonical naming convention (Vanilla all-caps) documented on the versions page"
   },
   {
    "id": "berry-field",
    "heading": "Growing berries on the Berry Fields",
-   "text": "The Berry Fields is the hub’s growing area — “Grow Berries and craft basic Potions.” It holds 20 tree slots; the five in the middle plot start every new run already fruiting with Oran, Rawst, Cheri, Chesto and Pecha. Plant any berry from your bag onto a tree, water it (up to four waterings raise the yield the tree stores), and it climbs Planted → Sprouted → Taller → Flowering → Berries, one step per the berry’s stage duration (Cheri: 3 minutes, Enigma: 24). When you pick, the berries added to your bag are set by the field’s pickup ladder — 3 per harvest, rising to 5, 7 and 9 with the Berry Yield+ / ++ / +++ upgrades — not by what the tree had stored, so each berry card’s min/max is the table’s base yield (watering can raise the stored amount towards the max). The Berry Field+ / ++ / +++ upgrades reveal the other 15 trees five at a time, and berry shops in the Berry Fields, the Day-Care and the Rest Stop restock any berry for ¥20.",
+   "text": "The Berry Fields is the hub’s growing patch, and its sign says it all: “Grow Berries and craft basic Potions.” Twenty tree slots sit here, and the five in the middle plot hand you a head start: every new run begins with Oran, Rawst, Cheri, Chesto and Pecha already fruiting. Plant any berry from your bag, keep it watered, and watch it climb Planted → Sprouted → Taller → Flowering → Berries. Each step takes the berry’s stage duration, from 3 minutes for Cheri up to 24 for Enigma. Up to four waterings raise the yield a tree stores, but picking works off the field’s pickup ladder instead: 3 berries per harvest, climbing to 5, 7 and 9 with the Berry Yield+ / ++ / +++ upgrades. That is why each berry card lists the table’s base yield as its min/max; watering only pushes the stored amount towards the max. Want more trees? The Berry Field+ / ++ / +++ upgrades reveal the other 15, five at a time. And if you run dry, the berry shops in the Berry Fields, the Day-Care and the Rest Stop restock any berry for ¥20.",
    "source": "src/data/rogue_hub.h @vanilla L127-144 (identical @origin/expansion) (Berry Fields area: buildCost 10, Cheri icon); data/scripts/Rogue/Strings/Rogue_Strings_Items.pory @vanilla L386-388, L497-510 (identical @origin/expansion) (area text “Grow Berries and craft basic Potions.” and the upgrade texts); src/rogue_controller.c @vanilla L3336-3340 / @origin/expansion L3323-3327 (new-run gift trees: Oran, Rawst, Cheri, Chesto, Pecha at full fruit); data/maps/Rogue_Area_FarmingField/map.json @vanilla L55, L307 (identical @origin/expansion) (the 20 BERRY_TREE_HUB_1–20 tree objects; 5 always visible, the other 15 gated by the three hide flags); data/maps/Rogue_Area_FarmingField/scripts.pory @vanilla L11-53 (identical @origin/expansion) (on load, the extra plots’ hide flags follow the Berry Field+ / ++ / +++ upgrades); include/constants/berry.h @vanilla L20-26 (identical @origin/expansion) (growth stages, incl. the sparkling state); src/berry.c @vanilla L1086-1121, L1227-1258 / @origin/expansion L1584-1619, L1725-1756 (stage growth and the stored yield from min/maxYield + waterings); src/rogue_controller.c @vanilla L1347-1441 / @origin/expansion L1347-1441 (Rogue_ModifyItemPickupAmount: berry pickup is 3 per harvest, 5/7/9 with the Berry Yield upgrades, in and out of runs); src/berry.c @vanilla L1326-1348 / @origin/expansion L1824-1846 (planting and picking); data/maps/Rogue_Area_FarmingField/map.json @vanilla L321 (identical @origin/expansion); data/maps/Rogue_Encounter_DayCare/map.json @vanilla L79 (identical @origin/expansion); data/maps/Rogue_Encounter_RestStop/map.json @vanilla L326 (identical @origin/expansion) (berry shops in the Berry Fields, the Day-Care and the Rest Stop)"
   },
   {
    "id": "berry-treats",
    "heading": "Baking berry treats in the hub Bakery",
-   "text": "The hub Bakery turns berries into stat treats for one of your Pokémon. The chef bakes a Cupcake for 3 berries + ¥500 (a +1 treat) or a Pie for 15 berries + ¥2,500 (a +5 treat), and the berry you hand over picks the stat: Oran, Sitrus and Pomeg raise the HP IV, Kelpsy the Atk IV, Qualot the Def IV, Hondew the SpAtk IV, Grepa the SpDef IV, Tamato and Salac the Speed IV — and Leppa works backwards, lowering every IV above zero. Every other berry raises Friendship instead (+10 per Cupcake, +50 per Pie, capped at max friendship). In EX four more berries join the stat list — Liechi (Atk), Ganlon (Def), Petaya (SpAtk) and Apicot (SpDef) — while in Vanilla those same berries are Friendship treats. A treat is refused if the stat IV is already 31 or friendship is already maxed.",
+   "text": "The hub Bakery turns spare berries into stat treats for one of your Pokémon. The chef bakes a Cupcake for 3 berries + ¥500, worth +1, or a Pie for 15 berries + ¥2,500, worth +5. The berry you hand over picks the stat: Oran, Sitrus and Pomeg raise the HP IV, Kelpsy the Atk IV, Qualot the Def IV, Hondew the SpAtk IV, Grepa the SpDef IV, and Tamato and Salac the Speed IV. Leppa works in reverse, lowering every IV above zero. Every other berry raises Friendship instead: +10 per Cupcake, +50 per Pie, capped at max friendship. In EX, four more berries join the stat list: Liechi for Atk, Ganlon for Def, Petaya for SpAtk and Apicot for SpDef. In Vanilla those same four are Friendship treats. One warning: the chef refuses a treat if the stat IV is already 31, or friendship is already maxed.",
    "source": "data/maps/Rogue_Hub_Bakery/scripts.pory @vanilla L1-10 (identical @origin/expansion) (the treat-type constants and VAR_BERRY_BUFF_AMOUNT); data/maps/Rogue_Hub_Bakery/scripts.pory @vanilla L73-142, L144-213 (identical @origin/expansion) (Cupcake: 3 berries + ¥500, buff 1; Pie: 15 berries + ¥2,500, buff 5); src/rogue_script.c @vanilla L648-692 (identical @origin/expansion) (BerryItemToTreatBuff: the berry→stat map, the four EX berries under #ifdef, default Friendship); src/rogue_script.c @vanilla L700-773 (identical @origin/expansion) (Rogue_ApplyBerryTreat: +buffAmount IV capped at 31 and refused at 31, +10/+50 friendship capped and refused at max, Leppa subtracts from every non-zero IV); data/maps/Rogue_Hub_Bakery/scripts.pory @vanilla L16-71, L215-263 (identical @origin/expansion) (the result messages, and the chef’s “which stat does this berry change?” lookup)"
   },
   {
    "id": "berry-pokeblocks",
    "heading": "Blending berries into Pokéblocks",
-   "text": "The hub Market has two blenders. The Novice takes 20 berries per blend and makes 4–10 Pokéblocks; the Master takes 70 berries and makes 6–30 — the exact count falls out of the blending minigame (time and top RPM decide). The block you get is fixed by the berry itself: each blendable berry maps to exactly one block (Cheri → Elec., Starf → Shiny, Oran → HP, and so on), and only berries with a mapping can be blended — in Vanilla that’s 31 of the 43, and EX adds a mapping for every one of its 24 new berries. In a run, scatter a block and one wild encounter in the room is rerolled to that block’s type (in a Honey Tree room the block instead biases the tree’s encounters); the Shiny block is the exception — it doubles your shiny odds for the run by halving the base odds and shortening the encounter chain that ramps them. One block can be active at a time.",
+   "text": "The hub Market packs two blenders. The Novice takes 20 berries per blend and makes 4–10 Pokéblocks; the Master takes 70 and makes 6–30. The exact count falls out of the blending minigame, where your timing and top RPM decide. Here is the twist: the berry decides the block. Each blendable berry maps to exactly one block, from Cheri → Elec. and Starf → Shiny to Oran → HP, and only mapped berries blend at all. Vanilla maps 31 of the 43; EX adds a mapping for every one of its 24 new berries. In a run, scatter a block and one wild encounter in the room rerolls to that block’s type. A Honey Tree room is the exception: the block biases the tree’s encounters there instead. The Shiny block breaks the rules entirely, doubling your shiny odds for the run by halving the base odds and shortening the encounter chain that ramps them. Only one block can be active at a time.",
    "source": "data/maps/Rogue_Area_Market/scripts.pory @vanilla L76-158 (identical @origin/expansion) (Novice: 20 berries per blend, “up to 10”, blend loop with the validity check); data/maps/Rogue_Area_Market/scripts.pory @vanilla L160-241 (identical @origin/expansion) (Master: 70 berries per blend, “up to 30”, blend loop); src/berry_blender.c @vanilla L2277-2320 / @origin/expansion L2280-2323 (CalculateGeneratedPokeblockCount: 4–10 novice / 6–30 master, min raised by top RPM, count dropped after 30s); src/rogue_baked.c @vanilla L2620-2784 (identical @origin/expansion) (Rogue_BerryToPokeblock: the berry→block map, 31 vanilla berries + 24 EX berries inside #ifdef, default ITEM_NONE); src/rogue_script.c @vanilla L1439-1442 (identical @origin/expansion) (Rogue_IsValidPokeblockBerry: only mapped berries blend); src/berry_blender.c @vanilla L3495-3528 / @origin/expansion L3498-3531 (the blend result: berries removed, the mapped block item added); src/item_use.c @vanilla L1136-1160 / @origin/expansion L1257-1281 (ItemUseOutOfBattle_Pokeblock: scatter only mid-run, one block at a time, or at a Honey Tree); src/rogue_controller.c @vanilla L9695-9710 / @origin/expansion L9686-9701 (Rogue_CanScatterPokeblock rules); src/rogue_script.c @vanilla L1425-1437 (identical @origin/expansion) (scattering rerolls one wild encounter to the block’s type; the Shiny block always scatters); src/rogue_controller.c @vanilla L283-284, L314 / @origin/expansion L283-284, L314 (Shiny block: base shiny odds halved, chain ramp range 24 vs 48)"
   },
   {
    "id": "berry-potions",
    "heading": "Brewing potions from Oran berries",
-   "text": "The Berry Fields’ “Potion Cauldron” hub upgrade (3 Build Parts) unlocks a cauldron that brews healing potions in exchange for Oran berries — not money: a Potion costs 2 Oran, a Super Potion 5, a Hyper Potion 20 and a Max Potion 40. It is the run’s cheapest way to stock up on healing: the Oran trees in the middle plot fruit from the start of every run, and Oran berries also double as HP treats in the Bakery.",
+   "text": "The Berry Fields’ “Potion Cauldron” upgrade (3 Build Parts) unlocks a cauldron that brews healing potions, and it pays in Oran berries, not money. The menu: 2 Oran for a Potion, 5 for a Super Potion, 20 for a Hyper Potion, 40 for a Max Potion. It is the run’s cheapest way to stock up on healing, thanks to the middle plot, where the Oran trees fruit from the start of every run. And Oran berries double as HP treats in the Bakery, so grow plenty.",
    "source": "src/data/rogue_hub.h @vanilla L411-419 (identical @origin/expansion) (the “Potion Cauldron” upgrade, buildCost 3); data/scripts/Rogue/Strings/Rogue_Strings_Items.pory @vanilla L497-499 (identical @origin/expansion) (“Brew basic Potions from berries.”); data/maps/Rogue_Area_FarmingField/scripts.pory @vanilla L1-4, L13-20 (identical @origin/expansion) (the cauldron’s hide flag is cleared on load when the Potion Cauldron upgrade is built); data/maps/Rogue_Area_FarmingField/scripts.pory @vanilla L57-68, L70-87 (identical @origin/expansion) (OranBerryShop: Potion 2 / Super 5 / Hyper 20 / Max 40, the mart’s currency is ITEM_ORAN_BERRY)"
   },
   {
    "id": "pokeblock-anatomy",
    "heading": "Pokéblock tastes and firmness",
-   "text": "Classic Pokéblocks are described by five tastes — Spicy, Dry, Sweet, Bitter, Sour — plus a firmness from Very Soft to Super Hard. Every berry carries values on all six axes (tastes on a 0–40 scale), and the blender adds the berries’ values together to work out the blended block’s flavour and feel. In the Rogue hub that anatomy is mostly bookkeeping: the block item you receive is the berry’s mapped type (or stat, or Shiny), and its in-run effect comes from that type — the taste values ride along as data. The original game’s Pokéblock Case is gone in this fork (the slot-count constant is disabled), so blocks exist only as the 25 rogue items the blenders — and, in Vanilla, the Treat Shop — produce.",
+   "text": "Classic Pokéblocks carry five tastes: Spicy, Dry, Sweet, Bitter and Sour. On top of that sits a firmness, from Very Soft to Super Hard. Every berry holds a value on all six axes, the tastes measured on a 0–40 scale, and the blender adds the berries’ values together to work out a blended block’s flavour and feel. In the Rogue hub, though, all that anatomy is mostly bookkeeping. The block you receive is the berry’s mapped type, stat or Shiny, and its in-run effect comes from that type; the taste values ride along as data. The original game’s Pokéblock Case is gone in this fork, its slot-count constant disabled, so blocks exist only as the 25 rogue items the blenders and, in Vanilla, the Treat Shop produce.",
    "source": "include/constants/berry.h @vanilla L13-18, L6-11 (identical @origin/expansion) (the five FLAVOR_* constants and the five BERRY_FIRMNESS_* levels); include/pokeblock.h @vanilla L26-34 (identical @origin/expansion) (the block’s stored fields: colour, five tastes, feel); src/berry_blender.c @vanilla L2322-2427 / @origin/expansion L2325-2430 (CalculatePokeblock: summing the berries’ taste values, last slot = feel); src/pokeblock.c @vanilla L35 / @origin/expansion L35 (POKEBLOCKS_COUNT 40 with the “RogueNote: this no longer works” comment — the Pokéblock Case is disabled); include/constants/rogue.h @vanilla L107-135 / @origin/expansion L107-135 (the 25 ITEM_POKEBLOCK_* rogue items: 18 types + Shiny + 6 stat blocks)"
   },
   {
    "id": "consumables",
    "heading": "Consumables",
-   "text": "Medicines and battle items from the ITEMS pocket. In-battle, every use costs a turn; out of battle the same items are usable from the party menu. Vanilla prices are shown where they differ from EX (noted per card). Regional treats — one per Pokémon-game generation, gated by the dex-gen limit — are full-heals in EX. EX’s 21 nature mints (items 92–112 — every nature except Hardy, Docile, Bashful and Quirky) are party-menu consumables here: each sets a Pokémon’s nature (a mon that already has it refuses, and the mint is not consumed), the Treat Shop sells them for ¥1,500, and they can appear as in-run item drops.",
+   "text": "These are the medicines and battle items from the ITEMS pocket. In battle, every use costs a turn; out of battle, the party menu can reach the same items. Vanilla prices show up where they differ from EX, noted per card. The regional treats, one per Pokémon-game generation and gated by the dex-gen limit, are full-heals in EX. Then there are EX’s 21 nature mints (items 92–112, covering every nature except Hardy, Docile, Bashful and Quirky). They work as party-menu consumables here: each one sets a Pokémon’s nature, and a mon that already has the nature refuses it without consuming the mint. The Treat Shop sells mints for ¥1,500, and they can turn up as in-run item drops.",
    "source": "src/rogue_controller.c @vanilla L2612-2623 / @origin/expansion L2599-2620 (regional treat dex-gen gating); src/item_use.c @origin/expansion L1458-1490 (in-battle use restrictions); include/constants/items.h @origin/expansion L128-149 (ITEM_LONELY_MINT–ITEM_SERIOUS_MINT, items 92–112); src/party_menu.c @origin/expansion L5677-5728, L5730-5815 (MintItemToNature: 21 of the 25 natures — no mint for Hardy / Docile / Bashful / Quirky; Task_NatureMint: same-nature mons refuse without consuming); src/rogue_controller.c @origin/expansion L9253-9279 (Rogue_OpenMartQuery: ROGUE_SHOP_TREATS stocks the mints); src/rogue_baked.c @origin/expansion L1364-1367 (Rogue_GetPrice: mints fixed at ¥1,500); src/rogue_controller.c @origin/expansion L10237-10306 (RandomiseItemContent: the in-run item-drop price band)"
   },
   {
    "id": "held",
    "heading": "Held items",
-   "text": "Items held by a Pokémon in battle. Most have a single obvious effect; the interesting part is the interaction matrix — items that change how abilities, other items, or move types behave (Life Orb × Sheer Force, Sticky Barb × the Choice lock, Iron Ball × Levitate, Gems × Ion Deluge). Cards with \"no implemented effect\" are table entries that no battle code in this fork references.",
+   "text": "Items a Pokémon holds in battle. Most carry a single, obvious effect. The fun lives in the interaction matrix: items that change how abilities, other items or move types behave, like Life Orb × Sheer Force, Sticky Barb × the Choice lock, Iron Ball × Levitate and Gems × Ion Deluge. A card marked “no implemented effect” is a table entry that no battle code in this fork ever references.",
    "source": "src/data/items.h @vanilla / @origin/expansion (gItems[] held-effect entries)"
   },
   {
    "id": "balls",
    "heading": "Balls and catching",
-   "text": "Throwing a ball uses your turn in battle. Catching odds = the target’s base catch rate × the ball’s multiplier ÷ 10 (Vanilla) or ÷ 100 (EX, where the base multiplier is 100), scaled by remaining HP and status (Sleep/Freeze ×2, any other status ×1.5); three shakes catches, zero shakes breaks out. Both builds then layer the run’s difficulty scaling on top (Rogue_ModifyCatchRate: ×8 at difficulty ≤1 (the code’s “First 2 badges” band), ×4 at ≤2, ×3 at ≤3, ×2 at ≤7, ×1 in the Elite Four; once you’ve caught more than two of a species the difficulty multiplier is reset to the ball’s base (a later “catch 4+ halves it” branch is unreachable), the species’ catch rate is floored at 25 until you’ve caught 4+, and any Catching Charm/Curse netting applies its percentage last. Roamers clamp difficulty to the gym mid (4) and, in EX, Quick Ball adds +2 to it). Safari battles (the Safari Zone flag, or debug instant capture) always land a catch. EX ball bonuses follow latest-generation formulas — Net/Dive/Repeat/Dusk/Lure are ×3.5 in the right condition, Quick Ball is ×5 on turn 1 only but is specifically nerfed against roamers (+2 difficulty) — and Ultra Beasts can only be caught with a Beast Ball (every other ball is ×0.1 on them). The Ball Mart sells the ball pocket only: in a run the price range tops out at ¥300 + ¥400 × difficulty (clamped to ¥200/¥600/¥1,000/¥2,000 tiers), and outside a run without the Mart’s Ball Stock upgrade the range is ¥10–¥600, which stocks the basics plus the Ultra Ball. The Master Ball is not sellable — it only drops from gameshow route items (weight 1 out of ~1,400). Rogue price overrides (no hub doubling for balls): Master ¥50,000; Dusk/Timer/Quick/Beast ¥2,500; Repeat/Level/Cherish ¥2,000; Lure/Moon/Friend/Love/Fast/Heavy/Dream ¥1,500; Sport/Park/Safari ¥0.",
+   "text": "Throwing a ball uses your turn in battle. The odds: the target’s base catch rate × the ball’s multiplier ÷ 10 in Vanilla, or ÷ 100 in EX (where the base multiplier is 100), scaled by remaining HP and status. Sleep and Freeze double the odds (×2), any other status ×1.5. Three shakes catches, zero shakes breaks out. On top, both builds layer the run’s difficulty scaling (Rogue_ModifyCatchRate): ×8 at difficulty ≤1 (the code’s “First 2 badges” band), ×4 at ≤2, ×3 at ≤3, ×2 at ≤7, ×1 in the Elite Four. Catch more than two of a species and the difficulty multiplier resets to the ball’s base (the later “catch 4+ halves it” branch is unreachable); the species’ catch rate floors at 25 until you’ve caught 4+, and any Catching Charm/Curse netting applies its percentage last. Roamers clamp difficulty to the gym mid (4), and in EX a Quick Ball adds +2 to it. Safari battles always land a catch, whether through the Safari Zone flag or debug instant capture. EX ball bonuses follow the latest-generation formulas: Net, Dive, Repeat, Dusk and Lure hit ×3.5 in the right condition, and Quick Ball is ×5 on turn 1 only, though it is specifically nerfed against roamers (+2 difficulty). Ultra Beasts are Beast Ball territory; every other ball is ×0.1 on them. The Ball Mart sells the ball pocket only. In a run, prices top out at ¥300 + ¥400 × difficulty, clamped to the ¥200/¥600/¥1,000/¥2,000 tiers. Outside a run, without the Mart’s Ball Stock upgrade, the ¥10–¥600 range stocks the basics plus the Ultra Ball. The Master Ball is not sellable at all: it only drops from gameshow route items (weight 1 out of ~1,400). The rogue price overrides skip the hub doubling: Master ¥50,000; Dusk/Timer/Quick/Beast ¥2,500; Repeat/Level/Cherish ¥2,000; Lure/Moon/Friend/Love/Fast/Heavy/Dream ¥1,500; Sport/Park/Safari ¥0.",
    "source": "src/battle_script_commands.c @vanilla L853-860, L10137-10205 / @origin/expansion L15236-15455 (sBallCatchBonuses, the per-ball multiplier switches, the /10 and /100 odds formulas, Ultra Beast and Master Ball handling); src/rogue_controller.c @vanilla L1074-1182 / @origin/expansion L1074-1182 (Rogue_ModifyCatchRate: difficulty multipliers, Safari instant capture, the EX Quick Ball roamer nerf at L1101-1105, catch-count reset and the catch-rate floor); src/rogue_controller.c @vanilla L9069-9176 / @origin/expansion L9060-9175 (Rogue_OpenMartQuery ball-shop pricing and the ¥10–¥600 + Ultra Ball fallback); src/rogue_controller.c @vanilla L10188-10230 / @origin/expansion L10179-10221 (RouteItems_CalculateWeight: Master Ball weight 1, gameshow rooms only); src/rogue_baked.c @vanilla L1420-1531 (identical @origin/expansion) (rogue ball price overrides and the hub-doubling rule); include/config/battle.h @origin/expansion L152-162 (B_*_BALL_MODIFIER gen config, all GEN_LATEST)"
   },
   {
    "id": "training",
    "heading": "Vitamins, feathers and the EV rules",
-   "text": "Vitamins (HP Up, Protein, Iron, Calcium, Zinc, Carbos) add EVs to one stat plus a friendship boost: +10 EV per use in both builds, and +5/+3/+2 friendship depending on how close the stat is to its cap. The caps differ: Vanilla holds vitamins to 100 EV per stat (EV_ITEM_RAISE_LIMIT) under the 510-EV total, while EX sets I_VITAMIN_EV_CAP to GEN_LATEST, lifting the vitamin per-stat cap to the full 252 (P_EV_CAP GEN_LATEST) — so in EX a vitamin can be pumped all the way until the 510-EV total runs out. EX’s six nature feathers add just 1 EV each (ITEM6_ADD_ONE_EV) but still give friendship (+3/+2/+1), making them the cheap friendship pump rather than EV training. The friendship math is shared: holding a friendship item amplifies the gain by 50%, a Pokémon caught in a Luxury Ball is +1, and having met it in the current region is +1. In the rogue shop, HP Up through PP Max are all fixed at ¥4,000 regardless of table price; the feathers keep their ¥300 table price. Macho Brace, the Power items, Exp. Share, Quick Claw, Muscle Band and Wise Glasses are held items and are documented in the held section.",
+   "text": "Vitamins (HP Up, Protein, Iron, Calcium, Zinc, Carbos) add EVs to one stat plus a friendship boost: +10 EV per use in both builds, with +5/+3/+2 friendship depending on how close the stat sits to its cap. The caps differ between builds. Vanilla holds vitamins to 100 EV per stat (EV_ITEM_RAISE_LIMIT) under the 510-EV total. EX sets I_VITAMIN_EV_CAP to GEN_LATEST, lifting the vitamin per-stat cap to the full 252 (P_EV_CAP GEN_LATEST), so a vitamin can be pumped all the way until the 510-EV total runs out. EX’s six nature feathers add just 1 EV each (ITEM6_ADD_ONE_EV) but still give friendship (+3/+2/+1), which makes them the cheap friendship pump rather than EV training. The friendship math is shared: holding a friendship item amplifies the gain by 50%, a Pokémon caught in a Luxury Ball adds +1, and having met it in the current region adds +1. Shop note: HP Up through PP Max are all fixed at ¥4,000 regardless of table price, while the feathers keep their ¥300 table price. The Macho Brace, the Power items, Exp. Share, Quick Claw, Muscle Band and Wise Glasses are held items, so they live in the held section instead.",
    "source": "src/data/pokemon/item_effects.h @vanilla L163-220 / @origin/expansion L187-284 (VITAMIN/FEATHER_FRIENDSHIP_CHANGE macros and the six vitamin + six feather effect arrays); include/constants/item_effects.h @vanilla L64 / @origin/expansion L66-68 (ITEM6_ADD_EV 10, ITEM6_ADD_ONE_EV 1); include/constants/pokemon.h @vanilla L308-310 (255 per stat / 510 total / 100 vitamin cap) / @origin/expansion L224-234 (MAX_PER_STAT_EVS 252, EV_ITEM_RAISE_LIMIT = 252 via I_VITAMIN_EV_CAP); include/config/pokemon.h @origin/expansion L33 (P_EV_CAP GEN_LATEST); include/config/item.h @origin/expansion L10 (I_VITAMIN_EV_CAP GEN_LATEST); src/pokemon.c @vanilla L5356-5375 (EV cap enforcement) / @origin/expansion L3660-3690 (vitamin vs non-vitamin cap selection); src/pokemon.c @vanilla L5095-5121 / @origin/expansion L3494-3520 (UPDATE_FRIENDSHIP_FROM_ITEM: holding amplification, Luxury Ball +1, current region +1); src/rogue_baked.c @vanilla L1276-1279 (identical @origin/expansion) (¥4,000 price for HP Up..PP Max)"
   },
   {
    "id": "field",
    "heading": "Field items in a run",
-   "text": "Field items are used while walking, not in battle. The repels are the workhorses of the rogue build: using one arms a step counter (Repel 100, Super Repel 200, Max Repel 250) that suppresses weak wild encounters; EX adds the lure family, which arms the same counter with the REPEL_LURE_MASK bit set so weak wilds are drawn in instead (Lure 100 / Super Lure 200 / Max Lure 250). The Escape Rope is the run’s built-in abort button and the only field item with a dedicated rogue price (¥8,000 while a run is active, ¥16,000 outside one; in EX it is a key item, in Vanilla a normal ¥550 item). Honey/Max Honey (EX) trigger Sweet Scent’s wild-attraction effect, and the Dowsing Machine (EX) reuses the Itemfinder’s beeping. Everything else in this pocket — the bikes, the rods, the Wailmer Pail, Teachy TV, the Vs. Seeker, and Vanilla’s Itemfinder — is a key-item table entry in both builds: the rogue shops never stock key items and the route-item drops never weight the key pocket, so in practice the ride Pokémon (not a bike), the Berry Fields (not watering) and Match Call (not a Vs. Seeker) fill those roles.",
+   "text": "Field items are used while walking, not in battle. The repels are the workhorses of the rogue build: using one arms a step counter (Repel 100, Super Repel 200, Max Repel 250) that suppresses weak wild encounters. EX adds the lure family, which arms the same counter with the REPEL_LURE_MASK bit set so weak wilds are drawn in instead (Lure 100 / Super Lure 200 / Max Lure 250). The Escape Rope is the run’s built-in abort button and the only field item with a dedicated rogue price: ¥8,000 while a run is active, ¥16,000 outside one. In EX it is a key item; in Vanilla, a normal ¥550 item. Honey and Max Honey (EX) trigger Sweet Scent’s wild-attraction effect, and the Dowsing Machine (EX) reuses the Itemfinder’s beeping. Everything else in this pocket is a key-item table entry in both builds: the bikes, the rods, the Wailmer Pail, Teachy TV, the Vs. Seeker and Vanilla’s Itemfinder. The rogue shops never stock key items, and the route-item drops never weight the key pocket, so in practice the ride Pokémon (not a bike), the Berry Fields (not watering) and Match Call (not a Vs. Seeker) fill those roles.",
    "source": "src/item_use.c @vanilla L1089-1135 / @origin/expansion L1156-1256 (ItemUseOutOfBattle_Repel/Lure: step counter, REPEL_LURE_MASK, expiry prompts); src/item_use.c @vanilla L1222-1234 / @origin/expansion L1348-1360 (ItemUseOutOfBattle_EscapeRope); src/item_use.c @origin/expansion L1701-1708 (ItemUseOutOfBattle_Honey, which fires the Sweet Scent field effect); src/data/items.h @origin/expansion L9457-9469 (Dowsing Machine reusing ItemUseOutOfBattle_Itemfinder); src/rogue_baked.c @vanilla L1420-1422 (identical @origin/expansion) (Escape Rope rogue pricing); src/rogue_controller.c @vanilla L10188-10230 / @origin/expansion L10179-10221 (route-item pocket weights: key items unweighted)"
   },
   {
    "id": "evolution",
    "heading": "Stones, the Link Cable and rewritten evolutions",
-   "text": "Evolution items are used from the party menu: pick the item, pick the Pokémon, and if it matches a (Rogue-rewritten) evolution the form changes and one copy is consumed. In the rogue build every evolution item is forced into the normal-items pocket, the party-menu use type and the stone use-function (Rogue_ModifyItem), and all of them sell for a flat ¥2,100 — except Sacred Ash, which is ¥0. The run also rewrites which method each evolution uses (Rogue_ModifyEvolution): trade evolutions become Link Cable evolutions (the campaign grants 50 Link Cables at the start), friendship evolutions become level-30 evolutions except Eevee’s day/night forms which become Sun/Moon Stone evolutions, held-item evolutions become use-from-bag evolutions, and in EX the regional-form evolutions are collapsed onto three custom stones — the Alola/Galar/Hisui Artefacts — while Eevee’s water/dark scroll evolutions map to the Water/Moon Stones. Level-up evolutions through the party menu are intentionally disabled in the rogue build (the evolution check is hard-ruled out), so item evolutions are the only form changes you trigger directly. The three Artefacts exist in both builds’ ROGUE item table, but only EX’s dex has the regional forms to use them.",
+   "text": "Evolution items are used from the party menu: pick the item, pick the Pokémon, and if it matches a Rogue-rewritten evolution, the form changes and one copy is consumed. The rogue build forces every evolution item into the normal-items pocket, the party-menu use type and the stone use-function (Rogue_ModifyItem), and all of them sell for a flat ¥2,100. Sacred Ash is the exception, at ¥0. The run also rewrites which method each evolution uses (Rogue_ModifyEvolution): trade evolutions become Link Cable evolutions (the campaign grants 50 Link Cables at the start), friendship evolutions become level-30 evolutions except Eevee’s day/night forms, which become Sun/Moon Stone evolutions, held-item evolutions become use-from-bag evolutions, and in EX the regional-form evolutions collapse onto three custom stones, the Alola/Galar/Hisui Artefacts, while Eevee’s water/dark scroll evolutions map to the Water/Moon Stones. One heads-up: level-up evolutions through the party menu are intentionally disabled in the rogue build (the evolution check is hard-ruled out), so item evolutions are the only form changes you trigger directly. The three Artefacts exist in both builds’ ROGUE item table, but only EX’s dex has the regional forms to use them.",
    "source": "src/rogue_baked.c @vanilla L1322-1327, L1448-1450 (identical @origin/expansion) (flat ¥2,100 evolution price, Sacred Ash ¥0); src/rogue_baked.c @vanilla L1637-1645 (identical @origin/expansion) (Rogue_ModifyItem forces pocket/use-type/field function); src/rogue_baked.c @vanilla L1979-1988 (identical @origin/expansion) (Rogue_IsEvolutionItem); src/rogue_baked.c @vanilla L433-467, L623-704 (identical @origin/expansion) (regional stone remaps, trade → Link Cable, friendship → level 30, Eevee → Sun/Moon Stone, EX scroll/trade-specific remaps); src/rogue_campaign.c @vanilla L193 (identical @origin/expansion) (campaign grants 50 Link Cables); src/item_use.c @vanilla L1235-1239 / @origin/expansion L1361-1371 (ItemUseOutOfBattle_EvolutionStone); src/party_menu.c @vanilla L6123-6140 / @origin/expansion L7101-7119 (ItemUseCB_EvolutionStone: consumes one copy on success); src/party_menu.c @vanilla L6145 / @origin/expansion L7769 (GetItemEffectPtr returns the stone effect table for any Rogue evolution item); src/party_menu.c @vanilla L5982 (party-menu level-up evolution disabled); src/pokemon.c @vanilla L5900-6030 / @origin/expansion L4531 (EVO_MODE_ITEM_USE matching against the rewritten methods)"
   },
   {
    "id": "move-items",
    "heading": "TMs, HMs and TRs",
-   "text": "A TM/HM is used from the party menu: pick a Pokémon, forget one of its four moves, learn the machine’s move. In both builds a TM is not consumed by this flow — only TRs are removed from the bag (Task_LearnedMove deletes the item only for the TR01–TR50 range) — so one TM can teach the same move to your whole party. The move a number actually teaches is the runtime table (sTMHMMoves), not the item row’s secondaryId: Vanilla follows the Emerald list (TM01 Focus Punch … TM50 Overheat, HM01 Cut … HM08 Dive), while EX remaps the slots to later-generation moves (TM01 Return, TM05 Flare Blitz, TM07 Surf … TM50 Misty Terrain) — the EX item rows and description strings still carry the legacy moves (EX’s TM01 row still points at Focus Punch). EX also defines TM51–TM100 in the item table (¥3,000 each), but they are dead: their sTMHMMoves entries are commented out and Rogue_IsItemEnabled rejects the whole range (“These TMs aren’t setup”). Hidden Machines exist only in Vanilla; EX removes them at the item level (SanitizeItemId maps HM01–HM08 to no item), so Surf and friends are plain TMs in EX (TM07). TRs are the rogue’s own: TR01–TR50 share two template table entries (“TR”, ¥1,000), each run assigns every number a random move (TMs and HMs are excluded from the pool) weighted by that move’s battle-usage stats, and outside a run a TR resolves to Splash. In the rogue shop a TM/HM is priced from its taught move — accuracy, PP and power tiers plus a usage bonus — at 4.8× the base cost during a run and 8× at the hub, while a TR is sold at the base cost of whatever move the run assigned it.",
+   "text": "A TM/HM is used from the party menu: pick a Pokémon, forget one of its four moves, and learn the machine’s move. Here is the good news: a TM is not consumed by this flow in either build. Only TRs are removed from the bag (Task_LearnedMove deletes the item only for the TR01–TR50 range), so one TM can teach the same move to your whole party. The move a number actually teaches is the runtime table (sTMHMMoves), not the item row’s secondaryId. Vanilla follows the Emerald list (TM01 Focus Punch … TM50 Overheat, HM01 Cut … HM08 Dive), while EX remaps the slots to later-generation moves: TM01 Return, TM05 Flare Blitz, TM07 Surf … TM50 Misty Terrain. The EX item rows and description strings still carry the legacy moves; EX’s TM01 row still points at Focus Punch. EX also defines TM51–TM100 in the item table at ¥3,000 each, but they are dead: their sTMHMMoves entries are commented out and Rogue_IsItemEnabled rejects the whole range (“These TMs aren’t setup”). Hidden Machines exist only in Vanilla. EX removes them at the item level (SanitizeItemId maps HM01–HM08 to no item), so Surf and friends are plain TMs in EX (TM07). TRs are the rogue’s own invention: TR01–TR50 share two template table entries (“TR”, ¥1,000), and each run assigns every number a random move weighted by that move’s battle-usage stats, with TMs and HMs excluded from the pool. Outside a run, a TR resolves to Splash. In the rogue shop, a TM/HM is priced from its taught move (accuracy, PP and power tiers plus a usage bonus) at 4.8× the base cost during a run and 8× at the hub, while a TR sells at the base cost of whatever move the run assigned it.",
    "source": "src/party_menu.c @vanilla L5523-5650 / @origin/expansion L6402-6545 (ItemIdToBattleMoveId, BattleMoveIdToItemId, ItemUseCB_TMHM, Task_LearnedMove — TR-only consumption); src/data/party_menu.h @vanilla L1378-1438 (Vanilla sTMHMMoves) / @origin/expansion L1264-1330 (EX sTMHMMoves; the TM51+ entries are commented out at L1332+); src/rogue_baked.c @vanilla L1070-1081 (identical @origin/expansion) (SanitizeItemId removes HMs in EX); src/rogue_controller.c @vanilla L2384-2386 / @origin/expansion L2382-2384 (TM51–TM100 disabled in EX); src/data/rogue_items.h @vanilla L1535-1562 (identical @origin/expansion) (the TR01/TR50 template entries); src/rogue_controller.c @vanilla L10021-10095 / @origin/expansion L10012-10085 (Rogue_GetTRMove, TRMove_CalculateWeight usage weighting, RandomiseTRMoves: TM/HM exclusion and the Splash fallback outside a run); src/rogue_baked.c @vanilla L1776-1880 (identical @origin/expansion) (Rogue_CalculateMovePrice: TM/HM/TR pricing); src/item_use.c @vanilla L1033-1042 / @origin/expansion L1100-1112 (ItemUseOutOfBattle_TMHM)"
   },
   {
    "id": "rogue",
    "heading": "The ROGUE item table",
-   "text": "The ROGUE table (gRogueItems) is the run’s own toolkit, and its in-game description strings live in a pory file shared by both builds. It holds the no-cost key items (Quest Book, Battle Checker, Healing Flask, the two whistles, C-Gear, Pokégear, Golden Seed, build parts), the coin cases, the Link Cable and regional stones (documented under evolution), the 25 rogue Pokéblocks (documented in the pokeblocks section), the 42 Charms/Curses (owned by the mechanics page) and the TR templates (documented under move-items). Two further entries are debug-only nature mints that are never distributed. Item IDs from this table resolve at runtime through the table itself — Rogue_IsItemEnabled checks that the entry’s stored itemId matches, and the TR range is deliberately left unset because every TR number copies the TR01/TR50 templates. The coin cases are the one economy item: using one shows your coin balance, but you cannot bring one into a run — at run start each case is converted into starting money (¥1,000 small / ¥10,000 large) instead.",
+   "text": "The ROGUE table (gRogueItems) is the run’s own toolkit, and its in-game description strings live in a pory file shared by both builds. It holds the no-cost key items: Quest Book, Battle Checker, Healing Flask, the two whistles, C-Gear, Pokégear, Golden Seed and build parts. Also in there are the coin cases, the Link Cable and regional stones (documented under evolution), the 25 rogue Pokéblocks (documented in the pokeblocks section), the 42 Charms/Curses (owned by the mechanics page) and the TR templates (documented under move-items). Two further entries are debug-only nature mints that are never distributed. Item IDs from this table resolve at runtime through the table itself: Rogue_IsItemEnabled checks that the entry’s stored itemId matches, and the TR range is deliberately left unset because every TR number copies the TR01/TR50 templates. The coin cases are the one economy item. Using one shows your coin balance, but you cannot bring one into a run; at run start each case converts into starting money instead, ¥1,000 for the small case and ¥10,000 for the large.",
    "source": "src/data/rogue_items.h @vanilla L82-776 (identical @origin/expansion) (ROGUE item rows: key items, coin cases, Golden Seed, Pokéblocks); data/scripts/Rogue/Strings/Rogue_Strings_Items.pory @vanilla L1-74 (identical @origin/expansion) (in-game description strings); src/rogue_controller.c @vanilla L2348-2363 / @origin/expansion L2346-2361 (Rogue_IsItemEnabled: table lookup and the TR template exemption); src/rogue_controller.c @vanilla L4382-4392, L4608-4619 / @origin/expansion L4373-4383, L4600-4612 (coin cases excluded from run start and converted to money); src/data/rogue_items.h @vanilla L1535-1590 (identical @origin/expansion) (TR templates and the debug mints)"
   }
  ],
@@ -1528,7 +1528,7 @@
    "interactions": [],
    "source": "src/berry.c @vanilla L875-891 / @origin/expansion L1247-1263 (gBerries[] entry); src/data/items.h @vanilla L2143 / @origin/expansion L7808 (gItems price ¥20); src/rogue_script.c @vanilla L689-690 (identical @origin/expansion) (BerryItemToTreatBuff default case); src/data/items.h @vanilla L2140-2150 (Vanilla gItems entry: battle medicine, ItemUseInBattle_EnigmaBerry); src/item_use.c @vanilla L1397-1418 (ItemUseInBattle_EnigmaBerry: the battle effect is looked up by the hidden berry’s effect type); src/data/items.h @origin/expansion L7806-7815 (EX gItems entry: hold effect, unusable in the bag)",
    "differences": {
-    "vanilla": "Firmness unknown (None), yield 1–2, all five tastes 40. In Vanilla this is also a pocket medicine — its battle effect is rolled from a random hidden berry profile.",
+    "vanilla": "Firmness unknown (None), yield 1–2, all five tastes 40. In Vanilla this is also a pocket medicine: its battle effect is rolled from a random hidden berry profile.",
     "ex": "Firmness Hard, yield 2–5, spicy 40 and dry 10. In EX this is a held berry (it restores HP when hit super-effectively) and the readable Enigma Berry is the separate E-Reader item."
    }
   },
@@ -2357,7 +2357,7 @@
     "ex"
    ],
    "price": 20,
-   "effect": "Pokéblock ingredient. Plant in loamy soil to grow a mystery. In EX the Enigma Berry splits in two: the plain berry is a held berry, and this E-Reader is the readable one — planted, it grows from the stored enigma profile.",
+   "effect": "Pokéblock ingredient. Plant in loamy soil to grow a mystery. In EX the Enigma Berry splits in two: the plain berry is a held berry, and this E-Reader is the readable one. Planted, it grows from the stored enigma profile.",
    "treat": "Friendship",
    "flavor": {
     "spicy": 40,
@@ -2384,7 +2384,7 @@
     "vanilla",
     "ex"
    ],
-   "effect": "One of the five Pokéblock tastes. Every berry carries a 0–40 spicy value — the highest is the 40 held by Enigma Berry, Liechi Berry, Petaya Berry and Spelon Berry — and the hub blender sums the berries’ five taste values (plus firmness) to work out the blended block’s flavour and feel. In this fork the taste values are reference data: the block you receive is the berry’s mapped type, not a taste.",
+   "effect": "One of the five Pokéblock tastes. Every berry carries a 0–40 spicy value, the highest 40 held by Enigma Berry, Liechi Berry, Petaya Berry and Spelon Berry. The hub blender sums the berries’ five taste values (plus firmness) to work out the blended block’s flavour and feel. In this fork the taste values are reference data: the block you receive is the berry’s mapped type, not a taste.",
    "interactions": [],
    "source": "include/constants/berry.h @vanilla L13-18 (identical @origin/expansion) (FLAVOR_SPICY–FLAVOR_SOUR, FLAVOR_COUNT 5); include/pokeblock.h @vanilla L26-34 (identical @origin/expansion) (PBLOCK_SPICY–PBLOCK_FEEL: the stored block fields); src/berry_blender.c @vanilla L2322-2427 / @origin/expansion L2325-2430 (CalculatePokeblock: sums the berries’ taste values, last slot = feel)"
   },
@@ -2397,7 +2397,7 @@
     "vanilla",
     "ex"
    ],
-   "effect": "One of the five Pokéblock tastes. Every berry carries a 0–40 dry value — the highest is the 40 held by Apicot Berry, Enigma Berry, Ganlon Berry, Micle Berry and Pamtre Berry — and the hub blender sums the berries’ five taste values (plus firmness) to work out the blended block’s flavour and feel. In this fork the taste values are reference data: the block you receive is the berry’s mapped type, not a taste.",
+   "effect": "One of the five Pokéblock tastes. Every berry carries a 0–40 dry value, the highest 40 held by Apicot Berry, Enigma Berry, Ganlon Berry, Micle Berry and Pamtre Berry. The hub blender sums the berries’ five taste values (plus firmness) to work out the blended block’s flavour and feel. In this fork the taste values are reference data: the block you receive is the berry’s mapped type, not a taste.",
    "interactions": [],
    "source": "include/constants/berry.h @vanilla L13-18 (identical @origin/expansion) (FLAVOR_SPICY–FLAVOR_SOUR, FLAVOR_COUNT 5); include/pokeblock.h @vanilla L26-34 (identical @origin/expansion) (PBLOCK_SPICY–PBLOCK_FEEL: the stored block fields); src/berry_blender.c @vanilla L2322-2427 / @origin/expansion L2325-2430 (CalculatePokeblock: sums the berries’ taste values, last slot = feel)"
   },
@@ -2410,7 +2410,7 @@
     "vanilla",
     "ex"
    ],
-   "effect": "One of the five Pokéblock tastes. Every berry carries a 0–40 sweet value — the highest is the 40 held by Custap Berry, Enigma Berry, Liechi Berry, Salac Berry and Watmel Berry — and the hub blender sums the berries’ five taste values (plus firmness) to work out the blended block’s flavour and feel. In this fork the taste values are reference data: the block you receive is the berry’s mapped type, not a taste.",
+   "effect": "One of the five Pokéblock tastes. Every berry carries a 0–40 sweet value, the highest 40 held by Custap Berry, Enigma Berry, Liechi Berry, Salac Berry and Watmel Berry. The hub blender sums the berries’ five taste values (plus firmness) to work out the blended block’s flavour and feel. In this fork the taste values are reference data: the block you receive is the berry’s mapped type, not a taste.",
    "interactions": [],
    "source": "include/constants/berry.h @vanilla L13-18 (identical @origin/expansion) (FLAVOR_SPICY–FLAVOR_SOUR, FLAVOR_COUNT 5); include/pokeblock.h @vanilla L26-34 (identical @origin/expansion) (PBLOCK_SPICY–PBLOCK_FEEL: the stored block fields); src/berry_blender.c @vanilla L2322-2427 / @origin/expansion L2325-2430 (CalculatePokeblock: sums the berries’ taste values, last slot = feel)"
   },
@@ -2423,7 +2423,7 @@
     "vanilla",
     "ex"
    ],
-   "effect": "One of the five Pokéblock tastes. Every berry carries a 0–40 bitter value — the highest is the 40 held by Durin Berry, Enigma Berry, Ganlon Berry, Jaboca Berry and Petaya Berry — and the hub blender sums the berries’ five taste values (plus firmness) to work out the blended block’s flavour and feel. In this fork the taste values are reference data: the block you receive is the berry’s mapped type, not a taste.",
+   "effect": "One of the five Pokéblock tastes. Every berry carries a 0–40 bitter value, the highest 40 held by Durin Berry, Enigma Berry, Ganlon Berry, Jaboca Berry and Petaya Berry. The hub blender sums the berries’ five taste values (plus firmness) to work out the blended block’s flavour and feel. In this fork the taste values are reference data: the block you receive is the berry’s mapped type, not a taste.",
    "interactions": [],
    "source": "include/constants/berry.h @vanilla L13-18 (identical @origin/expansion) (FLAVOR_SPICY–FLAVOR_SOUR, FLAVOR_COUNT 5); include/pokeblock.h @vanilla L26-34 (identical @origin/expansion) (PBLOCK_SPICY–PBLOCK_FEEL: the stored block fields); src/berry_blender.c @vanilla L2322-2427 / @origin/expansion L2325-2430 (CalculatePokeblock: sums the berries’ taste values, last slot = feel)"
   },
@@ -2436,7 +2436,7 @@
     "vanilla",
     "ex"
    ],
-   "effect": "One of the five Pokéblock tastes. Every berry carries a 0–40 sour value — the highest is the 40 held by Apicot Berry, Belue Berry, Enigma Berry, Rowap Berry and Salac Berry — and the hub blender sums the berries’ five taste values (plus firmness) to work out the blended block’s flavour and feel. In this fork the taste values are reference data: the block you receive is the berry’s mapped type, not a taste.",
+   "effect": "One of the five Pokéblock tastes. Every berry carries a 0–40 sour value, the highest 40 held by Apicot Berry, Belue Berry, Enigma Berry, Rowap Berry and Salac Berry. The hub blender sums the berries’ five taste values (plus firmness) to work out the blended block’s flavour and feel. In this fork the taste values are reference data: the block you receive is the berry’s mapped type, not a taste.",
    "interactions": [],
    "source": "include/constants/berry.h @vanilla L13-18 (identical @origin/expansion) (FLAVOR_SPICY–FLAVOR_SOUR, FLAVOR_COUNT 5); include/pokeblock.h @vanilla L26-34 (identical @origin/expansion) (PBLOCK_SPICY–PBLOCK_FEEL: the stored block fields); src/berry_blender.c @vanilla L2322-2427 / @origin/expansion L2325-2430 (CalculatePokeblock: sums the berries’ taste values, last slot = feel)"
   },
@@ -3861,7 +3861,7 @@
     "ex"
    ],
    "price": 1000,
-   "effect": "Forces the opposing wild Pokémon to flee (battle use). Also a ¥1,000 vending-machine prize in both builds — one of ten possible payouts from the encounter-area machines.",
+   "effect": "Forces the opposing wild Pokémon to flee (battle use). Also a ¥1,000 vending-machine prize in both builds: one of ten possible payouts from the encounter-area machines.",
    "source": "include/constants/items.h @vanilla L94 (ITEM_POKE_DOLL 80); src/data/items.h @vanilla L1010-1021 (gItems entry: price 1000, battle use, POCKET_ITEMS); src/data/text/item_descriptions.h @vanilla L335-338 (in-game description); include/constants/items.h @origin/expansion L193 (ITEM_POKE_DOLL 140); src/data/items.h @origin/expansion L1571-1581 (gItems entry: price 100); src/data/text/item_descriptions.h @origin/expansion L713-716 (in-game description); data/maps/Rogue_Encounter_Shops/scripts.pory @vanilla L30-92 (vending machine: ¥1000, 10-way payout incl. the Poké Doll) (identical @origin/expansion)"
   },
   {
@@ -3921,7 +3921,7 @@
     "ex"
    ],
    "price": 10000,
-   "effect": "Rewrites the targeted Pokémon's ability to its hidden ability (party-menu use; refused if the species has no second ability). EX-exclusive — excluded from the general shop and stocked in the battle-enhancers shop instead.",
+   "effect": "Rewrites the targeted Pokémon's ability to its hidden ability (party-menu use; refused if the species has no second ability). EX-exclusive: excluded from the general shop and stocked in the battle-enhancers shop instead.",
    "source": "include/constants/items.h @origin/expansion L125 (ITEM_ABILITY_CAPSULE 90); src/data/items.h @origin/expansion L968-977 (gItems entry: price 10000, party-menu use, ItemUseOutOfBattle_AbilityCapsule, POCKET_ITEMS); src/data/text/item_descriptions.h @origin/expansion L422-424 (in-game description); src/party_menu.c @origin/expansion L5497-5560 (Task_AbilityCapsule: swaps in the hidden ability, refuses when the species has one ability only); src/rogue_query.c @vanilla L1349-1380 (Query_IsGeneralShopItem: EX ability capsule/patch excluded from the general shop)"
   },
   {
@@ -3932,7 +3932,7 @@
    "versions": [
     "ex"
    ],
-   "effect": "EX-only key item and gate for Mega Evolution: having it in your bag when a run starts enables Mega Evolution for the whole run (picking one up or dropping it mid-run has no effect). Taken from the pedestal in the Config Lab or the Challenge Frontier — it has no price.",
+   "effect": "EX-only key item and gate for Mega Evolution: having it in your bag when a run starts enables Mega Evolution for the whole run (picking one up or dropping it mid-run has no effect). Taken from the pedestal in the Config Lab or the Challenge Frontier. It has no price.",
    "interactions": [
     {
      "with": "Mega Stone",
@@ -3951,7 +3951,7 @@
    "versions": [
     "ex"
    ],
-   "effect": "EX-only key item and gate for Z-Moves: having it in your bag when a run starts enables Z-Moves for the whole run. Taken from the pedestal in the Config Lab or the Challenge Frontier — it has no price.",
+   "effect": "EX-only key item and gate for Z-Moves: having it in your bag when a run starts enables Z-Moves for the whole run. Taken from the pedestal in the Config Lab or the Challenge Frontier. It has no price.",
    "interactions": [
     {
      "with": "Z Crystal",
@@ -3970,7 +3970,7 @@
    "versions": [
     "ex"
    ],
-   "effect": "EX-only key item and gate for Dynamax: having it in your bag when a run starts enables Dynamax for the whole run. Taken from the pedestal in the Config Lab or the Challenge Frontier — it has no price.",
+   "effect": "EX-only key item and gate for Dynamax: having it in your bag when a run starts enables Dynamax for the whole run. Taken from the pedestal in the Config Lab or the Challenge Frontier. It has no price.",
    "interactions": [
     {
      "with": "Tera Orb",
@@ -3989,7 +3989,7 @@
    "versions": [
     "ex"
    ],
-   "effect": "EX-only key item and gate for Terastallization: having it in your bag when a run starts enables Terastallization for the whole run. The Orb holds one Terastallize charge, recharged whenever the party is healed. Taken from the pedestal in the Challenge Frontier — it has no price.",
+   "effect": "EX-only key item and gate for Terastallization: having it in your bag when a run starts enables Terastallization for the whole run. The Orb holds one Terastallize charge, recharged whenever the party is healed. Taken from the pedestal in the Challenge Frontier. It has no price.",
    "interactions": [
     {
      "with": "Dynamax Band",
@@ -6289,7 +6289,7 @@
     }
    ],
    "differences": {
-    "ex": "Currently disabled in Emerald Rogue (its Mega Evolution is unfinished) — it never spawns."
+    "ex": "Currently disabled in Emerald Rogue (its Mega Evolution is unfinished), so it never spawns."
    },
    "source": "src/data/items.h @origin/expansion L4488 (gItems entry); src/data/items.h @origin/expansion L4493-4496 (in-game description); src/rogue_controller.c @origin/expansion L2430-2470 (form-change held items (Orbs, Masks, Red/Blue Orb) only spawn for their species; per-species Mega Stone gating); src/rogue_controller.c @origin/expansion L2395-2419 (always disabled in Rogue: EXP/Dynamax candies, mochi, unfinished Mega Stones)"
   },
@@ -6385,7 +6385,7 @@
     }
    ],
    "differences": {
-    "ex": "Currently disabled in Emerald Rogue (its Mega Evolution is unfinished) — it never spawns."
+    "ex": "Currently disabled in Emerald Rogue (its Mega Evolution is unfinished), so it never spawns."
    },
    "source": "src/data/items.h @origin/expansion L4539 (gItems entry); src/data/items.h @origin/expansion L4544-4547 (in-game description); src/rogue_controller.c @origin/expansion L2430-2470 (form-change held items (Orbs, Masks, Red/Blue Orb) only spawn for their species; per-species Mega Stone gating); src/rogue_controller.c @origin/expansion L2395-2419 (always disabled in Rogue: EXP/Dynamax candies, mochi, unfinished Mega Stones)"
   },
@@ -6419,7 +6419,7 @@
     }
    ],
    "differences": {
-    "ex": "Currently disabled in Emerald Rogue (its Mega Evolution is unfinished) — it never spawns."
+    "ex": "Currently disabled in Emerald Rogue (its Mega Evolution is unfinished), so it never spawns."
    },
    "source": "src/data/items.h @origin/expansion L4556 (gItems entry); src/data/items.h @origin/expansion L4561-4564 (in-game description); src/rogue_controller.c @origin/expansion L2430-2470 (form-change held items (Orbs, Masks, Red/Blue Orb) only spawn for their species; per-species Mega Stone gating); src/rogue_controller.c @origin/expansion L2395-2419 (always disabled in Rogue: EXP/Dynamax candies, mochi, unfinished Mega Stones)"
   },
@@ -6453,7 +6453,7 @@
     }
    ],
    "differences": {
-    "ex": "Currently disabled in Emerald Rogue (its Mega Evolution is unfinished) — it never spawns."
+    "ex": "Currently disabled in Emerald Rogue (its Mega Evolution is unfinished), so it never spawns."
    },
    "source": "src/data/items.h @origin/expansion L4573 (gItems entry); src/data/items.h @origin/expansion L4578-4581 (in-game description); src/rogue_controller.c @origin/expansion L2430-2470 (form-change held items (Orbs, Masks, Red/Blue Orb) only spawn for their species; per-species Mega Stone gating); src/rogue_controller.c @origin/expansion L2395-2419 (always disabled in Rogue: EXP/Dynamax candies, mochi, unfinished Mega Stones)"
   },
@@ -6580,7 +6580,7 @@
     }
    ],
    "differences": {
-    "ex": "Currently disabled in Emerald Rogue (its Mega Evolution is unfinished) — it never spawns."
+    "ex": "Currently disabled in Emerald Rogue (its Mega Evolution is unfinished), so it never spawns."
    },
    "source": "src/data/items.h @origin/expansion L4635 (gItems entry); src/data/text/item_descriptions.h @origin/expansion L1719-1722 (in-game description); src/rogue_controller.c @origin/expansion L2430-2470 (form-change held items (Orbs, Masks, Red/Blue Orb) only spawn for their species; per-species Mega Stone gating); src/rogue_controller.c @origin/expansion L2395-2419 (always disabled in Rogue: EXP/Dynamax candies, mochi, unfinished Mega Stones)"
   },
@@ -6645,7 +6645,7 @@
     }
    ],
    "differences": {
-    "ex": "Currently disabled in Emerald Rogue (its Mega Evolution is unfinished) — it never spawns."
+    "ex": "Currently disabled in Emerald Rogue (its Mega Evolution is unfinished), so it never spawns."
    },
    "source": "src/data/items.h @origin/expansion L4666 (gItems entry); src/data/text/item_descriptions.h @origin/expansion L1754-1757 (in-game description); src/rogue_controller.c @origin/expansion L2430-2470 (form-change held items (Orbs, Masks, Red/Blue Orb) only spawn for their species; per-species Mega Stone gating); src/rogue_controller.c @origin/expansion L2395-2419 (always disabled in Rogue: EXP/Dynamax candies, mochi, unfinished Mega Stones)"
   },
@@ -6679,7 +6679,7 @@
     }
    ],
    "differences": {
-    "ex": "Currently disabled in Emerald Rogue (its Mega Evolution is unfinished) — it never spawns."
+    "ex": "Currently disabled in Emerald Rogue (its Mega Evolution is unfinished), so it never spawns."
    },
    "source": "src/data/items.h @origin/expansion L4680 (gItems entry); src/data/text/item_descriptions.h @origin/expansion L1759-1762 (in-game description); src/rogue_controller.c @origin/expansion L2430-2470 (form-change held items (Orbs, Masks, Red/Blue Orb) only spawn for their species; per-species Mega Stone gating); src/rogue_controller.c @origin/expansion L2395-2419 (always disabled in Rogue: EXP/Dynamax candies, mochi, unfinished Mega Stones)"
   },
@@ -6806,7 +6806,7 @@
     }
    ],
    "differences": {
-    "ex": "Currently disabled in Emerald Rogue (its Mega Evolution is unfinished) — it never spawns."
+    "ex": "Currently disabled in Emerald Rogue (its Mega Evolution is unfinished), so it never spawns."
    },
    "source": "src/data/items.h @origin/expansion L4745 (gItems entry); src/data/items.h @origin/expansion L4750-4753 (in-game description); src/rogue_controller.c @origin/expansion L2430-2470 (form-change held items (Orbs, Masks, Red/Blue Orb) only spawn for their species; per-species Mega Stone gating); src/rogue_controller.c @origin/expansion L2395-2419 (always disabled in Rogue: EXP/Dynamax candies, mochi, unfinished Mega Stones)"
   },
@@ -6840,7 +6840,7 @@
     }
    ],
    "differences": {
-    "ex": "Currently disabled in Emerald Rogue (its Mega Evolution is unfinished) — it never spawns."
+    "ex": "Currently disabled in Emerald Rogue (its Mega Evolution is unfinished), so it never spawns."
    },
    "source": "src/data/items.h @origin/expansion L4762 (gItems entry); src/data/items.h @origin/expansion L4767-4770 (in-game description); src/rogue_controller.c @origin/expansion L2430-2470 (form-change held items (Orbs, Masks, Red/Blue Orb) only spawn for their species; per-species Mega Stone gating); src/rogue_controller.c @origin/expansion L2395-2419 (always disabled in Rogue: EXP/Dynamax candies, mochi, unfinished Mega Stones)"
   },
@@ -6905,7 +6905,7 @@
     }
    ],
    "differences": {
-    "ex": "Currently disabled in Emerald Rogue (its Mega Evolution is unfinished) — it never spawns."
+    "ex": "Currently disabled in Emerald Rogue (its Mega Evolution is unfinished), so it never spawns."
    },
    "source": "src/data/items.h @origin/expansion L4796 (gItems entry); src/data/items.h @origin/expansion L4801-4804 (in-game description); src/rogue_controller.c @origin/expansion L2430-2470 (form-change held items (Orbs, Masks, Red/Blue Orb) only spawn for their species; per-species Mega Stone gating); src/rogue_controller.c @origin/expansion L2395-2419 (always disabled in Rogue: EXP/Dynamax candies, mochi, unfinished Mega Stones)"
   },
@@ -6939,7 +6939,7 @@
     }
    ],
    "differences": {
-    "ex": "Currently disabled in Emerald Rogue (its Mega Evolution is unfinished) — it never spawns."
+    "ex": "Currently disabled in Emerald Rogue (its Mega Evolution is unfinished), so it never spawns."
    },
    "source": "src/data/items.h @origin/expansion L4813 (gItems entry); src/data/items.h @origin/expansion L4818-4821 (in-game description); src/rogue_controller.c @origin/expansion L2430-2470 (form-change held items (Orbs, Masks, Red/Blue Orb) only spawn for their species; per-species Mega Stone gating); src/rogue_controller.c @origin/expansion L2395-2419 (always disabled in Rogue: EXP/Dynamax candies, mochi, unfinished Mega Stones)"
   },
@@ -8040,7 +8040,7 @@
     "ex"
    ],
    "price": 0,
-   "effect": "Triggers Necrozma's Ultra Burst at the start of battle while held (EX form-change item; Z-crystal hold effect). Quest reward only — price 0, so it is never stocked by the shops.",
+   "effect": "Triggers Necrozma's Ultra Burst at the start of battle while held (EX form-change item; Z-crystal hold effect). Quest reward only: price 0, so it is never stocked by the shops.",
    "source": "include/constants/items.h @origin/expansion L501 (ITEM_ULTRANECROZIUM_Z 402); src/data/items.h @origin/expansion L5493-5503 (gItems entry: price 0, Z_CRYSTAL hold, POCKET_ITEMS); src/data/text/item_descriptions.h @origin/expansion L2046-2049 (in-game description); src/data/pokemon/form_change_tables.h @origin/expansion L1260-1266 (Necrozma: FORM_CHANGE_BATTLE_ULTRA_BURST with Ultranecrozium Z)"
   },
   {
@@ -8057,7 +8057,7 @@
     {
      "with": "Sheer Force",
      "kind": "ability",
-     "effect": "A move with a Sheer Force boost (its side effect is removed) deals no Life Orb recoil — the recoil is skipped with the side effect.",
+     "effect": "A move with a Sheer Force boost (its side effect is removed) deals no Life Orb recoil: the recoil is skipped with the side effect.",
      "source": "src/battle_util.c @origin/expansion L8166-8180 (Life Orb: no recoil under Sheer Force or Magic Guard; 1/10 max HP otherwise); src/battle_util.c @origin/expansion L11656-11660 (TestSheerForceFlag: Sheer Force ability + a move with a sheerForceBoost)"
     },
     {
@@ -8485,7 +8485,7 @@
     {
      "with": "Acrobatics",
      "kind": "ability",
-     "effect": "Acrobatics still doubles its power when the Flying Gem activates — the ×2 is applied to the base power first, then the Gem’s +30% on top.",
+     "effect": "Acrobatics still doubles its power when the Flying Gem activates: the ×2 is applied to the base power first, then the Gem’s +30% on top.",
      "source": "src/battle_util.c @origin/expansion L9115-9120 (EFFECT_ACROBATICS doubles power when holding no item, or when a Gem activated for the move); src/battle_util.c @origin/expansion L9336-9337 (the Gem boost multiplies in after the move-effect doubling)"
     },
     {
@@ -9665,7 +9665,7 @@
     "ex"
    ],
    "price": 9600,
-   "effect": "A hold item that raises the power of WATER-type moves — +5% in Vanilla, +20% in EX.",
+   "effect": "A hold item that raises the power of WATER-type moves: +5% in Vanilla, +20% in EX.",
    "interactions": [
     {
      "with": "Water-type moves",
@@ -9923,7 +9923,7 @@
     {
      "with": "Gorilla Tactics",
      "kind": "ability",
-     "effect": "Gorilla Tactics applies the same move lock — the item and the ability share the choice system.",
+     "effect": "Gorilla Tactics applies the same move lock: the item and the ability share the choice system.",
      "source": "src/battle_util.c @origin/expansion L1858-1881 (choice move lock incl. Gorilla Tactics); src/battle_script_commands.c @origin/expansion L5641-5661 (MOVEEND_CHOICE_MOVE: the choice lock (Struggle, Baton Pass and Healing Wish do not lock; a lost move unlocks))"
     },
     {
@@ -9952,7 +9952,7 @@
     {
      "with": "Gorilla Tactics",
      "kind": "ability",
-     "effect": "Gorilla Tactics applies the same move lock — the item and the ability share the choice system.",
+     "effect": "Gorilla Tactics applies the same move lock: the item and the ability share the choice system.",
      "source": "src/battle_util.c @origin/expansion L1858-1881 (choice move lock incl. Gorilla Tactics); src/battle_script_commands.c @origin/expansion L5641-5661 (MOVEEND_CHOICE_MOVE: the choice lock (Struggle, Baton Pass and Healing Wish do not lock; a lost move unlocks))"
     },
     {
@@ -9978,7 +9978,7 @@
     {
      "with": "Gorilla Tactics",
      "kind": "ability",
-     "effect": "Gorilla Tactics applies the same move lock — the item and the ability share the choice system.",
+     "effect": "Gorilla Tactics applies the same move lock: the item and the ability share the choice system.",
      "source": "src/battle_util.c @origin/expansion L1858-1881 (choice move lock incl. Gorilla Tactics); src/battle_script_commands.c @origin/expansion L5641-5661 (MOVEEND_CHOICE_MOVE: the choice lock (Struggle, Baton Pass and Healing Wish do not lock; a lost move unlocks))"
     },
     {
@@ -10072,7 +10072,7 @@
     "ex"
    ],
    "price": 400,
-   "effect": "A flavor hold item (EX, printed in-game as “GimighoulCoin”): “Gimmighoul hoard and treasure these curious coins.” No hold or battle effect in this fork — Gimmighoul has no evolution entry, so the coin is collectible only.",
+   "effect": "A flavor hold item (EX, printed in-game as “GimighoulCoin”): “Gimmighoul hoard and treasure these curious coins.” No hold or battle effect in this fork: Gimmighoul has no evolution entry, so the coin is collectible only.",
    "source": "include/constants/items.h @origin/expansion L936 (ITEM_GIMMIGHOUL_COIN 777); src/data/items.h @origin/expansion L10064-10072 (gItems entry: price 400, bag-menu inert, POCKET_ITEMS); src/data/text/item_descriptions.h @origin/expansion L3862-3865 (in-game description)"
   },
   {
@@ -10084,7 +10084,7 @@
     "ex"
    ],
    "price": 3000,
-   "effect": "A flavor hold item (EX, printed in-game as “Leader'sCrest”): “A shard of an old blade of some sort. Held by Bisharp.” No hold or battle effect in this fork — Bisharp has no evolution entry here.",
+   "effect": "A flavor hold item (EX, printed in-game as “Leader'sCrest”): “A shard of an old blade of some sort. Held by Bisharp.” No hold or battle effect in this fork: Bisharp has no evolution entry here.",
    "source": "include/constants/items.h @origin/expansion L937 (ITEM_LEADERS_CREST 778); src/data/items.h @origin/expansion L10074-10082 (gItems entry: price 3000, bag-menu inert, POCKET_ITEMS); src/data/text/item_descriptions.h @origin/expansion L3867-3870 (in-game description)"
   },
   {
@@ -10096,7 +10096,7 @@
     "ex"
    ],
    "price": 0,
-   "effect": "Turns Zacian into its Crowned Sword form at the start of battle (and back to Hero of Many Battles at the end) while held (EX form-change item). Quest reward only — price 0, so it is never stocked by the shops.",
+   "effect": "Turns Zacian into its Crowned Sword form at the start of battle (and back to Hero of Many Battles at the end) while held (EX form-change item). Quest reward only: price 0, so it is never stocked by the shops.",
    "source": "include/constants/items.h @origin/expansion L390 (ITEM_RUSTED_SWORD 299); src/data/items.h @origin/expansion L3487-3495 (gItems entry: price 0, bag-menu inert, POCKET_ITEMS); src/data/text/item_descriptions.h @origin/expansion L1532-1535 (in-game description); src/data/pokemon/form_change_tables.h @origin/expansion L1461-1462 (Zacian: FORM_CHANGE_BEGIN_BATTLE/END_BATTLE with Rusted Sword ↔ Crowned Sword)"
   },
   {
@@ -10108,7 +10108,7 @@
     "ex"
    ],
    "price": 0,
-   "effect": "Turns Zamazenta into its Crowned Shield form at the start of battle (and back to Hero of Many Battles at the end) while held (EX form-change item). Quest reward only — price 0, so it is never stocked by the shops.",
+   "effect": "Turns Zamazenta into its Crowned Shield form at the start of battle (and back to Hero of Many Battles at the end) while held (EX form-change item). Quest reward only: price 0, so it is never stocked by the shops.",
    "source": "include/constants/items.h @origin/expansion L391 (ITEM_RUSTED_SHIELD 300); src/data/items.h @origin/expansion L3497-3505 (gItems entry: price 0, bag-menu inert, POCKET_ITEMS); src/data/text/item_descriptions.h @origin/expansion L1537-1540 (in-game description); src/data/pokemon/form_change_tables.h @origin/expansion L1469-1470 (Zamazenta: FORM_CHANGE_BEGIN_BATTLE/END_BATTLE with Rusted Shield ↔ Crowned Shield)"
   },
   {
@@ -10120,7 +10120,7 @@
     "ex"
    ],
    "price": 0,
-   "effect": "Turns Dialga into its Origin Forme while held (EX form-change item). Quest reward only — price 0, so it is never stocked by the shops.",
+   "effect": "Turns Dialga into its Origin Forme while held (EX form-change item). Quest reward only: price 0, so it is never stocked by the shops.",
    "source": "include/constants/items.h @origin/expansion L964 (ITEM_ADAMANT_CRYSTAL 803); src/data/items.h @origin/expansion L10331-10340 (gItems entry: price 0, bag-menu inert, POCKET_ITEMS); src/data/text/item_descriptions.h @origin/expansion L3907-3910 (in-game description); src/data/pokemon/form_change_tables.h @origin/expansion L701 (Dialga: FORM_CHANGE_ITEM_HOLD Adamant Crystal → Origin Forme)"
   },
   {
@@ -10132,7 +10132,7 @@
     "ex"
    ],
    "price": 0,
-   "effect": "Turns Giratina into its Origin Forme while held (EX form-change item). Quest reward only — price 0, so it is never stocked by the shops.",
+   "effect": "Turns Giratina into its Origin Forme while held (EX form-change item). Quest reward only: price 0, so it is never stocked by the shops.",
    "source": "include/constants/items.h @origin/expansion L965 (ITEM_GRISEOUS_CORE 804); src/data/items.h @origin/expansion L10342-10351 (gItems entry: price 0, bag-menu inert, POCKET_ITEMS); src/data/text/item_descriptions.h @origin/expansion L3912-3915 (in-game description); src/data/pokemon/form_change_tables.h @origin/expansion L720 (Giratina: FORM_CHANGE_ITEM_HOLD Griseous Core → Origin Forme)"
   },
   {
@@ -10144,7 +10144,7 @@
     "ex"
    ],
    "price": 0,
-   "effect": "Turns Palkia into its Origin Forme while held (EX form-change item). Quest reward only — price 0, so it is never stocked by the shops.",
+   "effect": "Turns Palkia into its Origin Forme while held (EX form-change item). Quest reward only: price 0, so it is never stocked by the shops.",
    "source": "include/constants/items.h @origin/expansion L966 (ITEM_LUSTROUS_GLOBE 805); src/data/items.h @origin/expansion L10353-10362 (gItems entry: price 0, bag-menu inert, POCKET_ITEMS); src/data/text/item_descriptions.h @origin/expansion L3917-3920 (in-game description); src/data/pokemon/form_change_tables.h @origin/expansion L709 (Palkia: FORM_CHANGE_ITEM_HOLD Lustrous Globe → Origin Forme)"
   },
   {
@@ -10620,7 +10620,7 @@
     {
      "with": "Sturdy",
      "kind": "ability",
-     "effect": "Sturdy is checked before the Sash — if both are present the ability wins and the Sash is not consumed.",
+     "effect": "Sturdy is checked before the Sash: if both are present the ability wins and the Sash is not consumed.",
      "source": "src/battle_script_commands.c @origin/expansion L2185-2198 (Focus Band 10% survive, then Sturdy, then Focus Sash (full HP only))"
     }
    ],
@@ -10640,13 +10640,13 @@
     {
      "with": "Levitate",
      "kind": "ability",
-     "effect": "The holder is still grounded — the Iron Ball is checked before Levitate.",
+     "effect": "The holder is still grounded: the Iron Ball is checked before Levitate.",
      "source": "src/battle_util.c @origin/expansion L8762-8788 (grounded check order: Iron Ball > Gravity > Rooted > Smacked Down > Telekinesis > Magnet Rise > Air Balloon > Levitate)"
     },
     {
      "with": "Magnet Rise",
      "kind": "ability",
-     "effect": "The holder is still grounded — checked before Magnet Rise.",
+     "effect": "The holder is still grounded: checked before Magnet Rise.",
      "source": "src/battle_util.c @origin/expansion L8762-8788 (grounded check order: Iron Ball > Gravity > Rooted > Smacked Down > Telekinesis > Magnet Rise > Air Balloon > Levitate)"
     },
     {
@@ -11084,7 +11084,7 @@
     {
      "with": "Shield Dust",
      "kind": "ability",
-     "effect": "Does the same job as Shield Dust — the foe’s status move has no secondary effect.",
+     "effect": "Does the same job as Shield Dust: the foe’s status move has no secondary effect.",
      "source": "src/battle_script_commands.c @origin/expansion L2988-3005 (Covert Cloak: the foe’s status move has no secondary effect (like Shield Dust))"
     }
    ],
@@ -11430,7 +11430,7 @@
     "ex"
    ],
    "price": 0,
-   "effect": "Guarantees the capture of any wild Pokémon (forced to maximum shakes). Not sellable — the only source is the gameshow route-item drop (weight 1); its rogue shop price is ¥50,000.",
+   "effect": "Guarantees the capture of any wild Pokémon (forced to maximum shakes). Not sellable: the only source is the gameshow route-item drop (weight 1); its rogue shop price is ¥50,000.",
    "source": "src/data/items.h @vanilla L16 (gItems entry); src/data/text/item_descriptions.h @vanilla L5-8 (in-game description); src/data/items.h @origin/expansion L70 (gItems entry); src/data/text/item_descriptions.h @origin/expansion L20-23 (in-game description); src/battle_script_commands.c @vanilla L10198-10200, L10244-10245 / @origin/expansion L15453-15455 (usedMasterBall flag, then shakes forced to 3); src/rogue_controller.c @vanilla L10188-10230 / @origin/expansion L10179-10221 (gameshow-only drop weight); src/rogue_baked.c @vanilla L1424-1426 (identical @origin/expansion) (¥50,000 price)"
   },
   {
@@ -11563,7 +11563,7 @@
     "ex"
    ],
    "price": 1000,
-   "effect": "No catching bonus in either build (a plain ×1 ball); the friendship perk IS implemented — a Pokémon caught in a Luxury Ball gains +1 extra friendship on every positive friendship gain (friendship items, walking, battle/EV events), and it stacks with a Soothe Bell’s ×1.5.",
+   "effect": "No catching bonus in either build (a plain ×1 ball); the friendship perk IS implemented: a Pokémon caught in a Luxury Ball gains +1 extra friendship on every positive friendship gain (friendship items, walking, battle/EV events), and it stacks with a Soothe Bell’s ×1.5.",
    "source": "src/data/items.h @vanilla L146 (gItems entry); src/data/text/item_descriptions.h @vanilla L55-58 (in-game description); src/data/items.h @origin/expansion L180 (gItems entry); src/data/text/item_descriptions.h @origin/expansion L70-73 (in-game description); src/battle_script_commands.c @vanilla L10176-10179 (explicit ×1 case for the Luxury Ball) / @origin/expansion L15190 (no case in the EX per-ball switch; base multiplier 100 = ×1); src/pokemon.c @vanilla L5095-5111, L6360-6366 / @origin/expansion L3494-3510, L4956-4962 (+1 friendship on every positive gain when caught in a Luxury Ball: item-use path and walk/event path)"
   },
   {
@@ -11591,7 +11591,7 @@
     "ex"
    ],
    "price": 300,
-   "effect": "EX-only. ×1 ball (no case in the EX per-ball switch); a Pokémon caught in a Heal Ball is fully healed on capture — HP restored to full, all PP restored, every status condition cured (stronger than the original 30 HP recovery).",
+   "effect": "EX-only. ×1 ball (no case in the EX per-ball switch); a Pokémon caught in a Heal Ball is fully healed on capture: HP restored to full, all PP restored, every status condition cured (stronger than the original 30 HP recovery).",
    "source": "src/data/items.h @origin/expansion L92 (gItems entry); src/data/text/item_descriptions.h @origin/expansion L30-33 (in-game description); src/battle_script_commands.c @origin/expansion L15190 (no case in the EX per-ball switch; base multiplier 100 = ×1); src/battle_script_commands.c @origin/expansion L15427-15433 (catch-success heal: full HP + PP restore, status conditions cured)"
   },
   {
@@ -11699,7 +11699,7 @@
     "ex"
    ],
    "price": 0,
-   "effect": "Not a multiplier — it shifts the target’s base catch rate before the odds are rolled: −20 under 100 kg, 0 under 200 kg, +20 under 300 kg, +30 at 300 kg+ (GEN_LATEST config). Rogue price ¥1,500.",
+   "effect": "Not a multiplier. It shifts the target’s base catch rate before the odds are rolled: −20 under 100 kg, 0 under 200 kg, +20 under 300 kg, +30 at 300 kg+ (GEN_LATEST config). Rogue price ¥1,500.",
    "source": "src/data/items.h @origin/expansion L257 (gItems entry); src/data/text/item_descriptions.h @origin/expansion L105-108 (in-game description); src/battle_script_commands.c @origin/expansion L15345-15382 (weight bands); src/rogue_baked.c @vanilla L1499-1507 (identical @origin/expansion) (price)"
   },
   {
@@ -11723,7 +11723,7 @@
     "ex"
    ],
    "price": 0,
-   "effect": "The Gen 8 reduction to ×1 is not in effect in this build — its case falls straight through to the Great/Safari assignment, so it is ×1.5. Rogue price ¥0.",
+   "effect": "The Gen 8 reduction to ×1 is not in effect in this build: its case falls straight through to the Great/Safari assignment, so it is ×1.5. Rogue price ¥0.",
    "source": "src/data/items.h @origin/expansion L290 (gItems entry); src/data/text/item_descriptions.h @origin/expansion L125-128 (in-game description); src/battle_script_commands.c @origin/expansion L15250-15252 (config-dependent multiplier); src/rogue_baked.c @vanilla L1518-1524 (identical @origin/expansion) (price)"
   },
   {
@@ -11897,7 +11897,7 @@
     "ex"
    ],
    "price": 300,
-   "effect": "Raises the base HP of one Pokémon by 1 EV per use (no friendship-tier scaling beyond +3/+2/+1) — in EX the cheap friendship pump; the per-stat cap is the full 252 since feathers carry no vitamin flag.",
+   "effect": "Raises the base HP of one Pokémon by 1 EV per use (no friendship-tier scaling beyond +3/+2/+1). In EX it is the cheap friendship pump; the per-stat cap is the full 252 since feathers carry no vitamin flag.",
    "interactions": [
     {
      "with": "Soothe Bell",
@@ -11917,7 +11917,7 @@
     "ex"
    ],
    "price": 300,
-   "effect": "Raises the base Attack of one Pokémon by 1 EV per use (no friendship-tier scaling beyond +3/+2/+1) — in EX the cheap friendship pump; the per-stat cap is the full 252 since feathers carry no vitamin flag.",
+   "effect": "Raises the base Attack of one Pokémon by 1 EV per use (no friendship-tier scaling beyond +3/+2/+1). In EX it is the cheap friendship pump; the per-stat cap is the full 252 since feathers carry no vitamin flag.",
    "interactions": [
     {
      "with": "Soothe Bell",
@@ -11937,7 +11937,7 @@
     "ex"
    ],
    "price": 300,
-   "effect": "Raises the base Defense of one Pokémon by 1 EV per use (no friendship-tier scaling beyond +3/+2/+1) — in EX the cheap friendship pump; the per-stat cap is the full 252 since feathers carry no vitamin flag.",
+   "effect": "Raises the base Defense of one Pokémon by 1 EV per use (no friendship-tier scaling beyond +3/+2/+1). In EX it is the cheap friendship pump; the per-stat cap is the full 252 since feathers carry no vitamin flag.",
    "interactions": [
     {
      "with": "Soothe Bell",
@@ -11957,7 +11957,7 @@
     "ex"
    ],
    "price": 300,
-   "effect": "Raises the base Sp. Atk of one Pokémon by 1 EV per use (no friendship-tier scaling beyond +3/+2/+1) — in EX the cheap friendship pump; the per-stat cap is the full 252 since feathers carry no vitamin flag.",
+   "effect": "Raises the base Sp. Atk of one Pokémon by 1 EV per use (no friendship-tier scaling beyond +3/+2/+1). In EX it is the cheap friendship pump; the per-stat cap is the full 252 since feathers carry no vitamin flag.",
    "interactions": [
     {
      "with": "Soothe Bell",
@@ -11977,7 +11977,7 @@
     "ex"
    ],
    "price": 300,
-   "effect": "Raises the base Sp. Def of one Pokémon by 1 EV per use (no friendship-tier scaling beyond +3/+2/+1) — in EX the cheap friendship pump; the per-stat cap is the full 252 since feathers carry no vitamin flag.",
+   "effect": "Raises the base Sp. Def of one Pokémon by 1 EV per use (no friendship-tier scaling beyond +3/+2/+1). In EX it is the cheap friendship pump; the per-stat cap is the full 252 since feathers carry no vitamin flag.",
    "interactions": [
     {
      "with": "Soothe Bell",
@@ -11997,7 +11997,7 @@
     "ex"
    ],
    "price": 300,
-   "effect": "Raises the base Speed of one Pokémon by 1 EV per use (no friendship-tier scaling beyond +3/+2/+1) — in EX the cheap friendship pump; the per-stat cap is the full 252 since feathers carry no vitamin flag.",
+   "effect": "Raises the base Speed of one Pokémon by 1 EV per use (no friendship-tier scaling beyond +3/+2/+1). In EX it is the cheap friendship pump; the per-stat cap is the full 252 since feathers carry no vitamin flag.",
    "interactions": [
     {
      "with": "Soothe Bell",
@@ -12056,7 +12056,7 @@
     "vanilla"
    ],
    "price": 0,
-   "effect": "Beeps near invisible (buried) items. Vanilla-only — EX drops it and ships the Dowsing Machine instead.",
+   "effect": "Beeps near invisible (buried) items. Vanilla-only: EX drops it and ships the Dowsing Machine instead.",
    "source": "src/data/items.h @vanilla L3170 (gItems entry); src/data/text/item_descriptions.h @vanilla L985-988 (in-game description); src/item_use.c @vanilla L358-367 (ItemUseOutOfBattle_Itemfinder: beeping toward buried items)"
   },
   {
@@ -12146,7 +12146,7 @@
     "ex"
    ],
    "price": 0,
-   "effect": "Beeps near buried items — the EX replacement for Vanilla’s Itemfinder (printed in-game as “Dowsing MCHN” to fit the name limit). Key item; never stocked by the rogue shops.",
+   "effect": "Beeps near buried items: the EX replacement for Vanilla’s Itemfinder (printed in-game as “Dowsing MCHN” to fit the name limit). Key item; never stocked by the rogue shops.",
    "source": "src/data/items.h @origin/expansion L9457 (gItems entry); src/data/text/item_descriptions.h @origin/expansion L3593-3596 (in-game description); src/data/items.h @origin/expansion L9457-9469 (reuses ItemUseOutOfBattle_Itemfinder); src/item_use.c @origin/expansion L394-404 (ItemUseOutOfBattle_Itemfinder)"
   },
   {
@@ -12159,7 +12159,7 @@
     "ex"
    ],
    "price": 350,
-   "effect": "Arms a 100-step counter that would suppress weak wild encounters — in the classic grass-encounter path. It has no effect on this game’s room encounters: encounters are prerolled per room, and the room-encounter code never reads the repel/lure counter (negative claim; the counter only decays). Its one live effect: while armed, it suppresses the wandering-mons auto-battle (touching your follow mon no longer auto-starts a wild battle). EX adds a matching Lure (hard-disabled there) that would reverse the effect.",
+   "effect": "Arms a 100-step counter that would suppress weak wild encounters, in the classic grass-encounter path. It has no effect on this game’s room encounters: encounters are prerolled per room, and the room-encounter code never reads the repel/lure counter (negative claim; the counter only decays). Its one live effect: while armed, it suppresses the wandering-mons auto-battle (touching your follow mon no longer auto-starts a wild battle). EX adds a matching Lure (hard-disabled there) that would reverse the effect.",
    "differences": {
     "ex": "EX table price ¥400 (Vanilla ¥350)."
    },
@@ -12175,7 +12175,7 @@
     "ex"
    ],
    "price": 500,
-   "effect": "Arms a 200-step counter that would suppress weak wild encounters — in the classic grass-encounter path. It has no effect on this game’s room encounters: encounters are prerolled per room, and the room-encounter code never reads the repel/lure counter (negative claim; the counter only decays). Its one live effect: while armed, it suppresses the wandering-mons auto-battle (touching your follow mon no longer auto-starts a wild battle).",
+   "effect": "Arms a 200-step counter that would suppress weak wild encounters, in the classic grass-encounter path. It has no effect on this game’s room encounters: encounters are prerolled per room, and the room-encounter code never reads the repel/lure counter (negative claim; the counter only decays). Its one live effect: while armed, it suppresses the wandering-mons auto-battle (touching your follow mon no longer auto-starts a wild battle).",
    "differences": {
     "ex": "EX table price ¥700 (Vanilla ¥500)."
    },
@@ -12191,7 +12191,7 @@
     "ex"
    ],
    "price": 700,
-   "effect": "Arms a 250-step counter that would suppress weak wild encounters — in the classic grass-encounter path. It has no effect on this game’s room encounters: encounters are prerolled per room, and the room-encounter code never reads the repel/lure counter (negative claim; the counter only decays). Its one live effect: while armed, it suppresses the wandering-mons auto-battle (touching your follow mon no longer auto-starts a wild battle).",
+   "effect": "Arms a 250-step counter that would suppress weak wild encounters, in the classic grass-encounter path. It has no effect on this game’s room encounters: encounters are prerolled per room, and the room-encounter code never reads the repel/lure counter (negative claim; the counter only decays). Its one live effect: while armed, it suppresses the wandering-mons auto-battle (touching your follow mon no longer auto-starts a wild battle).",
    "differences": {
     "ex": "EX table price ¥900 (Vanilla ¥700)."
    },
@@ -12206,7 +12206,7 @@
     "ex"
    ],
    "price": 400,
-   "effect": "Arms a 100-step counter with the REPEL_LURE_MASK bit that draws weak wild encounters toward you — the inverse of the Repel. Hard-disabled in EX (Rogue_IsItemEnabled → FALSE, “Not implemented/needed” block): it can’t be bought or used in a run. The counter is inert in this game anyway: room encounters are prerolled per room, and the room-encounter code never reads the repel/lure counter (only the unused classic grass-encounter path does). EX-only.",
+   "effect": "Arms a 100-step counter with the REPEL_LURE_MASK bit that draws weak wild encounters toward you, the inverse of the Repel. Hard-disabled in EX (Rogue_IsItemEnabled → FALSE, “Not implemented/needed” block): it can’t be bought or used in a run. The counter is inert in this game anyway: room encounters are prerolled per room, and the room-encounter code never reads the repel/lure counter (only the unused classic grass-encounter path does). EX-only.",
    "source": "src/rogue_controller.c @origin/expansion L2525-2529, L2553 (Rogue_IsItemEnabled: ITEM_LURE/SUPER_LURE/MAX_LURE in the “Not implemented/needed” block → FALSE); src/data/items.h @origin/expansion L1409 (gItems entry); src/data/text/item_descriptions.h @origin/expansion L615-618 (in-game description); src/item_use.c @origin/expansion L1222-1236 (Task_UseLure: arms VAR_REPEL_STEP_COUNT with the REPEL_LURE_MASK bit); src/wild_encounter.c @origin/expansion L168-172 (the classic grass path that would consume it: 20% swap to the weak slot); src/rogue_controller.c @origin/expansion L5364-5397 (Rogue_SelectWildDenEncounterRoom: room encounters are prerolled per room with no repel/lure counter reference — negative claim)"
   },
   {
@@ -12243,7 +12243,7 @@
     "ex"
    ],
    "price": 550,
-   "effect": "The run’s abort button: leaves the current encounter area instantly. The only field item with a dedicated rogue price — ¥8,000 while a run is active, ¥16,000 in the hub.",
+   "effect": "The run’s abort button: leaves the current encounter area instantly. The only field item with a dedicated rogue price: ¥8,000 while a run is active, ¥16,000 in the hub.",
    "differences": {
     "ex": "In EX it is a key item (table price ¥0); in Vanilla a normal ¥550 item."
    },
@@ -12282,9 +12282,9 @@
    "versions": [
     "ex"
    ],
-   "effect": "EX-only item: a mysterious string that makes some Pokémon evolve without a trade — the Gen 6 trade-alternative for twelve evolutions (Alakazam, Machamp, Golem + Alolan Golem, Gengar, Gigalith, Conkeldurr, Trevenant, Gourgeist).",
+   "effect": "EX-only item: a mysterious string that makes some Pokémon evolve without a trade, the Gen 6 trade-alternative for twelve evolutions (Alakazam, Machamp, Golem + Alolan Golem, Gengar, Gigalith, Conkeldurr, Trevenant, Gourgeist).",
    "differences": {
-    "ex": "Dead in Rogue: Rogue_ModifyEvolution nulls every Linking Cord evolution (the Link Cable is Rogue’s stand-in for trading) and the item is excluded from spawns — “Link cable is Rogue’s item”."
+    "ex": "Dead in Rogue: Rogue_ModifyEvolution nulls every Linking Cord evolution (the Link Cable is Rogue’s stand-in for trading) and the item is excluded from spawns: “Link cable is Rogue’s item”."
    },
    "source": "include/constants/items.h @origin/expansion L969 (ITEM_LINKING_CORD 807); src/data/items.h @origin/expansion L10375-10384 (gItems entry: price 8000, party-menu use, evolution-stone field use); src/data/text/item_descriptions.h @origin/expansion L1308-1311 (in-game description); src/data/pokemon/item_effects.h @origin/expansion L631 (gItemEffect_EvoItem); src/data/pokemon/species_info/gen_1.h @origin/expansion L5045, L5241, L5748, L5831, L7207 (Alakazam, Machamp, Golem, Alolan Golem, Gengar); src/data/pokemon/species_info/gen_5.h @origin/expansion L1661, L2156 (Gigalith, Conkeldurr); src/data/pokemon/species_info/gen_6.h @origin/expansion L4008, L4110-4196 (Trevenant, Gourgeist); src/rogue_baked.c @vanilla L600-609 (identical @origin/expansion) (Rogue_ModifyEvolution: EX nulls the Linking Cord evolutions — the Link Cable covers trade); src/rogue_controller.c @origin/expansion L2540-2553 (Rogue_IsItemEnabled: excluded from spawns); src/rogue_query.c @vanilla L1349-1353 (identical @origin/expansion) (the general shop excludes evolution items)"
   },
@@ -12428,7 +12428,7 @@
    "versions": [
     "ex"
    ],
-   "effect": "EX-only stone: evolves by use (Murkrow → Honchkrow, Misdreavus → Mismagius, Lampent → Chandelure, Doublade → Aegislash, and — via the Rogue profiles — Rockruff → Lycanroc (Dusk)).",
+   "effect": "EX-only stone: evolves by use (Murkrow → Honchkrow, Misdreavus → Mismagius, Lampent → Chandelure, Doublade → Aegislash, plus Rockruff → Lycanroc (Dusk) via the Rogue profiles).",
    "source": "include/constants/items.h @origin/expansion L310 (ITEM_DUSK_STONE 230); src/data/items.h @origin/expansion L2602-2611 (gItems entry: price 3000, party-menu use, evolution-stone field use); src/data/text/item_descriptions.h @origin/expansion L1169-1172 (in-game description); src/data/pokemon/item_effects.h @origin/expansion L601 (gItemEffect_EvoItem); src/data/pokemon/species_info/gen_2.h @origin/expansion L2531, L2631 (Murkrow → Honchkrow, Misdreavus → Mismagius); src/data/pokemon/species_info/gen_5.h @origin/expansion L6642 (Lampent → Chandelure); src/data/pokemon/species_info/gen_6.h @origin/expansion L2335 (Doublade → Aegislash); src/data/rogue/pokemon/expansion/rockruff/expansion_profile_revised.json @origin/expansion L18, src/data/rogue/pokemon/expansion/rockruff_own_tempo/expansion_profile_revised.json @origin/expansion L18 (Rogue profiles: Dusk Stone → Lycanroc (Dusk))"
   },
   {
@@ -12491,7 +12491,7 @@
     "ex"
    ],
    "price": 2100,
-   "effect": "Evolves Seadra into Kingdra — by trade in Vanilla (the hub has a trading NPC, so trade evolutions work in runs) and directly as a stone in EX. No hold effect in either build.",
+   "effect": "Evolves Seadra into Kingdra: by trade in Vanilla (the hub has a trading NPC, so trade evolutions work in runs) and directly as a stone in EX. No hold effect in either build.",
    "source": "include/constants/items.h @vanilla L232 (ITEM_DRAGON_SCALE 201); src/data/items.h @vanilla L2460-2471 (gItems entry: price 2100, POCKET_ITEMS); src/data/text/item_descriptions.h @vanilla L826-829 (in-game description); src/data/pokemon/evolution.h @vanilla L71 (Seadra: EVO_TRADE_ITEM Dragon Scale → Kingdra); include/constants/items.h @origin/expansion L318 (ITEM_DRAGON_SCALE 238); src/data/items.h @origin/expansion L2690-2701 (gItems entry: price 2000, EVO_HELD_ITEM_FIELD_FUNC); src/data/pokemon/species_info/gen_1.h @origin/expansion L9186-9187 (Seadra: EVO_TRADE_ITEM + EVO_ITEM Dragon Scale → Kingdra)"
   },
   {
@@ -12575,7 +12575,7 @@
     "ex"
    ],
    "price": 6000,
-   "effect": "Evolves a Galarian Slowpoke into Galarian Slowbro — by trade or used directly (EX).",
+   "effect": "Evolves a Galarian Slowpoke into Galarian Slowbro: by trade or used directly (EX).",
    "source": "include/constants/items.h @origin/expansion L316 (ITEM_GALARICA_CUFF 236); src/data/items.h @origin/expansion L2668-2677 (gItems entry: price 6000, party-menu use, ItemUseOutOfBattle_EvolutionStone, POCKET_ITEMS); src/data/text/item_descriptions.h @origin/expansion L1199-1202 (in-game description); src/data/pokemon/species_info/gen_1.h @origin/expansion L6257-6259 (Galarian Slowpoke: EVO_TRADE_ITEM / EVO_ITEM Galarica Cuff → Galarian Slowbro)"
   },
   {
@@ -12587,7 +12587,7 @@
     "ex"
    ],
    "price": 6000,
-   "effect": "Evolves a Galarian Slowpoke into Galarian Slowking — by trade or used directly (EX).",
+   "effect": "Evolves a Galarian Slowpoke into Galarian Slowking: by trade or used directly (EX).",
    "source": "include/constants/items.h @origin/expansion L317 (ITEM_GALARICA_WREATH 237); src/data/items.h @origin/expansion L2679-2688 (gItems entry: price 6000, party-menu use, ItemUseOutOfBattle_EvolutionStone, POCKET_ITEMS); src/data/text/item_descriptions.h @origin/expansion L1204-1207 (in-game description); src/data/pokemon/species_info/gen_1.h @origin/expansion L6257-6259 (Galarian Slowpoke: EVO_TRADE_ITEM / EVO_ITEM Galarica Wreath → Galarian Slowking)"
   },
   {
@@ -12599,7 +12599,7 @@
     "ex"
    ],
    "price": 2000,
-   "effect": "Evolves Porygon into Porygon2 — by trade or used directly (EX). The modern-name successor of Vanilla's Up-Grade; in EX the old id is an alias of this one.",
+   "effect": "Evolves Porygon into Porygon2: by trade or used directly (EX). The modern-name successor of Vanilla's Up-Grade; in EX the old id is an alias of this one.",
    "source": "include/constants/items.h @origin/expansion L319 (ITEM_UPGRADE 239); src/data/items.h @origin/expansion L2703-2713 (gItems entry: price 2000, EVO_HELD_ITEM_FIELD_FUNC, POCKET_ITEMS); src/data/text/item_descriptions.h @origin/expansion L1214-1216 (in-game description); src/data/pokemon/species_info/gen_1.h @origin/expansion L11330-11331 (Porygon: EVO_TRADE_ITEM + EVO_ITEM Upgrade → Porygon2)"
   },
   {
@@ -12611,7 +12611,7 @@
     "ex"
    ],
    "price": 2000,
-   "effect": "Evolves Rhydon into Rhyperior — by trade or used directly (EX).",
+   "effect": "Evolves Rhydon into Rhyperior: by trade or used directly (EX).",
    "source": "include/constants/items.h @origin/expansion L321 (ITEM_PROTECTOR 240); src/data/items.h @origin/expansion L2715-2724 (gItems entry: price 2000, EVO_HELD_ITEM_FIELD_FUNC, POCKET_ITEMS); src/data/text/item_descriptions.h @origin/expansion L1218-1221 (in-game description); src/data/pokemon/species_info/gen_1.h @origin/expansion L8694-8695 (Rhydon: EVO_TRADE_ITEM + EVO_ITEM Protector → Rhyperior)"
   },
   {
@@ -12623,7 +12623,7 @@
     "ex"
    ],
    "price": 2000,
-   "effect": "Evolves Electabuzz into Electivire — by trade or used directly (EX).",
+   "effect": "Evolves Electabuzz into Electivire: by trade or used directly (EX).",
    "source": "include/constants/items.h @origin/expansion L322 (ITEM_ELECTIRIZER 241); src/data/items.h @origin/expansion L2726-2735 (gItems entry: price 2000, EVO_HELD_ITEM_FIELD_FUNC, POCKET_ITEMS); src/data/text/item_descriptions.h @origin/expansion L1223-1226 (in-game description); src/data/pokemon/species_info/gen_1.h @origin/expansion L10097-10098 (Electabuzz: EVO_TRADE_ITEM + EVO_ITEM Electirizer → Electivire)"
   },
   {
@@ -12635,7 +12635,7 @@
     "ex"
    ],
    "price": 2000,
-   "effect": "Evolves Magmar into Magmortar — by trade or used directly (EX).",
+   "effect": "Evolves Magmar into Magmortar: by trade or used directly (EX).",
    "source": "include/constants/items.h @origin/expansion L323 (ITEM_MAGMARIZER 242); src/data/items.h @origin/expansion L2737-2746 (gItems entry: price 2000, EVO_HELD_ITEM_FIELD_FUNC, POCKET_ITEMS); src/data/text/item_descriptions.h @origin/expansion L1228-1231 (in-game description); src/data/pokemon/species_info/gen_1.h @origin/expansion L10251-10252 (Magmar: EVO_TRADE_ITEM + EVO_ITEM Magmarizer → Magmortar)"
   },
   {
@@ -12647,7 +12647,7 @@
     "ex"
    ],
    "price": 2000,
-   "effect": "Evolves Porygon2 into Porygon-Z — by trade or used directly (EX).",
+   "effect": "Evolves Porygon2 into Porygon-Z: by trade or used directly (EX).",
    "source": "include/constants/items.h @origin/expansion L324 (ITEM_DUBIOUS_DISC 243); src/data/items.h @origin/expansion L2748-2757 (gItems entry: price 2000, EVO_HELD_ITEM_FIELD_FUNC, POCKET_ITEMS); src/data/text/item_descriptions.h @origin/expansion L1233-1236 (in-game description); src/data/pokemon/species_info/gen_1.h @origin/expansion L11381-11382 (Porygon2: EVO_TRADE_ITEM + EVO_ITEM Dubious Disc → Porygon-Z)"
   },
   {
@@ -12659,7 +12659,7 @@
     "ex"
    ],
    "price": 2000,
-   "effect": "Evolves Dusclops into Dusknoir — by trade or used directly (EX).",
+   "effect": "Evolves Dusclops into Dusknoir: by trade or used directly (EX).",
    "source": "include/constants/items.h @origin/expansion L325 (ITEM_REAPER_CLOTH 244); src/data/items.h @origin/expansion L2759-2768 (gItems entry: price 2000, EVO_HELD_ITEM_FIELD_FUNC, POCKET_ITEMS); src/data/text/item_descriptions.h @origin/expansion L1238-1241 (in-game description); src/data/pokemon/species_info/gen_3.h @origin/expansion L6179-6180 (Dusclops: EVO_TRADE_ITEM + EVO_ITEM Reaper Cloth → Dusknoir)"
   },
   {
@@ -12671,7 +12671,7 @@
     "ex"
    ],
    "price": 2000,
-   "effect": "Evolves Feebas into Milotic — by trade or used directly (EX).",
+   "effect": "Evolves Feebas into Milotic: by trade or used directly (EX).",
    "source": "include/constants/items.h @origin/expansion L326 (ITEM_PRISM_SCALE 245); src/data/items.h @origin/expansion L2770-2779 (gItems entry: price 2000, EVO_HELD_ITEM_FIELD_FUNC, POCKET_ITEMS); src/data/text/item_descriptions.h @origin/expansion L1243-1246 (in-game description); src/data/pokemon/species_info/gen_3.h @origin/expansion L5709-5710 (Feebas: EVO_TRADE_ITEM + EVO_ITEM Prism Scale → Milotic)"
   },
   {
@@ -12683,7 +12683,7 @@
     "ex"
    ],
    "price": 2000,
-   "effect": "Evolves Swirlix into Slurpuff — by trade or used directly (EX).",
+   "effect": "Evolves Swirlix into Slurpuff: by trade or used directly (EX).",
    "source": "include/constants/items.h @origin/expansion L327 (ITEM_WHIPPED_DREAM 246); src/data/items.h @origin/expansion L2781-2790 (gItems entry: price 2000, EVO_HELD_ITEM_FIELD_FUNC, POCKET_ITEMS); src/data/text/item_descriptions.h @origin/expansion L1248-1251 (in-game description); src/data/pokemon/species_info/gen_6.h @origin/expansion L2568-2569 (Swirlix: EVO_TRADE_ITEM + EVO_ITEM Whipped Dream → Slurpuff)"
   },
   {
@@ -12695,7 +12695,7 @@
     "ex"
    ],
    "price": 2000,
-   "effect": "Evolves Mismagius into Aromatisse — by trade or used directly (EX).",
+   "effect": "Evolves Mismagius into Aromatisse: by trade or used directly (EX).",
    "source": "include/constants/items.h @origin/expansion L328 (ITEM_SACHET 247); src/data/items.h @origin/expansion L2792-2801 (gItems entry: price 2000, EVO_HELD_ITEM_FIELD_FUNC, POCKET_ITEMS); src/data/text/item_descriptions.h @origin/expansion L1253-1256 (in-game description); src/data/pokemon/species_info/gen_6.h @origin/expansion L2470-2471 (Mismagius: EVO_TRADE_ITEM + EVO_ITEM Sachet → Aromatisse)"
   },
   {
@@ -12792,7 +12792,7 @@
     "ex"
    ],
    "price": 3000,
-   "effect": "Teaches Focus Punch (Vanilla) — or Return in EX, where the slot is remapped to a later-generation move. Not consumed when teaching, so it can be reused on the whole party.",
+   "effect": "Teaches Focus Punch (Vanilla), or Return in EX, where the slot is remapped to a later-generation move. Not consumed when teaching, so it can be reused on the whole party.",
    "source": "src/data/items.h @vanilla L3518 / @origin/expansion L7906 (gItems entry); src/data/party_menu.h @vanilla L1378 / @origin/expansion L1264 (taught move in sTMHMMoves); src/data/text/item_descriptions.h @vanilla L1120-1123 / @origin/expansion L3039-3042 (in-game description)"
   },
   {
@@ -12805,7 +12805,7 @@
     "ex"
    ],
    "price": 3000,
-   "effect": "Teaches Dragon Claw (Vanilla) — or Double Team in EX, where the slot is remapped to a later-generation move. Not consumed when teaching, so it can be reused on the whole party.",
+   "effect": "Teaches Dragon Claw (Vanilla), or Double Team in EX, where the slot is remapped to a later-generation move. Not consumed when teaching, so it can be reused on the whole party.",
    "source": "src/data/items.h @vanilla L3529 / @origin/expansion L7918 (gItems entry); src/data/party_menu.h @vanilla L1379 / @origin/expansion L1265 (taught move in sTMHMMoves); src/data/text/item_descriptions.h @vanilla L1125-1128 / @origin/expansion L3044-3047 (in-game description)"
   },
   {
@@ -12818,7 +12818,7 @@
     "ex"
    ],
    "price": 3000,
-   "effect": "Teaches Water Pulse (Vanilla) — or Facade in EX, where the slot is remapped to a later-generation move. Not consumed when teaching, so it can be reused on the whole party.",
+   "effect": "Teaches Water Pulse (Vanilla), or Facade in EX, where the slot is remapped to a later-generation move. Not consumed when teaching, so it can be reused on the whole party.",
    "source": "src/data/items.h @vanilla L3540 / @origin/expansion L7930 (gItems entry); src/data/party_menu.h @vanilla L1380 / @origin/expansion L1266 (taught move in sTMHMMoves); src/data/text/item_descriptions.h @vanilla L1130-1133 / @origin/expansion L3049-3052 (in-game description)"
   },
   {
@@ -12831,7 +12831,7 @@
     "ex"
    ],
    "price": 3000,
-   "effect": "Teaches Calm Mind (Vanilla) — or Overheat in EX, where the slot is remapped to a later-generation move. Not consumed when teaching, so it can be reused on the whole party.",
+   "effect": "Teaches Calm Mind (Vanilla), or Overheat in EX, where the slot is remapped to a later-generation move. Not consumed when teaching, so it can be reused on the whole party.",
    "source": "src/data/items.h @vanilla L3551 / @origin/expansion L7942 (gItems entry); src/data/party_menu.h @vanilla L1381 / @origin/expansion L1268 (taught move in sTMHMMoves); src/data/text/item_descriptions.h @vanilla L1135-1138 / @origin/expansion L3054-3057 (in-game description)"
   },
   {
@@ -12844,7 +12844,7 @@
     "ex"
    ],
    "price": 1000,
-   "effect": "Teaches Roar (Vanilla) — or Flare Blitz in EX, where the slot is remapped to a later-generation move. Not consumed when teaching, so it can be reused on the whole party.",
+   "effect": "Teaches Roar (Vanilla), or Flare Blitz in EX, where the slot is remapped to a later-generation move. Not consumed when teaching, so it can be reused on the whole party.",
    "source": "src/data/items.h @vanilla L3562 / @origin/expansion L7954 (gItems entry); src/data/party_menu.h @vanilla L1382 / @origin/expansion L1269 (taught move in sTMHMMoves); src/data/text/item_descriptions.h @vanilla L1140-1143 / @origin/expansion L3059-3062 (in-game description)"
   },
   {
@@ -12857,7 +12857,7 @@
     "ex"
    ],
    "price": 3000,
-   "effect": "Teaches Toxic (Vanilla) — or Sunny Day in EX, where the slot is remapped to a later-generation move. Not consumed when teaching, so it can be reused on the whole party.",
+   "effect": "Teaches Toxic (Vanilla), or Sunny Day in EX, where the slot is remapped to a later-generation move. Not consumed when teaching, so it can be reused on the whole party.",
    "source": "src/data/items.h @vanilla L3573 / @origin/expansion L7966 (gItems entry); src/data/party_menu.h @vanilla L1383 / @origin/expansion L1270 (taught move in sTMHMMoves); src/data/text/item_descriptions.h @vanilla L1145-1148 / @origin/expansion L3064-3067 (in-game description)"
   },
   {
@@ -12870,7 +12870,7 @@
     "ex"
    ],
    "price": 3000,
-   "effect": "Teaches Hail (Vanilla) — or Surf in EX, where the slot is remapped to a later-generation move. Not consumed when teaching, so it can be reused on the whole party.",
+   "effect": "Teaches Hail (Vanilla), or Surf in EX, where the slot is remapped to a later-generation move. Not consumed when teaching, so it can be reused on the whole party.",
    "source": "src/data/items.h @vanilla L3584 / @origin/expansion L7978 (gItems entry); src/data/party_menu.h @vanilla L1384 / @origin/expansion L1272 (taught move in sTMHMMoves); src/data/text/item_descriptions.h @vanilla L1150-1153 / @origin/expansion L3069-3072 (in-game description)"
   },
   {
@@ -12883,7 +12883,7 @@
     "ex"
    ],
    "price": 3000,
-   "effect": "Teaches Bulk Up (Vanilla) — or Aqua Jet in EX, where the slot is remapped to a later-generation move. Not consumed when teaching, so it can be reused on the whole party.",
+   "effect": "Teaches Bulk Up (Vanilla), or Aqua Jet in EX, where the slot is remapped to a later-generation move. Not consumed when teaching, so it can be reused on the whole party.",
    "source": "src/data/items.h @vanilla L3595 / @origin/expansion L7990 (gItems entry); src/data/party_menu.h @vanilla L1385 / @origin/expansion L1273 (taught move in sTMHMMoves); src/data/text/item_descriptions.h @vanilla L1155-1158 / @origin/expansion L3074-3077 (in-game description)"
   },
   {
@@ -12896,7 +12896,7 @@
     "ex"
    ],
    "price": 3000,
-   "effect": "Teaches Bullet Seed (Vanilla) — or Rain Dance in EX, where the slot is remapped to a later-generation move. Not consumed when teaching, so it can be reused on the whole party.",
+   "effect": "Teaches Bullet Seed (Vanilla), or Rain Dance in EX, where the slot is remapped to a later-generation move. Not consumed when teaching, so it can be reused on the whole party.",
    "source": "src/data/items.h @vanilla L3606 / @origin/expansion L8002 (gItems entry); src/data/party_menu.h @vanilla L1386 / @origin/expansion L1274 (taught move in sTMHMMoves); src/data/text/item_descriptions.h @vanilla L1160-1163 / @origin/expansion L3079-3082 (in-game description)"
   },
   {
@@ -12909,7 +12909,7 @@
     "ex"
    ],
    "price": 3000,
-   "effect": "Teaches Hidden Power (Vanilla) — or Leaf Storm in EX, where the slot is remapped to a later-generation move. Not consumed when teaching, so it can be reused on the whole party.",
+   "effect": "Teaches Hidden Power (Vanilla), or Leaf Storm in EX, where the slot is remapped to a later-generation move. Not consumed when teaching, so it can be reused on the whole party.",
    "source": "src/data/items.h @vanilla L3617 / @origin/expansion L8014 (gItems entry); src/data/party_menu.h @vanilla L1387 / @origin/expansion L1276 (taught move in sTMHMMoves); src/data/text/item_descriptions.h @vanilla L1165-1168 / @origin/expansion L3084-3087 (in-game description)"
   },
   {
@@ -12922,7 +12922,7 @@
     "ex"
    ],
    "price": 2000,
-   "effect": "Teaches Sunny Day (Vanilla) — or Solar Blade in EX, where the slot is remapped to a later-generation move. Not consumed when teaching, so it can be reused on the whole party.",
+   "effect": "Teaches Sunny Day (Vanilla), or Solar Blade in EX, where the slot is remapped to a later-generation move. Not consumed when teaching, so it can be reused on the whole party.",
    "source": "src/data/items.h @vanilla L3628 / @origin/expansion L8026 (gItems entry); src/data/party_menu.h @vanilla L1388 / @origin/expansion L1277 (taught move in sTMHMMoves); src/data/text/item_descriptions.h @vanilla L1170-1173 / @origin/expansion L3089-3092 (in-game description)"
   },
   {
@@ -12935,7 +12935,7 @@
     "ex"
    ],
    "price": 3000,
-   "effect": "Teaches Taunt (Vanilla) — or Grassy Terrain in EX, where the slot is remapped to a later-generation move. Not consumed when teaching, so it can be reused on the whole party.",
+   "effect": "Teaches Taunt (Vanilla), or Grassy Terrain in EX, where the slot is remapped to a later-generation move. Not consumed when teaching, so it can be reused on the whole party.",
    "source": "src/data/items.h @vanilla L3639 / @origin/expansion L8038 (gItems entry); src/data/party_menu.h @vanilla L1389 / @origin/expansion L1278 (taught move in sTMHMMoves); src/data/text/item_descriptions.h @vanilla L1175-1178 / @origin/expansion L3094-3097 (in-game description)"
   },
   {
@@ -12948,7 +12948,7 @@
     "ex"
    ],
    "price": 3000,
-   "effect": "Teaches Ice Beam (Vanilla) — or Thunder Wave in EX, where the slot is remapped to a later-generation move. Not consumed when teaching, so it can be reused on the whole party.",
+   "effect": "Teaches Ice Beam (Vanilla), or Thunder Wave in EX, where the slot is remapped to a later-generation move. Not consumed when teaching, so it can be reused on the whole party.",
    "source": "src/data/items.h @vanilla L3650 / @origin/expansion L8050 (gItems entry); src/data/party_menu.h @vanilla L1390 / @origin/expansion L1280 (taught move in sTMHMMoves); src/data/text/item_descriptions.h @vanilla L1180-1183 / @origin/expansion L3099-3102 (in-game description)"
   },
   {
@@ -12961,7 +12961,7 @@
     "ex"
    ],
    "price": 5500,
-   "effect": "Teaches Blizzard (Vanilla) — or Thunder in EX, where the slot is remapped to a later-generation move. Not consumed when teaching, so it can be reused on the whole party.",
+   "effect": "Teaches Blizzard (Vanilla), or Thunder in EX, where the slot is remapped to a later-generation move. Not consumed when teaching, so it can be reused on the whole party.",
    "source": "src/data/items.h @vanilla L3661 / @origin/expansion L8062 (gItems entry); src/data/party_menu.h @vanilla L1391 / @origin/expansion L1281 (taught move in sTMHMMoves); src/data/text/item_descriptions.h @vanilla L1185-1188 / @origin/expansion L3104-3107 (in-game description)"
   },
   {
@@ -12974,7 +12974,7 @@
     "ex"
    ],
    "price": 7500,
-   "effect": "Teaches Hyper Beam (Vanilla) — or Volt Switch in EX, where the slot is remapped to a later-generation move. Not consumed when teaching, so it can be reused on the whole party.",
+   "effect": "Teaches Hyper Beam (Vanilla), or Volt Switch in EX, where the slot is remapped to a later-generation move. Not consumed when teaching, so it can be reused on the whole party.",
    "source": "src/data/items.h @vanilla L3672 / @origin/expansion L8074 (gItems entry); src/data/party_menu.h @vanilla L1392 / @origin/expansion L1282 (taught move in sTMHMMoves); src/data/text/item_descriptions.h @vanilla L1190-1193 / @origin/expansion L3109-3112 (in-game description)"
   },
   {
@@ -12987,7 +12987,7 @@
     "ex"
    ],
    "price": 3000,
-   "effect": "Teaches Light Screen (Vanilla) — or Ice Beam in EX, where the slot is remapped to a later-generation move. Not consumed when teaching, so it can be reused on the whole party.",
+   "effect": "Teaches Light Screen (Vanilla), or Ice Beam in EX, where the slot is remapped to a later-generation move. Not consumed when teaching, so it can be reused on the whole party.",
    "source": "src/data/items.h @vanilla L3683 / @origin/expansion L8086 (gItems entry); src/data/party_menu.h @vanilla L1393 / @origin/expansion L1284 (taught move in sTMHMMoves); src/data/text/item_descriptions.h @vanilla L1195-1198 / @origin/expansion L3114-3117 (in-game description)"
   },
   {
@@ -13000,7 +13000,7 @@
     "ex"
    ],
    "price": 3000,
-   "effect": "Teaches Protect (Vanilla) — or Freeze Dry in EX, where the slot is remapped to a later-generation move. Not consumed when teaching, so it can be reused on the whole party.",
+   "effect": "Teaches Protect (Vanilla), or Freeze Dry in EX, where the slot is remapped to a later-generation move. Not consumed when teaching, so it can be reused on the whole party.",
    "source": "src/data/items.h @vanilla L3694 / @origin/expansion L8098 (gItems entry); src/data/party_menu.h @vanilla L1394 / @origin/expansion L1285 (taught move in sTMHMMoves); src/data/text/item_descriptions.h @vanilla L1200-1203 / @origin/expansion L3119-3122 (in-game description)"
   },
   {
@@ -13013,7 +13013,7 @@
     "ex"
    ],
    "price": 2000,
-   "effect": "Teaches Rain Dance (Vanilla) — or Snowscape in EX, where the slot is remapped to a later-generation move. Not consumed when teaching, so it can be reused on the whole party.",
+   "effect": "Teaches Rain Dance (Vanilla), or Snowscape in EX, where the slot is remapped to a later-generation move. Not consumed when teaching, so it can be reused on the whole party.",
    "source": "src/data/items.h @vanilla L3705 / @origin/expansion L8110 (gItems entry); src/data/party_menu.h @vanilla L1395 / @origin/expansion L1286 (taught move in sTMHMMoves); src/data/text/item_descriptions.h @vanilla L1205-1208 / @origin/expansion L3124-3127 (in-game description)"
   },
   {
@@ -13026,7 +13026,7 @@
     "ex"
    ],
    "price": 3000,
-   "effect": "Teaches Giga Drain (Vanilla) — or Brick Break in EX, where the slot is remapped to a later-generation move. Not consumed when teaching, so it can be reused on the whole party.",
+   "effect": "Teaches Giga Drain (Vanilla), or Brick Break in EX, where the slot is remapped to a later-generation move. Not consumed when teaching, so it can be reused on the whole party.",
    "source": "src/data/items.h @vanilla L3716 / @origin/expansion L8122 (gItems entry); src/data/party_menu.h @vanilla L1396 / @origin/expansion L1288 (taught move in sTMHMMoves); src/data/text/item_descriptions.h @vanilla L1210-1213 / @origin/expansion L3129-3132 (in-game description)"
   },
   {
@@ -13039,7 +13039,7 @@
     "ex"
    ],
    "price": 3000,
-   "effect": "Teaches Safeguard (Vanilla) — or Bulk Up in EX, where the slot is remapped to a later-generation move. Not consumed when teaching, so it can be reused on the whole party.",
+   "effect": "Teaches Safeguard (Vanilla), or Bulk Up in EX, where the slot is remapped to a later-generation move. Not consumed when teaching, so it can be reused on the whole party.",
    "source": "src/data/items.h @vanilla L3727 / @origin/expansion L8134 (gItems entry); src/data/party_menu.h @vanilla L1397 / @origin/expansion L1289 (taught move in sTMHMMoves); src/data/text/item_descriptions.h @vanilla L1215-1218 / @origin/expansion L3134-3137 (in-game description)"
   },
   {
@@ -13052,7 +13052,7 @@
     "ex"
    ],
    "price": 1000,
-   "effect": "Teaches Frustration (Vanilla) — or Aura Sphere in EX, where the slot is remapped to a later-generation move. Not consumed when teaching, so it can be reused on the whole party.",
+   "effect": "Teaches Frustration (Vanilla), or Aura Sphere in EX, where the slot is remapped to a later-generation move. Not consumed when teaching, so it can be reused on the whole party.",
    "source": "src/data/items.h @vanilla L3738 / @origin/expansion L8146 (gItems entry); src/data/party_menu.h @vanilla L1398 / @origin/expansion L1290 (taught move in sTMHMMoves); src/data/text/item_descriptions.h @vanilla L1220-1223 / @origin/expansion L3139-3142 (in-game description)"
   },
   {
@@ -13065,7 +13065,7 @@
     "ex"
    ],
    "price": 3000,
-   "effect": "Teaches Solar Beam (Vanilla) — or Sludge Bomb in EX, where the slot is remapped to a later-generation move. Not consumed when teaching, so it can be reused on the whole party.",
+   "effect": "Teaches Solar Beam (Vanilla), or Sludge Bomb in EX, where the slot is remapped to a later-generation move. Not consumed when teaching, so it can be reused on the whole party.",
    "source": "src/data/items.h @vanilla L3749 / @origin/expansion L8158 (gItems entry); src/data/party_menu.h @vanilla L1399 / @origin/expansion L1292 (taught move in sTMHMMoves); src/data/text/item_descriptions.h @vanilla L1225-1228 / @origin/expansion L3144-3147 (in-game description)"
   },
   {
@@ -13078,7 +13078,7 @@
     "ex"
    ],
    "price": 3000,
-   "effect": "Teaches Iron Tail (Vanilla) — or Cross Poison in EX, where the slot is remapped to a later-generation move. Not consumed when teaching, so it can be reused on the whole party.",
+   "effect": "Teaches Iron Tail (Vanilla), or Cross Poison in EX, where the slot is remapped to a later-generation move. Not consumed when teaching, so it can be reused on the whole party.",
    "source": "src/data/items.h @vanilla L3760 / @origin/expansion L8170 (gItems entry); src/data/party_menu.h @vanilla L1400 / @origin/expansion L1293 (taught move in sTMHMMoves); src/data/text/item_descriptions.h @vanilla L1230-1233 / @origin/expansion L3149-3152 (in-game description)"
   },
   {
@@ -13091,7 +13091,7 @@
     "ex"
    ],
    "price": 3000,
-   "effect": "Teaches Thunderbolt (Vanilla) — or Toxic Spikes in EX, where the slot is remapped to a later-generation move. Not consumed when teaching, so it can be reused on the whole party.",
+   "effect": "Teaches Thunderbolt (Vanilla), or Toxic Spikes in EX, where the slot is remapped to a later-generation move. Not consumed when teaching, so it can be reused on the whole party.",
    "source": "src/data/items.h @vanilla L3771 / @origin/expansion L8182 (gItems entry); src/data/party_menu.h @vanilla L1401 / @origin/expansion L1294 (taught move in sTMHMMoves); src/data/text/item_descriptions.h @vanilla L1235-1238 / @origin/expansion L3154-3157 (in-game description)"
   },
   {
@@ -13104,7 +13104,7 @@
     "ex"
    ],
    "price": 5500,
-   "effect": "Teaches Thunder (Vanilla) — or Earthquake in EX, where the slot is remapped to a later-generation move. Not consumed when teaching, so it can be reused on the whole party.",
+   "effect": "Teaches Thunder (Vanilla), or Earthquake in EX, where the slot is remapped to a later-generation move. Not consumed when teaching, so it can be reused on the whole party.",
    "source": "src/data/items.h @vanilla L3782 / @origin/expansion L8194 (gItems entry); src/data/party_menu.h @vanilla L1402 / @origin/expansion L1296 (taught move in sTMHMMoves); src/data/text/item_descriptions.h @vanilla L1240-1243 / @origin/expansion L3159-3162 (in-game description)"
   },
   {
@@ -13117,7 +13117,7 @@
     "ex"
    ],
    "price": 3000,
-   "effect": "Teaches Earthquake (Vanilla) — or Earth Power in EX, where the slot is remapped to a later-generation move. Not consumed when teaching, so it can be reused on the whole party.",
+   "effect": "Teaches Earthquake (Vanilla), or Earth Power in EX, where the slot is remapped to a later-generation move. Not consumed when teaching, so it can be reused on the whole party.",
    "source": "src/data/items.h @vanilla L3793 / @origin/expansion L8206 (gItems entry); src/data/party_menu.h @vanilla L1403 / @origin/expansion L1297 (taught move in sTMHMMoves); src/data/text/item_descriptions.h @vanilla L1245-1248 / @origin/expansion L3164-3167 (in-game description)"
   },
   {
@@ -13130,7 +13130,7 @@
     "ex"
    ],
    "price": 1000,
-   "effect": "Teaches Return (Vanilla) — or Aerial Ace in EX, where the slot is remapped to a later-generation move. Not consumed when teaching, so it can be reused on the whole party.",
+   "effect": "Teaches Return (Vanilla), or Aerial Ace in EX, where the slot is remapped to a later-generation move. Not consumed when teaching, so it can be reused on the whole party.",
    "source": "src/data/items.h @vanilla L3804 / @origin/expansion L8218 (gItems entry); src/data/party_menu.h @vanilla L1404 / @origin/expansion L1299 (taught move in sTMHMMoves); src/data/text/item_descriptions.h @vanilla L1250-1253 / @origin/expansion L3169-3172 (in-game description)"
   },
   {
@@ -13143,7 +13143,7 @@
     "ex"
    ],
    "price": 2000,
-   "effect": "Teaches Dig (Vanilla) — or Tailwind in EX, where the slot is remapped to a later-generation move. Not consumed when teaching, so it can be reused on the whole party.",
+   "effect": "Teaches Dig (Vanilla), or Tailwind in EX, where the slot is remapped to a later-generation move. Not consumed when teaching, so it can be reused on the whole party.",
    "source": "src/data/items.h @vanilla L3815 / @origin/expansion L8230 (gItems entry); src/data/party_menu.h @vanilla L1405 / @origin/expansion L1300 (taught move in sTMHMMoves); src/data/text/item_descriptions.h @vanilla L1255-1258 / @origin/expansion L3174-3177 (in-game description)"
   },
   {
@@ -13156,7 +13156,7 @@
     "ex"
    ],
    "price": 2000,
-   "effect": "Teaches Psychic (Vanilla) — or Psychic in EX, where the slot is remapped to a later-generation move. Not consumed when teaching, so it can be reused on the whole party.",
+   "effect": "Teaches Psychic in both builds. Not consumed when teaching, so it can be reused on the whole party.",
    "source": "src/data/items.h @vanilla L3826 / @origin/expansion L8242 (gItems entry); src/data/party_menu.h @vanilla L1406 / @origin/expansion L1302 (taught move in sTMHMMoves); src/data/text/item_descriptions.h @vanilla L1260-1263 / @origin/expansion L3179-3182 (in-game description)"
   },
   {
@@ -13169,7 +13169,7 @@
     "ex"
    ],
    "price": 3000,
-   "effect": "Teaches Shadow Ball (Vanilla) — or Calm Mind in EX, where the slot is remapped to a later-generation move. Not consumed when teaching, so it can be reused on the whole party.",
+   "effect": "Teaches Shadow Ball (Vanilla), or Calm Mind in EX, where the slot is remapped to a later-generation move. Not consumed when teaching, so it can be reused on the whole party.",
    "source": "src/data/items.h @vanilla L3837 / @origin/expansion L8254 (gItems entry); src/data/party_menu.h @vanilla L1407 / @origin/expansion L1303 (taught move in sTMHMMoves); src/data/text/item_descriptions.h @vanilla L1265-1268 / @origin/expansion L3184-3187 (in-game description)"
   },
   {
@@ -13182,7 +13182,7 @@
     "ex"
    ],
    "price": 3000,
-   "effect": "Teaches Brick Break (Vanilla) — or Trick Room in EX, where the slot is remapped to a later-generation move. Not consumed when teaching, so it can be reused on the whole party.",
+   "effect": "Teaches Brick Break (Vanilla), or Trick Room in EX, where the slot is remapped to a later-generation move. Not consumed when teaching, so it can be reused on the whole party.",
    "source": "src/data/items.h @vanilla L3848 / @origin/expansion L8266 (gItems entry); src/data/party_menu.h @vanilla L1408 / @origin/expansion L1304 (taught move in sTMHMMoves); src/data/text/item_descriptions.h @vanilla L1270-1273 / @origin/expansion L3189-3192 (in-game description)"
   },
   {
@@ -13195,7 +13195,7 @@
     "ex"
    ],
    "price": 2000,
-   "effect": "Teaches Double Team (Vanilla) — or U-turn in EX, where the slot is remapped to a later-generation move. Not consumed when teaching, so it can be reused on the whole party.",
+   "effect": "Teaches Double Team (Vanilla), or U-turn in EX, where the slot is remapped to a later-generation move. Not consumed when teaching, so it can be reused on the whole party.",
    "source": "src/data/items.h @vanilla L3859 / @origin/expansion L8278 (gItems entry); src/data/party_menu.h @vanilla L1409 / @origin/expansion L1306 (taught move in sTMHMMoves); src/data/text/item_descriptions.h @vanilla L1275-1278 / @origin/expansion L3194-3197 (in-game description)"
   },
   {
@@ -13208,7 +13208,7 @@
     "ex"
    ],
    "price": 3000,
-   "effect": "Teaches Reflect (Vanilla) — or Quiver Dance in EX, where the slot is remapped to a later-generation move. Not consumed when teaching, so it can be reused on the whole party.",
+   "effect": "Teaches Reflect (Vanilla), or Quiver Dance in EX, where the slot is remapped to a later-generation move. Not consumed when teaching, so it can be reused on the whole party.",
    "source": "src/data/items.h @vanilla L3870 / @origin/expansion L8290 (gItems entry); src/data/party_menu.h @vanilla L1410 / @origin/expansion L1307 (taught move in sTMHMMoves); src/data/text/item_descriptions.h @vanilla L1280-1283 / @origin/expansion L3199-3202 (in-game description)"
   },
   {
@@ -13221,7 +13221,7 @@
     "ex"
    ],
    "price": 3000,
-   "effect": "Teaches Shock Wave (Vanilla) — or Stone Edge in EX, where the slot is remapped to a later-generation move. Not consumed when teaching, so it can be reused on the whole party.",
+   "effect": "Teaches Shock Wave (Vanilla), or Stone Edge in EX, where the slot is remapped to a later-generation move. Not consumed when teaching, so it can be reused on the whole party.",
    "source": "src/data/items.h @vanilla L3881 / @origin/expansion L8302 (gItems entry); src/data/party_menu.h @vanilla L1411 / @origin/expansion L1309 (taught move in sTMHMMoves); src/data/text/item_descriptions.h @vanilla L1285-1288 / @origin/expansion L3204-3207 (in-game description)"
   },
   {
@@ -13234,7 +13234,7 @@
     "ex"
    ],
    "price": 3000,
-   "effect": "Teaches Flamethrower (Vanilla) — or Stealth Rock in EX, where the slot is remapped to a later-generation move. Not consumed when teaching, so it can be reused on the whole party.",
+   "effect": "Teaches Flamethrower (Vanilla), or Stealth Rock in EX, where the slot is remapped to a later-generation move. Not consumed when teaching, so it can be reused on the whole party.",
    "source": "src/data/items.h @vanilla L3892 / @origin/expansion L8314 (gItems entry); src/data/party_menu.h @vanilla L1412 / @origin/expansion L1310 (taught move in sTMHMMoves); src/data/text/item_descriptions.h @vanilla L1290-1293 / @origin/expansion L3209-3212 (in-game description)"
   },
   {
@@ -13247,7 +13247,7 @@
     "ex"
    ],
    "price": 1000,
-   "effect": "Teaches Sludge Bomb (Vanilla) — or Sandstorm in EX, where the slot is remapped to a later-generation move. Not consumed when teaching, so it can be reused on the whole party.",
+   "effect": "Teaches Sludge Bomb (Vanilla), or Sandstorm in EX, where the slot is remapped to a later-generation move. Not consumed when teaching, so it can be reused on the whole party.",
    "source": "src/data/items.h @vanilla L3903 / @origin/expansion L8326 (gItems entry); src/data/party_menu.h @vanilla L1413 / @origin/expansion L1311 (taught move in sTMHMMoves); src/data/text/item_descriptions.h @vanilla L1295-1298 / @origin/expansion L3214-3217 (in-game description)"
   },
   {
@@ -13260,7 +13260,7 @@
     "ex"
    ],
    "price": 2000,
-   "effect": "Teaches Sandstorm (Vanilla) — or Shadow Ball in EX, where the slot is remapped to a later-generation move. Not consumed when teaching, so it can be reused on the whole party.",
+   "effect": "Teaches Sandstorm (Vanilla), or Shadow Ball in EX, where the slot is remapped to a later-generation move. Not consumed when teaching, so it can be reused on the whole party.",
    "source": "src/data/items.h @vanilla L3914 / @origin/expansion L8338 (gItems entry); src/data/party_menu.h @vanilla L1414 / @origin/expansion L1313 (taught move in sTMHMMoves); src/data/text/item_descriptions.h @vanilla L1300-1303 / @origin/expansion L3219-3222 (in-game description)"
   },
   {
@@ -13273,7 +13273,7 @@
     "ex"
    ],
    "price": 5500,
-   "effect": "Teaches Fire Blast (Vanilla) — or Shadow Sneak in EX, where the slot is remapped to a later-generation move. Not consumed when teaching, so it can be reused on the whole party.",
+   "effect": "Teaches Fire Blast (Vanilla), or Shadow Sneak in EX, where the slot is remapped to a later-generation move. Not consumed when teaching, so it can be reused on the whole party.",
    "source": "src/data/items.h @vanilla L3925 / @origin/expansion L8350 (gItems entry); src/data/party_menu.h @vanilla L1415 / @origin/expansion L1314 (taught move in sTMHMMoves); src/data/text/item_descriptions.h @vanilla L1305-1308 / @origin/expansion L3224-3227 (in-game description)"
   },
   {
@@ -13286,7 +13286,7 @@
     "ex"
    ],
    "price": 3000,
-   "effect": "Teaches Rock Tomb (Vanilla) — or Confuse Ray in EX, where the slot is remapped to a later-generation move. Not consumed when teaching, so it can be reused on the whole party.",
+   "effect": "Teaches Rock Tomb (Vanilla), or Confuse Ray in EX, where the slot is remapped to a later-generation move. Not consumed when teaching, so it can be reused on the whole party.",
    "source": "src/data/items.h @vanilla L3936 / @origin/expansion L8362 (gItems entry); src/data/party_menu.h @vanilla L1416 / @origin/expansion L1315 (taught move in sTMHMMoves); src/data/text/item_descriptions.h @vanilla L1310-1313 / @origin/expansion L3229-3232 (in-game description)"
   },
   {
@@ -13299,7 +13299,7 @@
     "ex"
    ],
    "price": 3000,
-   "effect": "Teaches Aerial Ace (Vanilla) — or Dark Pulse in EX, where the slot is remapped to a later-generation move. Not consumed when teaching, so it can be reused on the whole party.",
+   "effect": "Teaches Aerial Ace (Vanilla), or Dark Pulse in EX, where the slot is remapped to a later-generation move. Not consumed when teaching, so it can be reused on the whole party.",
    "source": "src/data/items.h @vanilla L3947 / @origin/expansion L8374 (gItems entry); src/data/party_menu.h @vanilla L1417 / @origin/expansion L1317 (taught move in sTMHMMoves); src/data/text/item_descriptions.h @vanilla L1315-1318 / @origin/expansion L3234-3237 (in-game description)"
   },
   {
@@ -13312,7 +13312,7 @@
     "ex"
    ],
    "price": 3000,
-   "effect": "Teaches Torment (Vanilla) — or Nasty Plot in EX, where the slot is remapped to a later-generation move. Not consumed when teaching, so it can be reused on the whole party.",
+   "effect": "Teaches Torment (Vanilla), or Nasty Plot in EX, where the slot is remapped to a later-generation move. Not consumed when teaching, so it can be reused on the whole party.",
    "source": "src/data/items.h @vanilla L3958 / @origin/expansion L8386 (gItems entry); src/data/party_menu.h @vanilla L1418 / @origin/expansion L1318 (taught move in sTMHMMoves); src/data/text/item_descriptions.h @vanilla L1320-1323 / @origin/expansion L3239-3242 (in-game description)"
   },
   {
@@ -13325,7 +13325,7 @@
     "ex"
    ],
    "price": 3000,
-   "effect": "Teaches Facade (Vanilla) — or Dragon Dance in EX, where the slot is remapped to a later-generation move. Not consumed when teaching, so it can be reused on the whole party.",
+   "effect": "Teaches Facade (Vanilla), or Dragon Dance in EX, where the slot is remapped to a later-generation move. Not consumed when teaching, so it can be reused on the whole party.",
    "source": "src/data/items.h @vanilla L3969 / @origin/expansion L8398 (gItems entry); src/data/party_menu.h @vanilla L1419 / @origin/expansion L1320 (taught move in sTMHMMoves); src/data/text/item_descriptions.h @vanilla L1325-1328 / @origin/expansion L3244-3247 (in-game description)"
   },
   {
@@ -13338,7 +13338,7 @@
     "ex"
    ],
    "price": 3000,
-   "effect": "Teaches Secret Power (Vanilla) — or Draco Meteor in EX, where the slot is remapped to a later-generation move. Not consumed when teaching, so it can be reused on the whole party.",
+   "effect": "Teaches Secret Power (Vanilla), or Draco Meteor in EX, where the slot is remapped to a later-generation move. Not consumed when teaching, so it can be reused on the whole party.",
    "source": "src/data/items.h @vanilla L3980 / @origin/expansion L8410 (gItems entry); src/data/party_menu.h @vanilla L1420 / @origin/expansion L1321 (taught move in sTMHMMoves); src/data/text/item_descriptions.h @vanilla L1330-1333 / @origin/expansion L3249-3252 (in-game description)"
   },
   {
@@ -13351,7 +13351,7 @@
     "ex"
    ],
    "price": 3000,
-   "effect": "Teaches Rest (Vanilla) — or Outrage in EX, where the slot is remapped to a later-generation move. Not consumed when teaching, so it can be reused on the whole party.",
+   "effect": "Teaches Rest (Vanilla), or Outrage in EX, where the slot is remapped to a later-generation move. Not consumed when teaching, so it can be reused on the whole party.",
    "source": "src/data/items.h @vanilla L3991 / @origin/expansion L8422 (gItems entry); src/data/party_menu.h @vanilla L1421 / @origin/expansion L1322 (taught move in sTMHMMoves); src/data/text/item_descriptions.h @vanilla L1335-1338 / @origin/expansion L3254-3257 (in-game description)"
   },
   {
@@ -13364,7 +13364,7 @@
     "ex"
    ],
    "price": 3000,
-   "effect": "Teaches Attract (Vanilla) — or Iron Head in EX, where the slot is remapped to a later-generation move. Not consumed when teaching, so it can be reused on the whole party.",
+   "effect": "Teaches Attract (Vanilla), or Iron Head in EX, where the slot is remapped to a later-generation move. Not consumed when teaching, so it can be reused on the whole party.",
    "source": "src/data/items.h @vanilla L4002 / @origin/expansion L8434 (gItems entry); src/data/party_menu.h @vanilla L1422 / @origin/expansion L1324 (taught move in sTMHMMoves); src/data/text/item_descriptions.h @vanilla L1340-1343 / @origin/expansion L3259-3262 (in-game description)"
   },
   {
@@ -13377,7 +13377,7 @@
     "ex"
    ],
    "price": 3000,
-   "effect": "Teaches Thief (Vanilla) — or Iron Defense in EX, where the slot is remapped to a later-generation move. Not consumed when teaching, so it can be reused on the whole party.",
+   "effect": "Teaches Thief (Vanilla), or Iron Defense in EX, where the slot is remapped to a later-generation move. Not consumed when teaching, so it can be reused on the whole party.",
    "source": "src/data/items.h @vanilla L4013 / @origin/expansion L8446 (gItems entry); src/data/party_menu.h @vanilla L1423 / @origin/expansion L1325 (taught move in sTMHMMoves); src/data/text/item_descriptions.h @vanilla L1345-1348 / @origin/expansion L3264-3267 (in-game description)"
   },
   {
@@ -13390,7 +13390,7 @@
     "ex"
    ],
    "price": 3000,
-   "effect": "Teaches Steel Wing (Vanilla) — or Flash Cannon in EX, where the slot is remapped to a later-generation move. Not consumed when teaching, so it can be reused on the whole party.",
+   "effect": "Teaches Steel Wing (Vanilla), or Flash Cannon in EX, where the slot is remapped to a later-generation move. Not consumed when teaching, so it can be reused on the whole party.",
    "source": "src/data/items.h @vanilla L4024 / @origin/expansion L8458 (gItems entry); src/data/party_menu.h @vanilla L1424 / @origin/expansion L1326 (taught move in sTMHMMoves); src/data/text/item_descriptions.h @vanilla L1350-1353 / @origin/expansion L3269-3272 (in-game description)"
   },
   {
@@ -13403,7 +13403,7 @@
     "ex"
    ],
    "price": 3000,
-   "effect": "Teaches Skill Swap (Vanilla) — or Dazzling Gleam in EX, where the slot is remapped to a later-generation move. Not consumed when teaching, so it can be reused on the whole party.",
+   "effect": "Teaches Skill Swap (Vanilla), or Dazzling Gleam in EX, where the slot is remapped to a later-generation move. Not consumed when teaching, so it can be reused on the whole party.",
    "source": "src/data/items.h @vanilla L4035 / @origin/expansion L8470 (gItems entry); src/data/party_menu.h @vanilla L1425 / @origin/expansion L1328 (taught move in sTMHMMoves); src/data/text/item_descriptions.h @vanilla L1355-1358 / @origin/expansion L3274-3277 (in-game description)"
   },
   {
@@ -13416,7 +13416,7 @@
     "ex"
    ],
    "price": 3000,
-   "effect": "Teaches Snatch (Vanilla) — or Play Rough in EX, where the slot is remapped to a later-generation move. Not consumed when teaching, so it can be reused on the whole party.",
+   "effect": "Teaches Snatch (Vanilla), or Play Rough in EX, where the slot is remapped to a later-generation move. Not consumed when teaching, so it can be reused on the whole party.",
    "source": "src/data/items.h @vanilla L4046 / @origin/expansion L8482 (gItems entry); src/data/party_menu.h @vanilla L1426 / @origin/expansion L1329 (taught move in sTMHMMoves); src/data/text/item_descriptions.h @vanilla L1360-1363 / @origin/expansion L3279-3282 (in-game description)"
   },
   {
@@ -13429,7 +13429,7 @@
     "ex"
    ],
    "price": 3000,
-   "effect": "Teaches Overheat (Vanilla) — or Misty Terrain in EX, where the slot is remapped to a later-generation move. Not consumed when teaching, so it can be reused on the whole party.",
+   "effect": "Teaches Overheat (Vanilla), or Misty Terrain in EX, where the slot is remapped to a later-generation move. Not consumed when teaching, so it can be reused on the whole party.",
    "source": "src/data/items.h @vanilla L4057 / @origin/expansion L8494 (gItems entry); src/data/party_menu.h @vanilla L1427 / @origin/expansion L1330 (taught move in sTMHMMoves); src/data/text/item_descriptions.h @vanilla L1365-1368 / @origin/expansion L3284-3287 (in-game description)"
   },
   {
@@ -13441,7 +13441,7 @@
     "vanilla"
    ],
    "price": 0,
-   "effect": "Teaches Cut. Vanilla-only — EX removes Hidden Machines at the item level (HM01–HM08 sanitize to no item); in EX the same move is a plain TM where it was remapped (e.g. Surf → TM07).",
+   "effect": "Teaches Cut. Vanilla-only: EX removes Hidden Machines at the item level (HM01–HM08 sanitize to no item); in EX the same move is a plain TM where it was remapped (e.g. Surf → TM07).",
    "source": "src/data/items.h @vanilla L4068 (gItems entry); src/data/party_menu.h @vanilla L1431 (taught move in sTMHMMoves); src/data/text/item_descriptions.h @vanilla L1371-1374 (in-game description); src/rogue_baked.c @vanilla L1070-1081 (identical @origin/expansion) (EX SanitizeItemId removes HMs)"
   },
   {
@@ -13453,7 +13453,7 @@
     "vanilla"
    ],
    "price": 0,
-   "effect": "Teaches Fly. Vanilla-only — EX removes Hidden Machines at the item level (HM01–HM08 sanitize to no item); in EX the same move is a plain TM where it was remapped (e.g. Surf → TM07).",
+   "effect": "Teaches Fly. Vanilla-only: EX removes Hidden Machines at the item level (HM01–HM08 sanitize to no item); in EX the same move is a plain TM where it was remapped (e.g. Surf → TM07).",
    "source": "src/data/items.h @vanilla L4080 (gItems entry); src/data/party_menu.h @vanilla L1432 (taught move in sTMHMMoves); src/data/text/item_descriptions.h @vanilla L1376-1379 (in-game description); src/rogue_baked.c @vanilla L1070-1081 (identical @origin/expansion) (EX SanitizeItemId removes HMs)"
   },
   {
@@ -13465,7 +13465,7 @@
     "vanilla"
    ],
    "price": 0,
-   "effect": "Teaches Surf. Vanilla-only — EX removes Hidden Machines at the item level (HM01–HM08 sanitize to no item); in EX the same move is a plain TM where it was remapped (e.g. Surf → TM07).",
+   "effect": "Teaches Surf. Vanilla-only: EX removes Hidden Machines at the item level (HM01–HM08 sanitize to no item); in EX the same move is a plain TM where it was remapped (e.g. Surf → TM07).",
    "source": "src/data/items.h @vanilla L4092 (gItems entry); src/data/party_menu.h @vanilla L1433 (taught move in sTMHMMoves); src/data/text/item_descriptions.h @vanilla L1381-1384 (in-game description); src/rogue_baked.c @vanilla L1070-1081 (identical @origin/expansion) (EX SanitizeItemId removes HMs)"
   },
   {
@@ -13477,7 +13477,7 @@
     "vanilla"
    ],
    "price": 0,
-   "effect": "Teaches Strength. Vanilla-only — EX removes Hidden Machines at the item level (HM01–HM08 sanitize to no item); in EX the same move is a plain TM where it was remapped (e.g. Surf → TM07).",
+   "effect": "Teaches Strength. Vanilla-only: EX removes Hidden Machines at the item level (HM01–HM08 sanitize to no item); in EX the same move is a plain TM where it was remapped (e.g. Surf → TM07).",
    "source": "src/data/items.h @vanilla L4104 (gItems entry); src/data/party_menu.h @vanilla L1434 (taught move in sTMHMMoves); src/data/text/item_descriptions.h @vanilla L1386-1389 (in-game description); src/rogue_baked.c @vanilla L1070-1081 (identical @origin/expansion) (EX SanitizeItemId removes HMs)"
   },
   {
@@ -13489,7 +13489,7 @@
     "vanilla"
    ],
    "price": 0,
-   "effect": "Teaches Flash. Vanilla-only — EX removes Hidden Machines at the item level (HM01–HM08 sanitize to no item); in EX the same move is a plain TM where it was remapped (e.g. Surf → TM07).",
+   "effect": "Teaches Flash. Vanilla-only: EX removes Hidden Machines at the item level (HM01–HM08 sanitize to no item); in EX the same move is a plain TM where it was remapped (e.g. Surf → TM07).",
    "source": "src/data/items.h @vanilla L4116 (gItems entry); src/data/party_menu.h @vanilla L1435 (taught move in sTMHMMoves); src/data/text/item_descriptions.h @vanilla L1391-1394 (in-game description); src/rogue_baked.c @vanilla L1070-1081 (identical @origin/expansion) (EX SanitizeItemId removes HMs)"
   },
   {
@@ -13501,7 +13501,7 @@
     "vanilla"
    ],
    "price": 0,
-   "effect": "Teaches Rock Smash. Vanilla-only — EX removes Hidden Machines at the item level (HM01–HM08 sanitize to no item); in EX the same move is a plain TM where it was remapped (e.g. Surf → TM07).",
+   "effect": "Teaches Rock Smash. Vanilla-only: EX removes Hidden Machines at the item level (HM01–HM08 sanitize to no item); in EX the same move is a plain TM where it was remapped (e.g. Surf → TM07).",
    "source": "src/data/items.h @vanilla L4128 (gItems entry); src/data/party_menu.h @vanilla L1436 (taught move in sTMHMMoves); src/data/text/item_descriptions.h @vanilla L1396-1399 (in-game description); src/rogue_baked.c @vanilla L1070-1081 (identical @origin/expansion) (EX SanitizeItemId removes HMs)"
   },
   {
@@ -13513,7 +13513,7 @@
     "vanilla"
    ],
    "price": 0,
-   "effect": "Teaches Waterfall. Vanilla-only — EX removes Hidden Machines at the item level (HM01–HM08 sanitize to no item); in EX the same move is a plain TM where it was remapped (e.g. Surf → TM07).",
+   "effect": "Teaches Waterfall. Vanilla-only: EX removes Hidden Machines at the item level (HM01–HM08 sanitize to no item); in EX the same move is a plain TM where it was remapped (e.g. Surf → TM07).",
    "source": "src/data/items.h @vanilla L4140 (gItems entry); src/data/party_menu.h @vanilla L1437 (taught move in sTMHMMoves); src/data/text/item_descriptions.h @vanilla L1401-1404 (in-game description); src/rogue_baked.c @vanilla L1070-1081 (identical @origin/expansion) (EX SanitizeItemId removes HMs)"
   },
   {
@@ -13525,7 +13525,7 @@
     "vanilla"
    ],
    "price": 0,
-   "effect": "Teaches Dive. Vanilla-only — EX removes Hidden Machines at the item level (HM01–HM08 sanitize to no item); in EX the same move is a plain TM where it was remapped (e.g. Surf → TM07).",
+   "effect": "Teaches Dive. Vanilla-only: EX removes Hidden Machines at the item level (HM01–HM08 sanitize to no item); in EX the same move is a plain TM where it was remapped (e.g. Surf → TM07).",
    "source": "src/data/items.h @vanilla L4152 (gItems entry); src/data/party_menu.h @vanilla L1438 (taught move in sTMHMMoves); src/data/text/item_descriptions.h @vanilla L1406-1409 (in-game description); src/rogue_baked.c @vanilla L1070-1081 (identical @origin/expansion) (EX SanitizeItemId removes HMs)"
   },
   {
@@ -13551,7 +13551,7 @@
     "ex"
    ],
    "price": 0,
-   "effect": "Opens the quest log — the run’s tracker for quests and challenges (including the quest reward on completion).",
+   "effect": "Opens the quest log: the run’s tracker for quests and challenges (including the quest reward on completion).",
    "source": "src/data/rogue_items.h @vanilla L97-114 (identical @origin/expansion) (ROGUE item table entry, key item); src/item_use.c @vanilla L743-779 / @origin/expansion L780-816 (ItemUseOutOfBattle_QuestLog); data/scripts/Rogue/Strings/Rogue_Strings_Items.pory @vanilla L6-9 (identical @origin/expansion) (in-game description)"
   },
   {
@@ -13564,7 +13564,7 @@
     "ex"
    ],
    "price": 0,
-   "effect": "Opens the battle checker — the full log of the run’s battles, results and moves used.",
+   "effect": "Opens the battle checker: the full log of the run’s battles, results and moves used.",
    "source": "src/data/rogue_items.h @vanilla L115-132 (identical @origin/expansion) (ROGUE item table entry, key item); src/item_use.c @vanilla L780-815 / @origin/expansion L817-852 (ItemUseOutOfBattle_BattleChecker); data/scripts/Rogue/Strings/Rogue_Strings_Items.pory @vanilla L11-14 (identical @origin/expansion) (in-game description)"
   },
   {
@@ -13577,7 +13577,7 @@
     "ex"
    ],
    "price": 0,
-   "effect": "Restores the whole party’s health (and cures status) — the run’s full-heal item.",
+   "effect": "Restores the whole party’s health (and cures status): the run’s full-heal item.",
    "source": "src/data/rogue_items.h @vanilla L133-150 (identical @origin/expansion) (ROGUE item table entry, key item); src/item_use.c @vanilla L345-357 / @origin/expansion L381-393 (ItemUseOutOfBattle_HealingFlask); data/scripts/Rogue/Strings/Rogue_Strings_Items.pory @vanilla L16-19 (identical @origin/expansion) (in-game description)"
   },
   {
@@ -13590,7 +13590,7 @@
     "ex"
    ],
    "price": 0,
-   "effect": "Ride on a Pokémon from your party — the basic whistle. Which ride moves are available depends on the ride Pokémon’s species.",
+   "effect": "Ride on a Pokémon from your party: the basic whistle. Which ride moves are available depends on the ride Pokémon’s species.",
    "source": "src/data/rogue_items.h @vanilla L151-169 (identical @origin/expansion) (ROGUE item table entry, key item; secondaryId RIDE_WHISTLE_BASIC); src/item_use.c @vanilla L252-327 / @origin/expansion L288-363 (ItemUseOutOfBattle_RideMon/RideMon2); src/rogue_ridemon.c @vanilla L286-300 (identical @origin/expansion) (Rogue_GetOnOffRideMon); data/scripts/Rogue/Strings/Rogue_Strings_Items.pory @vanilla L21-24 (identical @origin/expansion) (in-game description)"
   },
   {
@@ -13603,7 +13603,7 @@
     "ex"
    ],
    "price": 0,
-   "effect": "Ride on a registered ride Pokémon or a Day-Care box Pokémon (with Day-Care riding access) — the upgraded whistle that reaches beyond your party.",
+   "effect": "Ride on a registered ride Pokémon or a Day-Care box Pokémon (with Day-Care riding access): the upgraded whistle that reaches beyond your party.",
    "source": "src/data/rogue_items.h @vanilla L170-188 (identical @origin/expansion) (ROGUE item table entry, key item; secondaryId RIDE_WHISTLE_GOLD); src/item_use.c @vanilla L252-327 / @origin/expansion L288-363 (ItemUseOutOfBattle_RideMon/RideMon2, gold path via secondaryId); src/rogue_ridemon.c @vanilla L159-175 (identical @origin/expansion) (gold whistle counts the registered mon + Day-Care slots); data/scripts/Rogue/Strings/Rogue_Strings_Items.pory @vanilla L26-29 (identical @origin/expansion) (in-game description)"
   },
   {
@@ -13629,7 +13629,7 @@
     "ex"
    ],
    "price": 0,
-   "effect": "Runs the Day-Care phone script — access to the Day-Care’s ride and storage services.",
+   "effect": "Runs the Day-Care phone script: access to the Day-Care’s ride and storage services.",
    "source": "src/data/rogue_items.h @vanilla L208-226 (identical @origin/expansion) (ROGUE item table entry, key item; the ITEM_DAYCARE_PHONE row); src/item_use.c @vanilla L880-892 / @origin/expansion L917-929 (ItemUseOutOfBattle_DayCarePhone); data/scripts/Rogue/Strings/Rogue_Strings_Items.pory @vanilla L36-39 (identical @origin/expansion) (in-game description)"
   },
   {
@@ -13642,7 +13642,7 @@
     "ex"
    ],
    "price": 0,
-   "effect": "The hub’s building material: cannot be used directly (shows the can’t-use message) — it is the currency the hub builder works with.",
+   "effect": "The hub’s building material: cannot be used directly (shows the can’t-use message); it is the currency the hub builder works with.",
    "source": "src/data/rogue_items.h @vanilla L227-246 (identical @origin/expansion) (ROGUE item table entry, key item); src/item_use.c @vanilla L1424-1426 / @origin/expansion L1709-1711 (ItemUseOutOfBattle_CannotUse); data/scripts/Rogue/Strings/Rogue_Strings_Items.pory @vanilla L41-44 (identical @origin/expansion) (in-game description)"
   },
   {
@@ -13655,7 +13655,7 @@
     "ex"
    ],
    "price": 1300,
-   "effect": "Shows your coin balance when used. Cannot be brought into a run — at run start each case is converted into ¥1,000 of starting money.",
+   "effect": "Shows your coin balance when used. Cannot be brought into a run: at run start each case is converted into ¥1,000 of starting money.",
    "source": "src/data/rogue_items.h @vanilla L279-294 (identical @origin/expansion) (ROGUE item table entry, ¥1,300); src/item_use.c @vanilla L899-913 / @origin/expansion L936-950 (ItemUseOutOfBattle_CoinCase: coin count display); src/rogue_controller.c @vanilla L4382-4392 / @origin/expansion L4373-4383 (blocked from run start); src/rogue_controller.c @vanilla L4608-4619 / @origin/expansion L4600-4612 (converted to ¥1,000); data/scripts/Rogue/Strings/Rogue_Strings_Items.pory @vanilla L61-64 (identical @origin/expansion) (in-game description)"
   },
   {
@@ -13668,7 +13668,7 @@
     "ex"
    ],
    "price": 12500,
-   "effect": "Shows your coin balance when used. Cannot be brought into a run — at run start each case is converted into ¥10,000 of starting money.",
+   "effect": "Shows your coin balance when used. Cannot be brought into a run: at run start each case is converted into ¥10,000 of starting money.",
    "source": "src/data/rogue_items.h @vanilla L295-311 (identical @origin/expansion) (ROGUE item table entry, ¥12,500); src/item_use.c @vanilla L899-913 / @origin/expansion L936-950 (ItemUseOutOfBattle_CoinCase: coin count display); src/rogue_controller.c @vanilla L4382-4392 / @origin/expansion L4373-4383 (blocked from run start); src/rogue_controller.c @vanilla L4608-4619 / @origin/expansion L4600-4612 (converted to ¥10,000); data/scripts/Rogue/Strings/Rogue_Strings_Items.pory @vanilla L66-69 (identical @origin/expansion) (in-game description)"
   },
   {
@@ -13681,7 +13681,7 @@
     "ex"
    ],
    "price": 0,
-   "effect": "Runs the Golden Seed field script — the run’s special reward item (its in-game description string is still a “todo” placeholder in both builds).",
+   "effect": "Runs the Golden Seed field script: the run’s special reward item (its in-game description string is still a “todo” placeholder in both builds).",
    "source": "src/data/rogue_items.h @vanilla L312-330 (identical @origin/expansion) (ROGUE item table entry, key item); src/item_use.c @vanilla L893-898 / @origin/expansion L930-935 (ItemUseOutOfBattle_GoldenSeed); data/scripts/Rogue/Strings/Rogue_Strings_Items.pory @vanilla L71-74 (identical @origin/expansion) (in-game description: still “todo - golden seed”)"
   },
   {
@@ -13707,7 +13707,7 @@
     "ex"
    ],
    "price": 0,
-   "effect": "Key item given by the builder in the Town Square tutorial; it is a keepsake — the hub's world map itself opens from the Town Square's statue. In EX the item id also serves as the quest-reward icon for hub-related rewards.",
+   "effect": "Key item given by the builder in the Town Square tutorial; it is a keepsake: the hub's world map itself opens from the Town Square's statue. In EX the item id also serves as the quest-reward icon for hub-related rewards.",
    "source": "include/constants/items.h @vanilla L461 (ITEM_TOWN_MAP 361); src/data/items.h @vanilla L4333-4344 (gItems entry: price 0, key item, POCKET_KEY_ITEMS); src/data/text/item_descriptions.h @vanilla L1472-1475 (in-game description); include/constants/items.h @origin/expansion L872 (ITEM_TOWN_MAP 724); src/data/items.h @origin/expansion L9468-9477 (gItems entry); src/data/text/item_descriptions.h @origin/expansion L3598-3601 (in-game description); data/maps/Rogue_Area_TownSquare/scripts.pory @vanilla L165 (tutorial gift) (identical @origin/expansion); data/maps/Rogue_Area_TownSquare/scripts.pory @vanilla L84 (statue → Special_ViewWorldMap); src/field_specials.c @vanilla L215-222 / @origin/expansion L225-232 (Special_ViewWorldMap → CB2_ShowWorldMap)"
   }
  ]
