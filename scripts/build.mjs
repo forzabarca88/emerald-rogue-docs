@@ -55,6 +55,14 @@
  *    atomic publish. The build also fails (naming site.json) when `site.url`
  *    is missing or not an absolute http(s) URL, or when a nav entry has no
  *    `pages` entry with a non-empty title + description.
+ * 5. Injects one `<link rel="canonical" href="<base>/<id>">` into each nav
+ *    page's copied shell in the temp dir, anchored after its static
+ *    `og:url` meta line (issue #191): GitHub Pages serves both `/<id>` and
+ *    `/<id>.html` as 200 with no redirect, so the canonical is the signal
+ *    that converges crawlers on the clean URL in both forms (the same file
+ *    is served either way). A shell missing the anchor fails the build by
+ *    name; 404.html is not a nav page and carries no canonical (it already
+ *    carries no og tags).
  *
  * Aborts with a non-zero exit and a clear message on any violation.
  * This script only ever reads `site/` and `data/` — never `references/`
@@ -273,10 +281,11 @@ function validateUiContracts(file, stem, data) {
 }
 
 // ---------------------------------------------------------------------------
-// SEO output — sitemap.xml + robots.txt from data/site.json (the `nav` order,
-// the per-page `pages` titles/descriptions, and the single base URL
-// `site.url`). The same strings back the shells' static `og:*` meta tags;
-// this build keeps them honest by failing when the config is incomplete.
+// SEO output — sitemap.xml + robots.txt + per-page canonical links from
+// data/site.json (the `nav` order, the per-page `pages` titles/descriptions,
+// and the single base URL `site.url`). The same strings back the shells'
+// static `og:*` meta tags; this build keeps them honest by failing when the
+// config is incomplete.
 // ---------------------------------------------------------------------------
 
 /** XML-escape a value for a sitemap text node (URLs here are plain, but
@@ -294,8 +303,9 @@ function xmlEscape(value) {
  * `{ base, pages }` where `pages` is the nav order mapped to
  * `{ id, title, description, url }` with each page's absolute URL
  * (`<base>/<id>` — the clean form issue #175 D-D declares, matching the
- * shells' `og:url` and the sitemap `<loc>`). Adds a named error instead of
- * returning when the config is missing or incomplete.
+ * shells' `og:url`, the injected canonical <link> and the sitemap `<loc>`).
+ * Adds a named error instead of returning when the config is missing or
+ * incomplete.
  */
 function seoConfigFrom(siteData) {
   const ctx = 'data/site.json:';
@@ -355,6 +365,45 @@ function sitemapXml(pages, lastmod) {
 /** robots.txt: allow every crawler and point at the sitemap. */
 function robotsTxt(base) {
   return `User-agent: *\nAllow: /\nSitemap: ${base}/sitemap.xml\n`;
+}
+
+/**
+ * Inject one `<link rel="canonical" href="<base>/<id>">` per nav page into
+ * the COPIED shells in the temp dir (issue #191). GitHub Pages serves both
+ * `/<id>` and `/<id>.html` as 200 with no redirect (ADR-0009 clean URLs),
+ * so every page is reachable at two URLs and the canonical is what
+ * converges crawlers on the clean form — static markup only (DESIGN.md §10:
+ * no JS-injected SEO). The link lands right after the shell's static
+ * `og:url` meta line and reuses the same base URL the sitemap/robots carry,
+ * keeping site.json the single source. A shell missing the anchor fails the
+ * build by name (the injection point is a contract, not a best effort).
+ * 404.html is not a nav page, so it is never touched and carries no
+ * canonical.
+ */
+function injectCanonicalLinks(tmpDir, pages) {
+  for (const page of pages) {
+    const file = path.join(tmpDir, `${page.id}.html`);
+    if (!existsSync(file)) {
+      fail(`site/${page.id}.html is missing — cannot inject its canonical <link>`);
+      continue;
+    }
+    const html = readFileSync(file, 'utf8');
+    // the anchor: the shell's static og:url meta line (indentation included)
+    const anchor = html.match(/^[ \t]*<meta property="og:url"[^>]*>[ \t]*$/m);
+    if (!anchor) {
+      fail(
+        `site/${page.id}.html is missing the <meta property="og:url"> line the build` +
+          ` anchors its canonical <link> to (issue #191) — restore it with the value` +
+          ` ${page.url} or the build cannot inject the canonical`,
+      );
+      continue;
+    }
+    const indent = anchor[0].match(/^[ \t]*/)[0];
+    const link = `${indent}<link rel="canonical" href="${xmlEscape(page.url)}">`;
+    // function replacement: the inserted line is never interpreted for `$&`
+    // style patterns, whatever the anchor or URL happen to contain
+    writeFileSync(file, html.replace(anchor[0], () => `${anchor[0]}\n${link}`), 'utf8');
+  }
 }
 
 function isNonEmptyString(value) {
@@ -496,9 +545,9 @@ function main() {
   }
   if (errors.length) return report();
 
-  // sitemap.xml + robots.txt are generated from site.json (nav order, pages
-  // titles/descriptions, and the single base URL site.url) and must be
-  // complete before the atomic publish can happen.
+  // sitemap.xml, robots.txt and the per-page canonical links are generated
+  // from site.json (nav order, pages titles/descriptions, and the single
+  // base URL site.url) and must be complete before the atomic publish.
   const seo = seoConfigFrom(siteData);
   if (!seo) return report();
 
@@ -525,9 +574,18 @@ function main() {
     // see a build missing its sitemap.xml / robots.txt.
     writeFileSync(path.join(tmpDir, 'sitemap.xml'), sitemapXml(seo.pages, new Date().toISOString()), 'utf8');
     writeFileSync(path.join(tmpDir, 'robots.txt'), robotsTxt(seo.base), 'utf8');
+    // Canonical links (issue #191) are injected into the copied shells the
+    // same way — same temp dir, same atomic publish, same base URL.
+    injectCanonicalLinks(tmpDir, seo.pages);
   } catch (err) {
     rmSync(tmpDir, { recursive: true, force: true });
     throw err;
+  }
+  if (errors.length) {
+    // a canonical injection failure (missing shell or missing og:url anchor)
+    // must not publish: drop the half-assembled tree and report by name
+    rmSync(tmpDir, { recursive: true, force: true });
+    return report();
   }
   // Publish in place on the same filesystem: create each target dir, then
   // rename every temp file onto its dist/ path — a per-file atomic replace.
@@ -560,7 +618,7 @@ function main() {
   console.log(
     `build ok — ${bundleLines.length + lazyCount} data file(s) bundled` +
       (lazyCount ? ` (${lazyCount} lazy)` : '') +
-      `, sitemap.xml (${seo.pages.length} URLs) + robots.txt → dist/`,
+      `, sitemap.xml (${seo.pages.length} URLs) + robots.txt + ${seo.pages.length} canonical link(s) → dist/`,
   );
 }
 

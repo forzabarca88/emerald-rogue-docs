@@ -33,7 +33,10 @@
  *     (no 404.html), that robots.txt allows all and references the sitemap,
  *     that every nav page's static og:title / og:description / og:url match
  *     its site.json `pages` entry (og:url in the CLEAN form — issue #175
- *     D-D) (404.html carries none — it is not indexable), and that the internal design
+ *     D-D) (404.html carries none — it is not indexable), that both URL
+ *     forms of every nav page carry exactly one build-injected
+ *     rel=canonical pointing at the clean site.url URL and agreeing with
+ *     that page's og:url (404.html carries none — issue #191), and that the internal design
  *     contract site/css/DESIGN.md is NOT published (404), that the
  *     self-hosted font assets (site/fonts/ — issue #49) ship in dist and
  *     serve 200 while no page references the Google Fonts CDN, and that
@@ -894,6 +897,62 @@ test('every served nav page exposes og:title/og:description/og:url matching its 
     const body = await res.text();
     assert.equal(res.status, 200, `GET /404.html returned ${res.status}`);
     assert.ok(!body.includes('og:'), '404.html must not carry og: meta tags');
+  } finally {
+    await new Promise((resolve) => server.close(resolve));
+    server = undefined;
+  }
+});
+
+test('every served page carries exactly one rel=canonical at the clean URL, in both URL forms (issue #191)', async () => {
+  // ARRANGE — GitHub Pages serves both /<id> and /<id>.html as 200 with no
+  // redirect (ADR-0009 clean URLs), so every page is reachable at two URLs
+  // and a crawler landing on the .html form needs a canonical signal to
+  // converge on the clean one (issue #191). The <link rel="canonical"> is
+  // injected at build time (scripts/build.mjs) from the same site.json base
+  // URL the sitemap and robots.txt carry, so the value is harness-independent
+  // (it points at the production origin even when served from 127.0.0.1).
+  // This test pins the END RESULT over HTTP: both URL forms of every nav
+  // page carry exactly one canonical, it equals that page's hand-maintained
+  // og:url, and the 404 fallback carries none.
+  const site = JSON.parse(readFileSync(path.join(root, 'data', 'site.json'), 'utf8'));
+  const base = site.site.url.replace(/\/+$/, '');
+  server = createStaticServer(distDir);
+  await new Promise((resolve) => server.listen(0, '127.0.0.1', resolve));
+  const origin = `http://127.0.0.1:${server.address().port}`;
+
+  try {
+    // ACT + ASSERT — both URL forms of every nav page
+    for (const id of site.nav) {
+      const canonicalTag = `<link rel="canonical" href="${base}/${id}">`;
+      for (const suffix of ['', '.html']) {
+        const res = await fetch(`${origin}/${id}${suffix}`);
+        const body = await res.text();
+        const label = `GET /${id}${suffix}`;
+
+        assert.equal(res.status, 200, `${label} returned ${res.status}`);
+        const count = body.split('rel="canonical"').length - 1;
+        assert.equal(count, 1, `${label} must carry exactly one rel="canonical" (found ${count})`);
+        assert.ok(
+          body.includes(canonicalTag),
+          `${label} must carry the clean-URL canonical ${canonicalTag} (the base URL comes from site.json site.url)`
+        );
+        // the canonical and the hand-maintained og:url must declare the SAME
+        // URL — two signals that disagree would be worse than none
+        const ogUrl = body.match(/<meta property="og:url" content="([^"]+)">/);
+        assert.ok(ogUrl, `${label} is missing its og:url meta (the canonical injection anchor)`);
+        assert.equal(ogUrl[1], `${base}/${id}`, `${label} og:url must be ${base}/${id}`);
+        assert.ok(
+          canonicalTag.includes(`href="${ogUrl[1]}"`),
+          `${label} canonical (${base}/${id}) must equal its og:url (${ogUrl[1]})`
+        );
+      }
+    }
+
+    // ASSERT — the 404 fallback is not a page and must carry no canonical
+    const res = await fetch(`${origin}/404.html`);
+    const body = await res.text();
+    assert.equal(res.status, 200, `GET /404.html returned ${res.status}`);
+    assert.ok(!body.includes('rel="canonical"'), '404.html must not carry a rel="canonical"');
   } finally {
     await new Promise((resolve) => server.close(resolve));
     server = undefined;
