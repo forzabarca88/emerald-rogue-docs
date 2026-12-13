@@ -160,9 +160,15 @@ async function waitForScrollSettle(page) {
  * end — the strip's section is always taller than the viewport on
  * these pages) and report whether it pinned at its computed sticky
  * top. Under the suite's reduced-motion emulation the scroll is
- * instant (scroll-behavior: auto), so the reflow is settled by the
- * time this returns. Returns { pinned, stripTop, stickyTop,
- * headerBottom, scrollY, scrolledEnough, target }. */
+ * instant (scroll-behavior: auto), but a single frame is not always
+ * enough for it (and the sticky reflow it drives) to LAND under a
+ * loaded machine: a full parallel run once measured scrollY 1045
+ * short of the target (the same timing-sensitive settle class the
+ * items suite's deep-link comment block discloses). The scroll is
+ * therefore re-issued until the position lands, bounded, so the
+ * returned facts always describe a SETTLED page. Returns { pinned,
+ * stripTop, stickyTop, headerBottom, scrollY, scrolledEnough,
+ * target }. */
 async function pinState(page) {
   return page.evaluate(async () => {
     const strip = document.querySelector('.section-nav');
@@ -171,9 +177,17 @@ async function pinState(page) {
     const naturalTop = strip.getBoundingClientRect().top + window.scrollY;
     const max = document.documentElement.scrollHeight - window.innerHeight;
     const target = Math.min(naturalTop - stickyTop + 100, max);
-    window.scrollTo(0, target);
-    // one frame so the sticky reflow lands
-    await new Promise((r) => requestAnimationFrame(r));
+    // Settle + stabilise the scroll position: re-issue the instant
+    // (reduced-motion) scrollTo until it lands. A no-op in the normal
+    // case (the first frame lands it); a recovery under load. The
+    // bound keeps a genuinely short page falling through, so
+    // scrolledEnough still fails with its original signal.
+    for (let i = 0; i < 30; i++) {
+      window.scrollTo(0, target);
+      // one frame so the sticky reflow lands
+      await new Promise((r) => requestAnimationFrame(r));
+      if (window.scrollY >= target - 1) break;
+    }
     const rect = strip.getBoundingClientRect();
     return {
       pinned: Math.abs(rect.top - stickyTop) <= 2,
