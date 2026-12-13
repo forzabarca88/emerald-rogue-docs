@@ -371,7 +371,7 @@
           'gp-placement',
           'The run — placement',
           'How rooms are placed',
-          "Every path starts as all routes; special rooms then earn their columns — by a path roll, a placement weight, or a tiered chance. Bar length is each room's value on its own scale (weights to 200, percentages to 100%); the mono labels carry the exact figures.",
+          "Routes fill every column by default; special rooms earn their spot via a one-time path roll, a competing placement weight, or a tiered badge chance. Bar length shows each room's value on its own scale: weights run 0 to 200 and rank rooms against each other when a slot is drawn (a relative priority, not a probability, so 200 is simply the highest weight around), while percentages run 0 to 100 and are the chance that room's roll succeeds (100% means the roll always lands, never that the slot is guaranteed). The mono labels carry the exact figures.",
           '<div class="placement">' +
             '<div class="placement__grid" aria-hidden="true">' +
             placementRecs.map(placementRow).join('') +
