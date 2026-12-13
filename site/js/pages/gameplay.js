@@ -268,6 +268,51 @@
       );
     }
 
+    /* The room-type cards (issue #196) — the gameplay-LOCAL renderer for
+       the room grid. It keeps the shared card contract (article.card, the
+       #rec-adventure-<id> deep-link anchors the search palette lands on,
+       the version badge, the description, the citation) and adds the
+       record's `modes` field as text-bearing chips: one chip per run mode
+       the record's availability differs in, mode label + condition text,
+       never colour-alone (ADR-0010). The shared ROGUE.cards stays
+       untouched for every other page. */
+    var MODE_LABELS = { classic: 'Classic', fast: 'Fast Path', gauntlet: 'Gauntlet' };
+
+    function modeChips(record) {
+      var modes = Array.isArray(record.modes) ? record.modes : [];
+      if (!modes.length) return '';
+      return (
+        '<div class="chip-row card__modes">' +
+        modes
+          .map(function (m) {
+            return (
+              '<span class="chip mode-chip">' +
+              '<span class="mode-chip__mode">' + ROGUE.esc(MODE_LABELS[m.mode] || m.mode) + '</span>' +
+              ROGUE.esc(m.text) +
+              '</span>'
+            );
+          })
+          .join('') +
+        '</div>'
+      );
+    }
+
+    function roomCard(record) {
+      var anchor = record.id ? ' id="' + ROGUE.esc(ROGUE.recId('adventure', record.id)) + '"' : '';
+      return (
+        '<article class="card"' + anchor + '>' +
+        '<div class="card__head"><h3 class="card__title">' +
+        ROGUE.esc(record.name) +
+        '</h3>' +
+        ROGUE.badge(record) +
+        '</div>' +
+        modeChips(record) +
+        (record.description ? '<p class="card__desc">' + ROGUE.esc(record.description) + '</p>' : '') +
+        (record.source ? '<p class="card__source">' + ROGUE.citeHtml(record.source) + '</p>' : '') +
+        '</article>'
+      );
+    }
+
     /* One placement row: the room name, its condition note, its bars. */
     function placementRow(record) {
       var p = record.placement;
@@ -390,7 +435,7 @@
         'The run — room types',
         'Room types',
         adventure.meta && adventure.meta.description,
-        '<div class="grid">' + ROGUE.cards(rooms, 'adventure') + '</div>' +
+        '<div class="grid">' + rooms.map(roomCard).join('') + '</div>' +
           (roomsNote
             ? '<h3 class="rooms__note">' + ROGUE.esc(roomsNote.heading) + '</h3>' +
               ROGUE.paragraphs(roomsNote.text)

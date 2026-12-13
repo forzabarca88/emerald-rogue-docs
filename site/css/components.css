@@ -5,7 +5,7 @@
 
    Contract classes:
    .container .section .section__head .eyebrow .grid .card .card__title
-   .table .chip .chip-row .field-label .badge .badge--vanilla .badge--ex
+   .table .chip .chip-row .mode-chip .field-label .badge .badge--vanilla .badge--ex
    .badge--both .version-toggle .version-toggle__option (styled in
    base.css — header) .search .tabs .tabs__tab
    Plus the helper classes emitted by the shared JS:
@@ -269,6 +269,29 @@
   display: flex;
   flex-wrap: wrap;
   gap: 6px;
+}
+
+/* --- Room-mode chips (issue #196) -----------------------------------------
+   The gameplay page's room cards render each room-type record's `modes`
+   field (data/adventure.json) as one chip per run mode: an uppercase mono
+   mode label (.mode-chip__mode) + the mode's condition text. Text-bearing
+   by contract (ADR-0010 — a chip never carries information alone) and
+   built on the neutral .chip base: no new hues, no per-mode colours.
+   Unlike the contract .chip (nowrap), these wrap (white-space: normal)
+   because the condition is a sentence fragment; .card__modes is the
+   chip-row wrapper that holds them, and the gameplay-local roomCard()
+   renderer (site/js/pages/gameplay.js) emits them. */
+
+.card__modes {
+  margin-top: var(--space-2);
+}
+
+.mode-chip {
+  white-space: normal;
+}
+
+.mode-chip__mode {
+  text-transform: uppercase;
 }
 
 /* --- Section nav (the in-page section strip) ------------------------------

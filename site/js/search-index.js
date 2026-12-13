@@ -414,6 +414,9 @@
    *   score     safari priority-eviction — term labels, result, note
    *   eviction  safari priority-eviction — the numbered steps
    *   placement adventure room-type — condition note + bar labels/conds
+   *   modes     adventure room-type — the per-mode condition chips (issue
+   *             #196: mode id + condition text, rendered by the gameplay
+   *             room cards' .mode-chip row)
    *   stack     charms — the unit (per/cap/caps are numbers)
    * ------------------------------------------------------------------ */
 
@@ -421,7 +424,7 @@
   var PROSE_STRUCTURED = ['ladder', 'steps', 'cycles', 'roll', 'values', 'terrains', 'list'];
 
   /** Record allow-list, in the order the parts are folded in. */
-  var RECORD_STRUCTURED = ['short', 'score', 'eviction', 'placement', 'stack'];
+  var RECORD_STRUCTURED = ['short', 'score', 'eviction', 'placement', 'stack', 'modes'];
 
   /**
    * The user-visible string parts of ONE allow-listed structured field
@@ -490,6 +493,17 @@
     }
     if (field === 'stack') {
       return typeof value === 'object' && !Array.isArray(value) ? toParts(value.unit) : [];
+    }
+    if (field === 'modes') {
+      // issue #196 — the room cards' mode chips: each entry's mode id +
+      // condition text (the chip's visible strings)
+      if (!Array.isArray(value)) return [];
+      var parts7 = [];
+      for (var m = 0; m < value.length; m++) {
+        var mode = value[m];
+        if (mode && typeof mode === 'object') parts7 = parts7.concat(toParts(mode.mode), toParts(mode.text));
+      }
+      return parts7;
     }
     // 'steps', 'terrains', 'list', 'short', 'eviction' — plain string (array) fields
     return toParts(value);
