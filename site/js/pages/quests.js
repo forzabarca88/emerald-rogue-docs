@@ -1,5 +1,5 @@
 /*
- * pages/quests.js — the full quest log from data/quests.json.
+ * pages/quests.js: the full quest log from data/quests.json.
  *
  * Renders the intro prose, then all nine display groups (stacked sections
  * with an in-page anchor-chip nav) as quest cards. Each card shows the
@@ -9,7 +9,7 @@
  * (ROGUE.resolvePlaceholders).
  *
  * Version semantics: the record's top-level fields are the EX variant;
- * `differences` is a structured object — { vanilla: {…}, ex: {…} } — where
+ * `differences` is a structured object ({ vanilla: {…}, ex: {…} }) where
  * each side holds ONLY the record fields that differ (description/trigger/
  * rewards/requirements/display_group) in the same humanized shape as the
  * top-level fields. For the active version we apply that version's
@@ -26,7 +26,7 @@
  * ROGUE.questSearchText (shared with search-index.js) scoped to the
  * ACTIVE edition: name, description, trigger, requirements and rewards
  * of the build the card displays, plus flags and the display group(s),
- * placeholder-resolved — the same field coverage as the palette (issue
+ * placeholder-resolved: the same field coverage as the palette (issue
  * #50) with no other-edition wording (issue #151: a card's haystack
  * carries the text the card shows, so a Vanilla card never matches an
  * EX-only reward; the palette keeps the union and labels those matches
@@ -57,7 +57,7 @@
       return g && typeof g === 'object' ? g : { id: g };
     });
 
-    /* the active search query — survives a version re-render */
+    /* the active search query: survives a version re-render */
     var state = { query: '' };
 
     /** The other build's differing fields as one "Label: value · …" note line. */
@@ -92,19 +92,19 @@
     }
 
     function questCard(record, eff) {
-      /* list fields pass through ROGUE.effective raw — normalize for render */
+      /* list fields pass through ROGUE.effective raw: normalize for render */
       var flags = Array.isArray(eff.flags) ? eff.flags : [];
       var requirements = Array.isArray(eff.requirements) ? eff.requirements : [];
       var rewards = Array.isArray(eff.rewards) ? eff.rewards : [];
       /* the data-search haystack is the quest field union (name,
        * description, trigger, requirements and rewards, flags, display
-       * group(s) — issue #50 coverage) SCOPED to the active edition
+       * group(s): issue #50 coverage) SCOPED to the active edition
        * (issue #151): the card displays this build's fields, so its
-       * haystack carries no other-edition wording — e.g. the Vanilla
+       * haystack carries no other-edition wording: e.g. the Vanilla
        * Iron Kaizo card (reward: Shiny Togepi) does not match
        * "kingambit", while the palette still surfaces it labeled as a
        * cross-version match. The id is the per-card deep link (issue
-       * #45) — stable across the Vanilla/EX re-renders (record-
+       * #45): stable across the Vanilla/EX re-renders (record-
        * identity-derived) */
       var html =
         '<article class="card quest-card" id="' +
@@ -176,7 +176,7 @@
     }
 
     /* One render pass builds the entire log (string building + a single
-     * innerHTML) — 200+ cards must not be appended one by one. */
+     * innerHTML): 200+ cards must not be appended one by one. */
     function render() {
       var main = document.querySelector('main');
       if (!main) return;
@@ -208,7 +208,7 @@
         '</div><div class="section__body quest-log">';
 
       /* The section strip (issue #98): one chip per display group. The
-       * live counts key on the group id — the group headings' count
+       * live counts key on the group id: the group headings' count
        * spans carry the same [data-count] key, so bindSearch's one
        * query updates both. */
       html +=

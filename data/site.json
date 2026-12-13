@@ -57,7 +57,7 @@
     },
     "versions": {
       "title": "Versions",
-      "description": "What differs between the Vanilla and EX builds — and what was verified to stay the same."
+      "description": "What differs between the Vanilla and EX builds, and what was verified to stay the same."
     },
     "quests": {
       "title": "Quests",
@@ -85,7 +85,7 @@
     },
     "items": {
       "title": "Items",
-      "description": "Every item in both editions — consumables, held battle items, balls, training, field, evolution and move items — plus the berry and Pokéblock systems and their Rogue Hub mechanics, with prices, effects and the interactions that are not obvious."
+      "description": "Every item in both editions: consumables, held battle items, balls, training, field, evolution and move items, plus the berry and Pokéblock systems and their Rogue Hub mechanics, with prices, effects and the interactions that are not obvious."
     },
     "mechanics": {
       "title": "Mechanics",
@@ -104,11 +104,11 @@
     "_comment": "Site-wide search palette (site/js/search-index.js + search.js, and the nav.js header trigger): the trigger's accessible label, the input placeholder, the focused-state 'what to type' hint (shown while the palette is open with an empty query — it never mentions the open shortcut), the open shortcut key, the result cap read by ROGUE.searchQuery, the overflow suffix the count line appends when the query's pre-cap total exceeds the rows shown ({n} = the hidden count), and the scope footer's sentences (issue #152 — what the search covers): scope renders on every page; dexIncluded appends on the Pokédex page, where the species ARE indexed; dexRoute appends on every other page, its {dex} slot filled by a relative link to the Pokédex page (the species-search route).",
     "label": "Search the site",
     "placeholder": "Search quests, routes, settings, mechanics…",
-    "hint": "Type a name or phrase — e.g. a quest, a move, a setting, a mechanic…",
+    "hint": "Type a name or phrase, e.g. a quest, a move, a setting, a mechanic…",
     "shortcut": "/",
     "maxResults": 30,
-    "moreResults": "{n} more results — refine your search",
-    "scope": "Searches the site's records and guides — quests, routes, settings, mechanics and page content.",
+    "moreResults": "{n} more results. Refine your search",
+    "scope": "Searches the site's records and guides: quests, routes, settings, mechanics and page content.",
     "dexRoute": "Pokédex species are searched on the {dex}.",
     "dexIncluded": "It includes every Pokédex species."
   },

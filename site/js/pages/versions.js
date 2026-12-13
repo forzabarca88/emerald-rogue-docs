@@ -1,5 +1,5 @@
 /*
- * pages/versions.js — Vanilla vs EX. The intro prose and the master list
+ * pages/versions.js: Vanilla vs EX. The intro prose and the master list
  * of difference records come from data/versions.json. Each record renders
  * as a comparison row: a Vanilla column vs an EX column (values from the
  * record's `differences`, else the shared description; "not present"
@@ -10,10 +10,10 @@
  * Above the rows, an at-a-glance overview strip (issue #31): one count
  * cell per distinct record `category` (first-appearance order) showing
  * how many differences in that category apply to the ACTIVE build. The
- * strip re-renders with the toggle (the rows themselves stay put — they
+ * strip re-renders with the toggle (the rows themselves stay put: they
  * only dim); a 0-count category recedes as a non-link, and each live
  * cell anchor-scrolls to the first row of its category (that row's
- * #rec-versions-<id> deep-link id — issue #45). The visible caption
+ * #rec-versions-<id> deep-link id: issue #45). The visible caption
  * carries the strip's meaning.
  */
 (function () {
@@ -45,7 +45,7 @@
       if (r && r.category && categories.indexOf(r.category) === -1) categories.push(r.category);
     });
 
-    /** The first record of each category (data order) — the overview
+    /** The first record of each category (data order): the overview
      * cell's anchor target (its per-record deep-link id). */
     var firstRecordOf = {};
     records.forEach(function (r) {
@@ -93,7 +93,7 @@
         total + (total === 1 ? ' difference' : ' differences') +
         ' in ' + label(version) +
         ' across ' + live + (live === 1 ? ' category' : ' categories') +
-        ' — pick a category to jump to its first row.';
+        '. Pick a category to jump to its first row.';
       return (
         '<div class="voverview__cells">' +
         categories

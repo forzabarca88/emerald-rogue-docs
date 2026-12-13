@@ -1,28 +1,28 @@
 /*
- * pages/safari.js — the hub's Safari Zone from data/safari.json.
+ * pages/safari.js: the hub's Safari Zone from data/safari.json.
  *
  * Sections:
  *   1. Intro prose (the Safari Zone in the hub)
  *   2. In-page anchor-chip nav
- *   3. The 60-slot pool — the slot layout rendered as a two-block slot
+ *   3. The 60-slot pool: the slot layout rendered as a two-block slot
  *      diagram (regular 0–44 vs legendary 45–59; the ranges and counts
  *      are parsed out of the layout record's description, not hardcoded)
  *      above the cited record card
- *   4. Entry — the four entry events as a converging flow diagram (one
+ *   4. Entry: the four entry events as a converging flow diagram (one
  *      row per entry-criterion record: name + one-line `short` essence,
  *      arrows into a pool block whose counts come from the parsed slot
  *      ranges), above the four stacked cards (which carry the cites)
- *      plus the run-start illegal ribbon card — the gate every push goes
+ *      plus the run-start illegal ribbon card: the gate every push goes
  *      through
- *   5. Priority & eviction — the priority score as a chip equation
+ *   5. Priority & eviction: the priority score as a chip equation
  *      (terms/operators from the record's `score` field) plus the
  *      eviction sequence as a numbered step strip (`eviction` field),
  *      above the cited record card
- *   6. Legends Cave — the legendary catch flow as a numbered step list
+ *   6. Legends Cave: the legendary catch flow as a numbered step list
  *      (from the record's `steps`, a true sequence so it is numbered),
  *      the 10-Pokéblock offering, and a per-version roster difference
  *      note
- *   7. View & dismiss — the pool sign's two actions
+ *   7. View & dismiss: the pool sign's two actions
  *
  * All records exist in both builds; the version toggle surfaces the
  * Legends Cave roster difference for the active version.
@@ -56,7 +56,7 @@
      * counts come from the data, not from here.
      */
     function slotRange(text, role) {
-      var re = new RegExp('(\\d+)\\s*[\u2013\u2014-]\\s*(\\d+)\\s+are ' + role);
+      var re = new RegExp('(\\d+)\\s*[\u2013-]\\s*(\\d+)\\s+are ' + role);
       var m = String(text || '').match(re);
       return m ? { start: Number(m[1]), end: Number(m[2]) } : null;
     }
@@ -91,7 +91,7 @@
         '<h3 class="safari-slots__label">Regular</h3>' +
         '<p class="safari-slots__count">' +
         pool.regCount +
-        ' slots \u2014 the open zone spawns only from these.</p>' +
+        ' slots: the open zone spawns only from these.</p>' +
         '<div class="safari-slots__cells" aria-hidden="true">' + cells(pool.regCount) + '</div>' +
         '</div>';
       html +=
@@ -100,7 +100,7 @@
         '<h3 class="safari-slots__label">Legendary</h3>' +
         '<p class="safari-slots__count">' +
         pool.legCount +
-        ' slots \u2014 reachable only through the Legends Cave.</p>' +
+        ' slots: reachable only through the Legends Cave.</p>' +
         '<div class="safari-slots__cells" aria-hidden="true">' + cells(pool.legCount) + '</div>' +
         '</div>';
       return html + '</div>';
@@ -125,7 +125,7 @@
      * The four entry events converging into the pool block: one row per
      * entry-criterion record (name + one-line `short` essence), arrows
      * into a pool block whose counts come from the parsed slot ranges.
-     * Every cell is placed explicitly (positive line numbers — a
+     * Every cell is placed explicitly (positive line numbers: a
      * "1 / -1" span is not reserved against later auto-placed items,
      * so the events would flow into the pool column).
      */
@@ -154,7 +154,7 @@
         '<h3 class="safari-entry-flow__name">The pool</h3>' +
         '<p class="safari-entry-flow__count">' +
         pool.total +
-        ' slots \u2014 ' +
+        ' slots: ' +
         pool.regCount +
         ' regular, ' +
         pool.legCount +
@@ -228,7 +228,7 @@
 
       /* Entry: the four events as a converging flow, then the cards, then
        * the run-start illegal ribbon card (the gate every push goes
-       * through — it renders last in the same stacked grid). */
+       * through: it renders last in the same stacked grid). */
       var entryProse = ROGUE.proseById(data, 'entry-criteria');
       var entries = ROGUE.filter(ROGUE.byCategory(records, 'entry-criterion'));
       var ribbon = recordById('run-start-ribbon');

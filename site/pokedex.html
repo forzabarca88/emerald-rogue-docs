@@ -5,7 +5,7 @@
   <meta name="viewport" content="width=device-width, initial-scale=1">
   <title>Pokédex · Emerald Rogue Docs</title>
   <meta name="description" content="Every Pokémon in both editions: stats, typing, evolution lines, learnable moves, forms, and which Pokédex variants include it.">
-  <!-- Open Graph tags are static (DESIGN.md §10: meta tags only, no JS-injected SEO —
+  <!-- Open Graph tags are static (DESIGN.md §10: meta tags only, no JS-injected SEO:
        crawlers without JS must see them). The values mirror data/site.json `pages`
        (title = the JS-on document title main.js sets: page title + site name) and the
        base URL lives once in site.json `site.url`. -->
@@ -27,7 +27,7 @@
          toggle are JS-only controls (they open the search overlay /
          switch the build), so they are deliberately omitted here rather
          than rendered inert. With JS on, js/nav.js replaces this markup
-         wholesale — it stays the single source of the header. -->
+         wholesale: it stays the single source of the header. -->
     <div class="container site-header__inner">
       <a class="site-brand" href="./index">Emerald Rogue Docs</a>
       <nav class="site-nav" aria-label="Primary">
@@ -75,10 +75,10 @@
   <script src="./js/search-index.js"></script>
   <script src="./js/search.js"></script>
   <!-- The shared 3D foundation (issue #79): inert until pages/pokedex.js
-       calls ROGUE3D.mount() — and that only after ROGUE3D.load() has
+       calls ROGUE3D.mount(), and that only after ROGUE3D.load() has
        resolved the page's ONE deferred vendored-three.js injection, when a
        species detail first opens (the vendored three.js is never in static
-       markup — DESIGN.md §11, and the e2e vendor guard asserts the shells
+       markup: DESIGN.md §11, and the e2e vendor guard asserts the shells
        contain no reference to it). The Pokedex species detail is the
        foundation's first 3D placement. -->
   <script src="./js/three-scene.js"></script>

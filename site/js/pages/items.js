@@ -1,36 +1,36 @@
 /*
- * pages/items.js — the item reference (issue #172) from the non-lazy
- * data/items.json (already in ./data/bundle.js — the page loads no extra
+ * pages/items.js: the item reference (issue #172) from the non-lazy
+ * data/items.json (already in ./data/bundle.js: the page loads no extra
  * chunk).
  *
- * IA (the REWORK PLAN v3 binding contract — a paged sticky browse bar in
+ * IA (the REWORK PLAN v3 binding contract: a paged sticky browse bar in
  * the pokedex .dex-browse house pattern, replacing the old flat
  * strip-then-search-then-all-cards list that grew to ~146k px):
  *
  *   1. the sticky .items-browse bar (right under the h1): the
- *      .items-toolbar (the #items-search input + the #items-pager —
+ *      .items-toolbar (the #items-search input + the #items-pager:
  *      Prev / "page X of Y" / Next) + the live p#items-result count line
  *      (role="status"). The bar pins under the site header (the measured
  *      --items-browse-top, setBrowseTop below) so the search is ALWAYS
- *      in view — the PO's "where is the search?" fix.
- *   2. the intro prose block (#intro — its own DOM id, the search
+ *      in view: the PO's "where is the search?" fix.
+ *   2. the intro prose block (#intro: its own DOM id, the search
  *      palette's PROSE_TARGETS items entry deep-links every prose
  *      block) + the one-line cross-link to the mechanics page
- *      (charms/curses are excluded by scope — the mechanics page owns
+ *      (charms/curses are excluded by scope: the mechanics page owns
  *      them);
- *   3. the shared .section-nav strip — issue #184 turned it into the
+ *   3. the shared .section-nav strip: issue #184 turned it into the
  *      page's real FILTER bar: sectionNav's ACTION-chip variant (a
- *      leading count-less "All" reset — the SHORT label is what keeps
+ *      leading count-less "All" reset: the SHORT label is what keeps
  *      the eleven chips on ONE row, and only from ≥1111px up; stripItems
- *      carries the measured widths — then one button.chip[data-target]
+ *      carries the measured widths: then one button.chip[data-target]
  *      per PRESENT category carrying live SCOPED-stream counts). The page
  *      owns the click, the aria-pressed sync and the URL. It pins under
  *      the bar (the measured --items-scroll-clear);
  *   4. one section per PRESENT category (id="items-<category>",
- *      CATEGORY_ORDER — BERRIES LEADS: the issue dedicates a section to
+ *      CATEGORY_ORDER: BERRIES LEADS: the issue dedicates a section to
  *      berries and demands the Rogue Hub mechanics be properly
- *      documented), each: the category's prose block(s) (own ids) and —
- *      in the data's SUBGROUP FIRST-APPEARANCE ORDER — one
+ *      documented), each: the category's prose block(s) (own ids) and:
+ *      in the data's SUBGROUP FIRST-APPEARANCE ORDER: one
  *      .item-subgroup (id="items-<category>-<subgroup>",
  *      data-subgroup, its own h2 head + live count) holding a grid of
  *      the subgroup's PAGE SLICE. The berries section keeps its
@@ -41,20 +41,20 @@
  *
  * State model (deterministic, test-pinned): state = { query, page,
  * category } (the version is the global ROGUE.version; `category` is the
- * strip's filter — the string 'all' or one category id, issue #184).
+ * strip's filter: the string 'all' or one category id, issue #184).
  * The SCOPED stream is the version-scoped records in (category order →
  * data order) filtered by a case-insensitive substring q over each
- * record's haystack — the shared ROGUE.itemsSearchText
+ * record's haystack: the shared ROGUE.itemsSearchText
  * (search-index.js, loaded before this page): the SAME field union the
  * site-wide palette indexes for items, so the on-page filter, the
  * palette and the card's data-search attribute match exactly the same
  * records. The category filter then NARROWS that scoped stream into the
  * PAGED stream (a category narrows the version stream, it never
- * replaces it), paged at data/site.json items.pageSize (24) — page 1 is
+ * replaces it), paged at data/site.json items.pageSize (24): page 1 is
  * the paged stream's first pageSize records (the berries lead unscoped,
  * the pressed category's first records under a scope), so a page spans
  * one or more sections. A section holding records in the SCOPED stream
- * but none on this page renders NOTHING at all — an empty hidden
+ * but none on this page renders NOTHING at all: an empty hidden
  * #items-<category> shell whose id survives for the deep links
  * (issue #184: the old slice-empty .item-empty copy printed its own
  * heading's number and nine of the ten sections printed it on the
@@ -70,14 +70,14 @@
  * "q"." (curly quotes, house style). Section/subgroup heads + strip
  * chips carry SCOPED-stream counts.
  *
- * Deep links: #rec-items-<id> — on load the page containing the record
+ * Deep links: #rec-items-<id>: on load the page containing the record
  * is rendered SYNCHRONOUSLY (before the browser's native anchor scroll)
  * so the scroll lands; in-session hashchange re-pages (clearing the
  * query AND the category scope) and el.scrollIntoView()s with NO
  * behavior arg (the motion is CSS-gated per the 120ms/reduced-motion
  * contract) when the card is absent; a record the active version
  * excludes falls back to its category section (documented + tested).
- * #items-<category> IS the category scope (issue #184 — applied BEFORE
+ * #items-<category> IS the category scope (issue #184: applied BEFORE
  * the first render, so a shared or reloaded link lands on that
  * category's page 1 instead of a section with no cards in it); a
  * #items-<category>-<subgroup> hash takes its category's scope, then
@@ -87,24 +87,24 @@
  * scrolls and returns handled-or-not (a record id the items data does
  * not know at all is not handled).
  *
- * Sticky geometry: setBrowseTop() (the pokedex L2736 pattern — measure,
+ * Sticky geometry: setBrowseTop() (the pokedex L2736 pattern: measure,
  * never hardcode, re-run on load + every render + resize) publishes
- * --items-browse-top (the header's height — the bar's stick point),
+ * --items-browse-top (the header's height: the bar's stick point),
  * --items-scroll-clear (header + the bar's rendered offsetHeight + 16px
- * — the strip's stick point) and --items-section-clear (header + bar +
- * the strip's rendered offsetHeight + 16px — the scroll-margin-top the
+ *: the strip's stick point) and --items-section-clear (header + bar +
+ * the strip's rendered offsetHeight + 16px: the scroll-margin-top the
  * sections/subgroups/#rec-items-<id> cards use, the pokedex
  * --dex-section-clear pattern) on <main>; the bar's height varies with
  * the viewport (the toolbar wraps at 360px), so it is measured, never
  * fixed in CSS.
  *
- * Cards: the house .card — name + version badge (ROGUE.badge), the mono
+ * Cards: the house .card: name + version badge (ROGUE.badge), the mono
  * price (¥N, only when > 0), the one-line effect; berry cards add the
  * treat chip, the five-taste chip strip (the 0–40 values) and the
  * mono yield/stage/firmness line; EVERY interaction renders as a
- * compact, visibly-flagged callout (the "not obvious" block — the point
+ * compact, visibly-flagged callout (the "not obvious" block: the point
  * of the page): the `with` name + its `kind` as neutral chips (no
- * polarity glyph — the data carries none, and a wrong +/−/≈ would
+ * polarity glyph: the data carries none, and a wrong +/−/≈ would
  * mislead), the one-line effect, and its own cited source line (the
  * house "cited fact" motif, the same dashed-rule mono citation as
  * .card__source). The per-version "differs in …" note (ROGUE.diffNote)
@@ -115,11 +115,11 @@
  * data-search attribute and the in-page filter both read
  * ROGUE.itemsSearchText(r), and the displayed price uses the shared
  * ROGUE.yen formatter (the same ¥<thousands> wording the haystack
- * carries) — so the on-page filter, the palette and the displayed card
+ * carries), so the on-page filter, the palette and the displayed card
  * text can never drift apart.
  *
  * Version semantics: ROGUE.filter scopes the stream (EX-only records
- * vanish under Vanilla and back — badges flip, diff notes follow the
+ * vanish under Vanilla and back: badges flip, diff notes follow the
  * active build); ROGUE.onChange re-renders the whole page and the
  * filter query survives (the page is clamped to the new stream's
  * length).
@@ -127,12 +127,12 @@
 (function () {
   'use strict';
 
-  /* The render order (see the header comment) — a PAGE LITERAL, not read
+  /* The render order (see the header comment): a PAGE LITERAL, not read
    * from the data: the page's fixed ten-category vocabulary, in the order
    * the data happens to list it today (berries first, then pokeblocks;
    * CATEGORY_LABELS below supplies the display labels). It is BOTH the
    * section/strip order and the stream's category order. KNOWN
-   * FRAGILITY (documented here, deliberately not fixed — it is not
+   * FRAGILITY (documented here, deliberately not fixed: it is not
    * #184's bug): a category added to data/items.json without also being
    * added to this array never enters `streams` below, so its records are
    * silently dropped from every stream and no chip or section renders
@@ -153,33 +153,33 @@
     rogue: 'Rogue'
   };
 
-  /* The five taste axes (every berry record's `flavor` key set —
+  /* The five taste axes (every berry record's `flavor` key set:
    * include/constants/berry.h FLAVOR_SPICY–FLAVOR_SOUR, cited by the
    * pokeblock-anatomy prose block). */
   var FLAVORS = ['spicy', 'dry', 'sweet', 'bitter', 'sour'];
 
-  /* The berry growth stages — the true 5-step sequence the berry-field
+  /* The berry growth stages: the true 5-step sequence the berry-field
    * prose block documents ("climbs Planted → Sprouted → Taller →
    * Flowering → Berries"). The prose is the wording's source; the
    * step-strip contract (DESIGN.md §6) needs the ordered array, which
    * the text-only prose cannot carry, so it is the page's structural
-   * literal (the house precedent for page-owned structure — the
+   * literal (the house precedent for page-owned structure: the
    * mechanics section list, the gameplay example board). */
   var GROWTH_STAGES = ['Planted', 'Sprouted', 'Taller', 'Flowering', 'Berries'];
 
-  /* The field's per-harvest pickup ladder (berry-field prose —
+  /* The field's per-harvest pickup ladder (berry-field prose:
    * Rogue_ModifyItemPickupAmount: 3 per harvest, rising to 5/7/9 with
    * the Berry Yield+ / ++ / +++ upgrades). */
   var PICKUP_LADDER = [3, 5, 7, 9];
 
   /* The in-game firmness ladder (include/constants/berry.h
-   * BERRY_FIRMNESS_* — cited by the pokeblock-anatomy prose block);
+   * BERRY_FIRMNESS_*: cited by the pokeblock-anatomy prose block);
    * any value the data carries outside the ladder (e.g. the Enigma
    * E-Reader's "None") trails it. */
   var FIRMNESS_LADDER = ['Very Soft', 'Soft', 'Hard', 'Very Hard', 'Super Hard'];
 
   /* The Potion Cauldron's costs (berry-potions prose: Potion 2 /
-   * Super 5 / Hyper 20 / Max 40 Oran — the Oran trees fruit from run
+   * Super 5 / Hyper 20 / Max 40 Oran: the Oran trees fruit from run
    * start, the cauldron's currency is berries, not money). */
   var POTION_COSTS = [
     { name: 'Potion', cost: 2 },
@@ -202,20 +202,20 @@
     var records = Array.isArray(data.records) ? data.records : [];
     var prose = Array.isArray(data.prose) ? data.prose : [];
 
-    /* The page size (the site config — the single source the pager
+    /* The page size (the site config: the single source the pager
      * renders from; the fallback only guards a malformed site.json). */
     var pageSize = (site.items && site.items.pageSize > 0 ? site.items.pageSize : 24);
 
-    /* The state model (see the header): query + page + category — the
+    /* The state model (see the header): query + page + category: the
      * version is the global ROGUE.version. `category` is the strip's
-     * filter (issue #184): the string 'all' or one CATEGORY_ORDER id —
+     * filter (issue #184): the string 'all' or one CATEGORY_ORDER id:
      * 'all' and never null so the chip's data-target and state.category
      * are the SAME string (the pressed sync is then one equality, the
      * pokedex region-chip shape), and 'all' can never collide with a
      * category id (the fixed ten-category vocabulary has none). */
     var state = { query: '', page: 1, category: 'all' };
 
-    /* record id → record (version-INDEPENDENT — the deep-link
+    /* record id → record (version-INDEPENDENT: the deep-link
      * fallbacks need a record even when the active version excludes
      * it). */
     var byId = {};
@@ -223,7 +223,7 @@
       byId[r.id] = r;
     });
 
-    /* The precomputed haystack per record (one pass at load — the
+    /* The precomputed haystack per record (one pass at load: the
      * filter must not re-join 672 strings per keystroke). The shared
      * ROGUE.itemsSearchText (search-index.js) is the single source: the
      * exact string the site-wide palette indexes for items AND the
@@ -233,7 +233,7 @@
       hayById[r.id] = ROGUE.itemsSearchText(r);
     });
 
-    /* The version-scoped STREAMS — records in (CATEGORY_ORDER → data
+    /* The version-scoped STREAMS: records in (CATEGORY_ORDER → data
      * order). The stream is the paging unit: page 1 is its first
      * pageSize records, so a page spans one or more sections. */
     var streams = {};
@@ -251,13 +251,13 @@
       streams[v] = out;
     });
 
-    /** The SCOPED stream — the version-scoped records (the version scope
+    /** The SCOPED stream: the version-scoped records (the version scope
      *  is applied HERE and is never bypassed), case-insensitive substring
      *  q over the haystack (the contract's shared-haystack filter). The
      *  strip's counts and the section heads read THIS stream, never the
      *  category-scoped one: count[cat] over (all ∩ query) is identical to
      *  count[cat] over (cat ∩ query), so the visible head and its chip
-     *  always agree — one code path, no divergence, and a scope can never
+     *  always agree: one code path, no divergence, and a scope can never
      *  zero the strip (it would stop being an index). */
     function scopedStream() {
       var base = streams[ROGUE.version] || [];
@@ -268,8 +268,8 @@
       });
     }
 
-    /** The active stream — the PAGING unit: the scoped stream narrowed by
-     *  state.category (issue #184 — the strip's chips are category
+    /** The active stream: the PAGING unit: the scoped stream narrowed by
+     *  state.category (issue #184: the strip's chips are category
      *  FILTERS, so a category narrows the version stream, it never
      *  replaces it, and "page 1" is page 1 of the whole list when no chip
      *  is pressed and page 1 of that category when one is). */
@@ -294,9 +294,9 @@
       return stream.slice((state.page - 1) * pageSize, state.page * pageSize);
     }
 
-    /** The #items-result copy — N = the FULL filtered-stream total,
+    /** The #items-result copy: N = the FULL filtered-stream total,
      *  never the visible slice (the contract's exact strings; the
-     *  curly quotes are the house style — pokedex's empty states). */
+     *  curly quotes are the house style: pokedex's empty states). */
     function resultCopy(stream) {
       var q = String(state.query).trim();
       if (q) {
@@ -322,7 +322,7 @@
     }
 
     /** The sticky browse bar: the .items-toolbar (search + pager) +
-     *  the live result line — one container, mirroring .dex-browse. */
+     *  the live result line: one container, mirroring .dex-browse. */
     function browseBarHtml(stream, pages) {
       return (
         '<div class="items-browse">' +
@@ -339,20 +339,20 @@
       );
     }
 
-    /** The strip's chip list (issue #184 — the chips are category
+    /** The strip's chip list (issue #184: the chips are category
      *  FILTERS, so they take sectionNav's ACTION-chip variant: a leading
      *  "All" reset carrying NO count, then one chip per category PRESENT
      *  under the active version (the set is version-scoped, never
      *  query-scoped, so a query wiping a category keeps its chip at count
      *  0) with the SCOPED stream's counts. Each chip's `target` is the
-     *  state.category vocabulary ('all' or a category id) — what the
-     *  pressed sync compares — and the page owns the click and the URL
+     *  state.category vocabulary ('all' or a category id): what the
+     *  pressed sync compares, and the page owns the click and the URL
      *  (bindStrip / applyCategory / syncHash).
      *
      *  The reset's label is the SHORT one on purpose, and the margin is
      *  MEASURED thin: the eleven chips need 1062.91px (the reset chip
      *  alone 43.69px) against a container of --container (1120px) minus
-     *  2 × --gutter (24px) = 1072px — a width this page reaches only at
+     *  2 × --gutter (24px) = 1072px: a width this page reaches only at
      *  ≥1120px (1062px at 1110, 1052 at 1100, 1032 at 1080), i.e. 9.09px
      *  of headroom. "All items" would need 1106.25px (+43.34px) and
      *  "All regions" 1120.70px, so either wraps the strip to two rows at
@@ -360,24 +360,24 @@
      *
      *  ONE ROW THEREFORE HOLDS ONLY AT ≥1111px (container 1063.00 ≥
      *  1062.91). Below it the strip is two rows (83px), and three rows
-     *  in 561–601px (116px — the ≤560px single-line nowrap rule does not
+     *  in 561–601px (116px: the ≤560px single-line nowrap rule does not
      *  apply yet). The PRE-PR strip's ten chips need 1013.22px and held
      *  one row down to 1062px, so 1062–1110px IS A REGRESSION THIS PR
      *  INTRODUCES (one row → two, 49px → 83px, --items-section-clear
      *  286px → 320px), and 561–601px goes two → three rows (320px →
      *  353px); 1024/768/620 were already two rows on both builds. All of
      *  it measured against a pristine `git archive HEAD` build. No
-     *  flex-wrap / overflow-x fix here (out of scope — a disclosed
+     *  flex-wrap / overflow-x fix here (out of scope: a disclosed
      *  follow-up), and it is NOT occlusion: setBrowseTop MEASURES
      *  strip.offsetHeight, so the clearance tracks the row count
      *  (--items-scroll-clear 237px + 49/83/116px = the 286/320/353px
      *  measured), i.e. the section's scroll-margin-top EQUALS the pinned
-     *  strip's bottom edge — nothing is clipped — and scrollWidth −
+     *  strip's bottom edge (nothing is clipped), and scrollWidth −
      *  clientWidth is 0 at every width measured. The cost is
      *  pinned-chrome height, nothing else.
      *
-     *  "All" is also the house precedent — .dex-filter__btn[data-region=
-     *  "all"] (pokedex.js:1244) reads "All", not "All regions" — but it
+     *  "All" is also the house precedent: .dex-filter__btn[data-region=
+     *  "all"] (pokedex.js:1244) reads "All", not "All regions", but it
      *  IS new user-facing copy ON THIS PAGE: the pre-PR strip was ten
      *  category chips and no reset at all, so "the short label adds no
      *  new wording" is true site-wide and false here. */
@@ -399,7 +399,7 @@
 
     /** The subgroups of a category in the DATA's first-appearance
      *  order (the version stream preserves the data order within a
-     *  category) — grouped by the field only, no hardcoded
+     *  category): grouped by the field only, no hardcoded
      *  vocabulary. */
     function subgroupOrder(cat) {
       var order = [];
@@ -409,7 +409,7 @@
       return order;
     }
 
-    /** A subgroup id's display label (kebab-case → Title Case — the
+    /** A subgroup id's display label (kebab-case → Title Case: the
      *  data carries no display name for the machine ids). */
     function subgroupLabel(sg) {
       return String(sg)
@@ -421,7 +421,7 @@
     }
 
     /** One prose block with its OWN DOM id (the search palette's
-     *  PROSE_TARGETS items entry deep-links these — the `self: true`
+     *  PROSE_TARGETS items entry deep-links these: the `self: true`
      *  contract): heading + text + the cited source line. */
     function proseBlockHtml(p) {
       if (!p) return '';
@@ -432,9 +432,9 @@
       return html + '</div>';
     }
 
-    /** One interaction callout — the visibly-flagged "not obvious"
+    /** One interaction callout: the visibly-flagged "not obvious"
      *  block: the `with` name + its `kind` as neutral chips (no
-     *  polarity glyph — the data carries none), the one-line effect,
+     *  polarity glyph: the data carries none), the one-line effect,
      *  and the interaction's own cited source line (the house "cited
      *  fact" motif). */
     function interactionHtml(ix) {
@@ -457,7 +457,7 @@
     }
 
     /** A berry's taste mini-strip: one chip per taste axis (the 0–40
-     *  value). Chips wrap (.chip-row) — the 360px-safe choice. */
+     *  value). Chips wrap (.chip-row): the 360px-safe choice. */
     function flavorStrip(flavor) {
       if (!flavor || typeof flavor !== 'object') return '';
       return (
@@ -473,10 +473,10 @@
     /** One item card (the house .card): name + version badge + the
      *  mono price (when > 0) + the one-line effect; berry extras
      *  (treat chip, taste strip, yield/stage/firmness line); the
-     *  interaction callouts (rendered before the diff/source notes —
+     *  interaction callouts (rendered before the diff/source notes:
      *  the "not obvious" is the point); the "differs in …" note; the
      *  cited source. The card's id is the per-record deep link
-     *  (ROGUE.recId — issue #45) and data-search is the filter
+     *  (ROGUE.recId: issue #45) and data-search is the filter
      *  haystack. */
     function itemCard(r) {
       var html =
@@ -516,7 +516,7 @@
     }
 
     /** The version-scoped berries (the .item-mech row's derivation
-     *  surface — the hub mechanics document the build's berries,
+     *  surface: the hub mechanics document the build's berries,
      *  query-independent). */
     function berriesForVersion() {
       return (streams[ROGUE.version] || []).filter(function (r) {
@@ -525,7 +525,7 @@
     }
 
     /** The berry hub-mechanics row (issue #172's "not a prose wall"):
-     *  five compact .card cells — growth (the step-strip contract: a
+     *  five compact .card cells: growth (the step-strip contract: a
      *  true 5-step sequence), the harvest ladder, the firmness ladder,
      *  the taste axes, the treat map. Everything numeric is DERIVED
      *  from the (version-scoped) berry records; only the stage names,
@@ -562,7 +562,7 @@
       });
       var stageNote =
         berries.length && stageMin !== Infinity
-          ? 'one step per stage duration \u2014 ' + stageMin + '\u2013' + stageMax + ' min across the ' + berries.length + ' berries'
+          ? 'one step per stage duration: ' + stageMin + '\u2013' + stageMax + ' min across the ' + berries.length + ' berries'
           : '';
       var yieldNote =
         berries.length && yMin !== Infinity
@@ -592,13 +592,13 @@
         cell('Firmness', chips(firmness), '') +
         cell('Tastes', chips(FLAVORS.map(function (f) {
           return f.charAt(0).toUpperCase() + f.slice(1);
-        })), '0\u201340 per taste \u2014 the values on every berry card') +
-        cell('Treats', chips(treats), 'the berry picks the Bakery stat \u2014 Cupcake +1 \u00B7 Pie +5') +
+        })), '0\u201340 per taste: the values on every berry card') +
+        cell('Treats', chips(treats), 'the berry picks the Bakery stat: Cupcake +1 \u00B7 Pie +5') +
         '</div>'
       );
     }
 
-    /** The "Potions" resolution — the Berry Fields' Potion Cauldron
+    /** The "Potions" resolution: the Berry Fields' Potion Cauldron
      *  (the hub upgrade that brews healing potions for Oran berries,
      *  not money): one small visual unit (the four costs as chips) +
      *  the berry-potions prose block (its own DOM id). The contract
@@ -619,11 +619,11 @@
     }
 
     /** One subgroup block: id="items-<cat>-<subgroup>", data-subgroup,
-     *  its h2 head (label + the live STREAM count — the [data-count]
+     *  its h2 head (label + the live STREAM count: the [data-count]
      *  key is the section-scoped id) and a grid of the subgroup's PAGE
-     *  SLICE. Only subgroups with a card on the current page render —
+     *  SLICE. Only subgroups with a card on the current page render:
      *  a slice-empty section renders nothing at all (an empty hidden
-     *  shell — see sectionRender). */
+     *  shell: see sectionRender). */
     function subgroupHtml(cat, catStream, catSlice) {
       var counts = {};
       catStream.forEach(function (r) {
@@ -661,26 +661,26 @@
 
     /** ONE section's render, decided ONCE per category per render:
      *  `hidden` (the empty-shell flag) and `inner` (the section's head +
-     *  body — empty when hidden). Folding the pair together is what keeps
+     *  body: empty when hidden). Folding the pair together is what keeps
      *  `renderAll` and `update` from ever disagreeing about a section's
-     *  state — both read the SAME object instead of each re-deriving the
-     *  predicate — and it settles the slice/stream membership in one pass
+     *  state: both read the SAME object instead of each re-deriving the
+     *  predicate, and it settles the slice/stream membership in one pass
      *  each rather than two.
      *
      *  `hidden`: the section holds records in the SCOPED stream but NONE
-     *  on this page (issue #184 — the slice-empty dead end is DELETED: it
+     *  on this page (issue #184: the slice-empty dead end is DELETED: it
      *  contradicted its own heading by printing the same number, and nine
      *  of the ten sections printed it on the default view). The
      *  #items-<category> id SURVIVES (the palette's section fallback and
      *  this page's own fallbacks read it by id, and the DOM's ten-section
      *  count is unchanged); `hidden` already takes the shell out of the
      *  a11y tree and the tab order, so it carries NO aria-hidden. A
-     *  section with NOTHING in the stream is NOT hidden — it renders the
+     *  section with NOTHING in the stream is NOT hidden: it renders the
      *  .item-empty stream-empty state.
      *
      *  `inner`: head count = the category's SCOPED-stream count; the body,
      *  when the page slice is non-empty, is the category's prose (own ids)
-     *  around the subgroup blocks — berries: the .item-mech row +
+     *  around the subgroup blocks: berries: the .item-mech row +
      *  berry-field BEFORE, the .item-potions unit + berry-treats AFTER;
      *  pokeblocks: the blender prose BEFORE, the anatomy prose AFTER. A
      *  stream-empty section renders "No <Label> match." */
@@ -730,7 +730,7 @@
       };
     }
 
-    /** The section shell — the id survives in every state (see
+    /** The section shell: the id survives in every state (see
      *  sectionRender); the hidden ATTRIBUTE is what marks a slice-empty
      *  one. */
     function sectionHtml(cat, stream, slice) {
@@ -748,8 +748,8 @@
       );
     }
 
-    /** The intro block (#intro — its own DOM id) + the one-line
-     *  cross-link: charms/curses are excluded by scope — the
+    /** The intro block (#intro: its own DOM id) + the one-line
+     *  cross-link: charms/curses are excluded by scope: the
      *  mechanics page owns them. */
     function introHtml() {
       var p = proseById('intro');
@@ -790,7 +790,7 @@
       html += browseBarHtml(stream, pages);
       html += introHtml();
       /* The section strip (issue #98): the "All" reset + one ACTION chip
-       * per PRESENT category (issue #184 — the chips are category
+       * per PRESENT category (issue #184: the chips are category
        * filters), live SCOPED-stream counts. It pins under the sticky bar
        * (the measured --items-scroll-clear). */
       html += ROGUE.sectionNav(stripItems(scope), 'Item categories');
@@ -804,13 +804,13 @@
       setBrowseTop();
       bindAll();
       /* the chips' pressed state, in the SAME synchronous task as the
-       * markup above — the pressed chip can never flash unpressed. */
+       * markup above: the pressed chip can never flash unpressed. */
       syncStrip();
     }
 
     /** The partial refresh (query change / page change): the stream
      *  re-filters or re-slices, the sections + strip counts + result
-     *  line + pager follow — the bar (and its focused input) is
+     *  line + pager follow: the bar (and its focused input) is
      *  untouched, so a keystroke never loses focus. */
     function update() {
       var scope = scopedStream();
@@ -823,13 +823,13 @@
         if (!el) return;
         /* the shell's hidden state and its inner follow the SAME decision
          * (a section that loses its last card on this page becomes an empty
-         * shell — the id survives, the head does not render). */
+         * shell: the id survives, the head does not render). */
         var s = sectionRender(cat, scope, slice);
         el.innerHTML = s.inner;
         el.hidden = s.hidden;
       });
       /* the strip chip counts + the section head counts share the
-       * [data-count="items-<cat>"] key — one pass over the SCOPED stream
+       * [data-count="items-<cat>"] key: one pass over the SCOPED stream
        * keeps both in step (a category scope must not zero the strip). */
       var counts = {};
       scope.forEach(function (r) {
@@ -852,7 +852,7 @@
     }
 
     /** The pager's re-bound buttons (pagerInner swaps them on every
-     *  refresh — the house bindBrowse pattern). */
+     *  refresh: the house bindBrowse pattern). */
     function bindPager(pager) {
       if (!pager) return;
       pager.querySelectorAll('.items-pager__btn').forEach(function (btn) {
@@ -868,7 +868,7 @@
 
     /** The strip chips' pressed state follows state.category. sectionNav's
      *  action-chip variant emits no aria-pressed (render.js) and the other
-     *  nine strip pages keep anchors, so the page OWNS it — the comparison
+     *  nine strip pages keep anchors, so the page OWNS it: the comparison
      *  is one equality because the chip's data-target and state.category
      *  are the same string (the pokedex updateBrowse region-chip sync's
      *  shape). Called at the end of renderAll (the same synchronous task
@@ -897,29 +897,29 @@
     }
 
     /** Keep the URL's #items-<category> hash in step with state.category
-     *  (issue #184 — "All" is NO category hash, the page's own convention,
+     *  (issue #184: "All" is NO category hash, the page's own convention,
      *  so the scope is shareable and reload-stable without a new URL
      *  vocabulary). `force` selects WHO is asking, and only the record
      *  path is restricted:
-     *  - the RECORD path (force omitted — navigateToRecord) writes nothing
+     *  - the RECORD path (force omitted: navigateToRecord) writes nothing
      *    unless the current hash is already an items-hash, so a
      *    #rec-items-<id> hash is never rewritten (a same-page record jump
-     *    must not rewrite the URL — PINNED by test/ui/items.test.mjs (n),
+     *    must not rewrite the URL: PINNED by test/ui/items.test.mjs (n),
      *    which fails `actual: '' / expected: '#rec-items-<id>'` if this
-     *    guard is deleted; the search suites do NOT pin it — measured: both
+     *    guard is deleted; the search suites do NOT pin it: measured: both
      *    stay green with the guard gone) and a stale #items-<cat> is
      *    stripped (pinned by test (p));
-     *  - the FILTER path (force — applyCategory) writes UNCONDITIONALLY:
+     *  - the FILTER path (force: applyCategory) writes UNCONDITIONALLY:
      *    an explicit chip press is the reader stating what they are
      *    looking at, so the URL must follow it even when they land on top
      *    of a #rec-items-<id> deep link. Leaving that hash in place would
      *    make the URL claim a record the view no longer shows and a reload
-     *    would silently discard the pressed filter — the same defect class
+     *    would silently discard the pressed filter: the same defect class
      *    #184 was filed for, and a regression on the pre-PR strip, whose
      *    chips were <a href="#items-<category>"> so the hash always
      *    followed the view.
      *  A hash already in step is left alone either way. replaceState, never
-     *  pushState: the scope is a VIEW state, not a navigation — the history
+     *  pushState: the scope is a VIEW state, not a navigation: the history
      *  stack is untouched and no hashchange re-enters applyCategory.
      *  try/catch because file:// contexts throw (version.js writeUrl's
      *  guard), and it runs AFTER the state change so a throw can never
@@ -932,18 +932,18 @@
       try {
         window.history.replaceState(window.history.state, '', window.location.pathname + window.location.search + (want ? '#' + want : ''));
       } catch (e) {
-        // best effort — some contexts (file://) disallow history rewrites
+        // best effort: some contexts (file://) disallow history rewrites
       }
     }
 
-    /** Apply a category scope — the single transition both a chip click
+    /** Apply a category scope: the single transition both a chip click
      *  and a #items-<category> hash land on: scope → page 1 → re-render
      *  (update carries the hidden shells, the counts and the pressed
      *  sync) → the URL in step → the section scrolled in below the pinned
      *  bar + strip ("All" instead returns the reader to the top).
      *  The page reset is a CONSEQUENCE of the scope, never a fix on its
      *  own (an unscoped page 1 is 24 berries). No `behavior` arg on any
-     *  scroll — the motion is CSS-gated. The URL write is FORCED: a chip
+     *  scroll: the motion is CSS-gated. The URL write is FORCED: a chip
      *  press always leaves the hash claiming this scope, including over a
      *  #rec-items-<id> deep link (syncHash's contract). */
     function applyCategory(cat) {
@@ -973,7 +973,7 @@
       bindStrip();
     }
 
-    /** The sticky geometry (the pokedex setBrowseTop pattern —
+    /** The sticky geometry (the pokedex setBrowseTop pattern:
      *  measure, never hardcode): --items-browse-top = the header's
      *  rendered height (the bar's stick point); --items-scroll-clear =
      *  header + the bar's rendered offsetHeight + 16px (the strip's
@@ -983,7 +983,7 @@
      *  cards use so hash-navigated targets land BELOW the sticky
      *  header AND the sticky bar AND the strip). The bar's height
      *  varies with the viewport (the toolbar wraps to two rows at
-     *  360px), so it is measured here — re-run on load, every render
+     *  360px), so it is measured here: re-run on load, every render
      *  and every resize. Set on <main> (the bar, the strip and the
      *  scroll targets all inherit it); the offsetParent guard keeps
      *  the last visible value when the bar is absent. */
@@ -1016,12 +1016,12 @@
       return null;
     }
 
-    /** ROGUE.itemsNavigate(id) — the palette's same-page deep link
+    /** ROGUE.itemsNavigate(id): the palette's same-page deep link
      *  (T5's search.js guards with typeof === 'function'): re-page to
      *  the record (query cleared, per the deep-link transition) +
      *  scroll, NO behavior arg (CSS-gated motion). A record the active
      *  version excludes falls back to its category section (still
-     *  "handled" — the anchor is an items page anchor); an id the
+     *  "handled": the anchor is an items page anchor); an id the
      *  items data does not know is not handled. */
     function navigateToRecord(id) {
       var rec = byId[id];
@@ -1038,7 +1038,7 @@
       /* the record path LEAVES the category scope: the deep link reads the
        * WHOLE stream (the palette's page-of-N pin stays byte-identical),
        * and the UNFORCED syncHash strips a stale #items-<cat> so the URL
-       * can never claim a scope the view does not have — a #rec-items-<id>
+       * can never claim a scope the view does not have: a #rec-items-<id>
        * hash is left exactly as the reader/palette put it there. */
       state.category = 'all';
       state.page = Math.floor(idx / pageSize) + 1;
@@ -1052,15 +1052,15 @@
     ROGUE.itemsNavigate = navigateToRecord;
 
     /* A #rec-items-<id> hash with the card ABSENT re-pages (the query
-     * clears) and scrolls — the native anchor scroll already fired and
+     * clears) and scrolls: the native anchor scroll already fired and
      * found nothing; a #items-<cat> hash IS the category scope (issue
-     * #184 — the same transition a chip click runs, so a shared or
+     * #184: the same transition a chip click runs, so a shared or
      * reloaded link lands on the category's page 1 instead of a section
      * with no cards in it); a #items-<cat>-<subgroup> hash takes that
      * category's scope and then falls back to its section when the block
      * is not on the scoped page. The URL is written by the FILTER path
      * only (applyCategory → syncHash(true)): a hash that already carries
-     * the scope is never rewritten. The RECORD path is the one exception —
+     * the scope is never rewritten. The RECORD path is the one exception:
      * its unforced syncHash strips a stale #items-<cat> and otherwise
      * leaves a #rec-items-<id> hash exactly as it is. */
     window.addEventListener('hashchange', function () {
@@ -1094,7 +1094,7 @@
      * SYNCHRONOUSLY (before the browser's native anchor scroll): the
      * query clears, the category scope clears (a record deep link reads
      * the whole stream) and the page becomes the one containing the
-     * record — a record the active version excludes keeps page 1 and
+     * record: a record the active version excludes keeps page 1 and
      * falls back to its category section after the first render. A
      * #items-<category> hash applies its scope BEFORE renderAll, so the
      * first paint is already that category's page 1 (reload- and
@@ -1140,7 +1140,7 @@
       }
     }
 
-    /* Version changes re-render (the stream re-scopes — the EX-only
+    /* Version changes re-render (the stream re-scopes: the EX-only
      * records drop out / come back, badges flip, diff notes follow the
      * active build); the query is kept (restored to the fresh input
      * by bindAll) and the page clamps to the new stream's length. */

@@ -1,33 +1,33 @@
 /*
- * pages/config.js — the run-configuration reference.
+ * pages/config.js: the run-configuration reference.
  *
  * Sections, all rendered strictly from data:
- *   1. intro prose (data/settings.json) — the difficulty-scale block
+ *   1. intro prose (data/settings.json): the difficulty-scale block
  *      renders the 0–13 ladder visual (one numbered cell per stage,
  *      tier-colored, weather-onset caption) from its structured `ladder`
  *      field around the trimmed prose.
- *   2. Game modes — the three rule sets as cards with their full rule
+ *   2. Game modes: the three rule sets as cards with their full rule
  *      tables (data/game-modes.json), plus the cross-cutting
  *      quest-eligibility summary: a "fixed when the run starts" list and
  *      a "checked while the run is active" list (from the prose block's
  *      `eligibility` field) over the trimmed prose.
- *   3. Difficulty — the preset selection as name-only chips (the
+ *   3. Difficulty: the preset selection as name-only chips (the
  *      internal 0–4 save values stay with the slider's card in the
  *      Ranges section) and the five preset records with their
  *      forced-toggle / forced-slider chips; forced toggles that have no
  *      menu entry in the active version (Affection FX under Vanilla) are
  *      split into a "no menu control" line.
- *   4. Toggles — the on/off switches grouped by their settings submenu
+ *   4. Toggles: the on/off switches grouped by their settings submenu
  *      (Edit Difficulty / Adventure / Trainers). EX-only toggles (Affection
  *      FX, the Sinnoh–Paldea trainer regions) are filtered out of the
  *      Vanilla view via ROGUE.filter.
- *   5. Ranges — every slider with its option list (stored value · menu
+ *   5. Ranges: every slider with its option list (stored value · menu
  *      label) and player-facing option descriptions; the Pokédex variant
  *      renders the active version's option list (7 Vanilla vs 37 EX). The
- *      hidden save fields (Items, Legendaries — written by presets, read
+ *      hidden save fields (Items, Legendaries: written by presets, read
  *      by the reward calculation, no menu entry) group under their own
  *      subhead instead of the visible slider grid.
- *   6. Campaigns — a compact easter-egg callout listing the hidden
+ *   6. Campaigns: a compact easter-egg callout listing the hidden
  *      unlock phrases, parsed from data/campaigns.json's trigger record
  *      and joined to the campaign-mode records.
  *
@@ -71,7 +71,7 @@
      * The 0–13 difficulty ladder: one numbered cell per stage, colored by
      * tier (emerald gyms → gold Elite Four outline → solid gold champion),
      * a tier key row above and the weather-onset fact as the visible
-     * caption. The cell board is decorative (aria-hidden) — the key row
+     * caption. The cell board is decorative (aria-hidden): the key row
      * (tier names + ranges) and the caption carry the same meaning for
      * screen readers. Every value comes from the prose block's structured
      * `ladder` field.
@@ -139,9 +139,9 @@
 
     /**
      * The rule-application prose block: the quest-eligibility summary.
-     * Two lists — conditions fixed when the run starts (announced by the
+     * Two lists: conditions fixed when the run starts (announced by the
      * in-game 'Quests Inactive' popups) and live checks re-evaluated at
-     * each quest activation — rendered as .mode-rules lists under their
+     * each quest activation: rendered as .mode-rules lists under their
      * own subheads, with the block's trailing note underneath. Every
      * label/detail string comes from the block's `eligibility` field.
      */
@@ -290,7 +290,7 @@
       html += '<div class="chip-row set-meta">' + ROGUE.chip(record.menu) + ROGUE.chip(record.code) + '</div>';
 
       html += fieldBlock(
-        'Options' + (record.optionsByVersion ? ' — ' + ROGUE.versionLabel(version) + ' (' + options.length + ')' : ''),
+        'Options' + (record.optionsByVersion ? ': ' + ROGUE.versionLabel(version) + ' (' + options.length + ')' : ''),
         '<span class="chip-row">' +
         options
           .map(function (o, i) {
@@ -405,7 +405,7 @@
           'Configuration sections'
         );
 
-      /* 1 — Game modes (data/game-modes.json). */
+      /* 1: Game modes (data/game-modes.json). */
       var modeProse = (Array.isArray(modes.prose) ? modes.prose : []);
       var overview = modeProse.filter(function (p) { return p.id === 'overview'; })[0] || null;
       var ruleApplication = modeProse.filter(function (p) { return p.id === 'rule-application'; })[0] || null;
@@ -420,7 +420,7 @@
           (ruleApplication ? ruleApplicationBlock(ruleApplication) : '')
         );
 
-      /* 2 — Difficulty: the preset selection (names only) + preset cards.
+      /* 2: Difficulty: the preset selection (names only) + preset cards.
          The internal 0–4 save values stay with the slider's card in the
          Ranges section, so the player-facing selection never blurs into
          the stored values or the 0–13 boss stage. */
@@ -439,12 +439,12 @@
           presetRange ? presetRange.description : (settings.meta && settings.meta.description) || '',
           (nameChips
             ? fieldBlock('Preset selection (as the menu shows it)', '<span class="chip-row">' + nameChips + '</span>') +
-              '<p class="set-note">The menu shows these names only; the save stores an internal index (the 0\u20134 values sit with the slider in the Ranges section). The selection is separate from the reward level \u2014 the menu\u2019s \"Reward Level:\" line \u2014 and from the run\u2019s 0\u201313 boss stage.</p>'
+              '<p class="set-note">The menu shows these names only; the save stores an internal index (the 0\u20134 values sit with the slider in the Ranges section). The selection is separate from the reward level (the menu\u2019s \"Reward Level:\" line) and from the run\u2019s 0\u201313 boss stage.</p>'
             : '') +
           '<div class="grid set-grid">' + presets.map(presetCard).join('') + '</div>'
         );
 
-      /* 3 — Toggles, grouped by their settings submenu. */
+      /* 3: Toggles, grouped by their settings submenu. */
       var toggles = ROGUE.filter(ROGUE.byCategory(sRecords, 'toggle'));
       var menus = [];
       toggles.forEach(function (t) {
@@ -468,14 +468,14 @@
           toggleBody
         );
 
-      /* 4 — Ranges (every slider, per-version option lists); the hidden
+      /* 4: Ranges (every slider, per-version option lists); the hidden
          save fields (Items, Legendaries) group under their own subhead. */
       var ranges = ROGUE.filter(ROGUE.byCategory(sRecords, 'range'));
       var visibleRanges = ranges.filter(function (r) { return !r.hidden; });
       var hiddenRanges = ranges.filter(function (r) { return !!r.hidden; });
       var rangesBody = '<div class="grid set-grid">' + visibleRanges.map(rangeCard).join('') + '</div>';
       if (hiddenRanges.length) {
-        rangesBody += '<h3 class="config-subhead">Hidden sliders — set by the presets, no menu control</h3>';
+        rangesBody += '<h3 class="config-subhead">Hidden sliders: set by the presets, no menu control</h3>';
         rangesBody += '<div class="grid set-grid">' + hiddenRanges.map(rangeCard).join('') + '</div>';
       }
       html +=
@@ -490,7 +490,7 @@
           rangesBody
         );
 
-      /* 5 — Campaigns easter-egg callout (data/campaigns.json). */
+      /* 5: Campaigns easter-egg callout (data/campaigns.json). */
       html += campaignsSection();
 
       main.innerHTML = html;

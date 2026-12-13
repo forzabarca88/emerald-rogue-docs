@@ -1,5 +1,5 @@
 /*
- * version.js — Vanilla/EX version state. Loads after data/bundle.js.
+ * version.js: Vanilla/EX version state. Loads after data/bundle.js.
  *
  * Precedence: ?version= URL param > localStorage > defaultVersion from
  * data/site.json (falls back to "ex" when site.json is absent/invalid).
@@ -52,11 +52,11 @@
       url.searchParams.set('version', v);
       window.history.replaceState(window.history.state, '', url);
     } catch (e) {
-      // best effort — some contexts (file://) disallow history rewrites
+      // best effort: some contexts (file://) disallow history rewrites
     }
   }
 
-  // ?version= is an intentional one-time override: it takes precedence for this load only and is never persisted to localStorage — an EXPLICIT click on the (already-active) version button is what persists the choice (issue #124).
+  // ?version= is an intentional one-time override: it takes precedence for this load only and is never persisted to localStorage: an EXPLICIT click on the (already-active) version button is what persists the choice (issue #124).
   var state = paramVersion() || storedVersion() || siteDefault();
 
   Object.defineProperty(ROGUE, 'version', {
@@ -68,8 +68,8 @@
   });
 
   /** Set the active version. Persists the choice to localStorage + ?version=
-   *  — even when the version is ALREADY active (issue #124: the click is an
-   *  explicit choice, while a ?version= load is a one-time override — and
+   *: even when the version is ALREADY active (issue #124: the click is an
+   *  explicit choice, while a ?version= load is a one-time override, and
    *  the stored preference must not depend on which came first). Notifies
    *  onChange listeners only on an actual change (a same-version click
    *  needs no re-render). */
