@@ -152,10 +152,10 @@ const RECORD_TEXT_PATHS = [
  * allow-list (site/js/search-index.js): the settings `ladder` (its
  * `weather` note + tier labels), the routes `terrains` chips, `roll`
  * phase labels and `values` table cells, the hub `cycles` day/season
- * names, and `steps` should a prose block ever grow them. On top of the
- * search allow-list it covers the game-modes `eligibility` lists
- * (config.js ruleApplicationBlock renders their label/detail strings;
- * the search index does NOT fold them yet — flagged for its owner).
+ * names, the game-modes `eligibility` fixed/live label/detail lists
+ * (config.js ruleApplicationBlock renders them; the search index folds
+ * them into the haystack too, so guard and index tell the same story)
+ * and `steps` should a prose block ever grow them.
  * A prose block's `source` citation stays excluded (citations quote game
  * code), and its `heading` stays out like the record `name` labels:
  * titles, not prose. Paths that resolve to a non-string carry no prose

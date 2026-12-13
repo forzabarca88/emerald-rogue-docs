@@ -955,6 +955,12 @@ test('every served page carries exactly one rel=canonical at the clean URL, in b
         const ogUrl = body.match(/<meta property="og:url" content="([^"]+)">/);
         assert.ok(ogUrl, `${label} is missing its og:url meta (the canonical injection anchor)`);
         assert.equal(ogUrl[1], `${base}/${id}`, `${label} og:url must be ${base}/${id}`);
+        // Tautological today: the equality assert above pins og:url to the
+        // very URL canonicalTag is built from, so this comparison always
+        // holds. Kept on purpose as the direct "canonical == og:url" check:
+        // if either signal ever starts being built from a different source
+        // (or the pin above is relaxed), the two declarations diverging
+        // fails here by name instead of passing silently.
         assert.ok(
           canonicalTag.includes(`href="${ogUrl[1]}"`),
           `${label} canonical (${base}/${id}) must equal its og:url (${ogUrl[1]})`
