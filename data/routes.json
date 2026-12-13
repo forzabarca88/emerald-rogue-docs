@@ -2,24 +2,24 @@
   "meta": {
     "id": "routes",
     "title": "Routes",
-    "description": "The 36 route maps that adventure paths are built from: the ROGUE_ROUTE naming scheme, the six terrain types, each route's three-type wild table, forest/cave item drop rarity bonuses, the calm/average/tough route sub-types, and the six FAIRY typing swaps EX makes. The route table itself is byte-identical between Vanilla and EX — all 36 routes (including Sinnoh's) exist in both versions."
+    "description": "The 36 route maps every adventure path is built from: the ROGUE_ROUTE naming scheme, the six terrain types, each route's three-type wild table, forest/cave item drop rarity bonuses, the calm/average/tough route sub-types, and the six Fairy typing swaps EX makes. All 36 routes exist in both Vanilla and EX, Sinnoh's included."
   },
   "prose": [
     {
       "id": "naming-scheme",
       "heading": "The route naming scheme",
-      "text": "Every route is its own dedicated map with the name ROGUE_ROUTE_<Region>_<Type><N>. Hoenn routes carry no region prefix (ROGUE_ROUTE_FIELD0, ROGUE_ROUTE_CAVE0, ROGUE_ROUTE_MOUNTAIN1…), while Kanto, Johto and Sinnoh routes are prefixed (ROGUE_ROUTE_KANTO_FIELD0, ROGUE_ROUTE_JOHTO_CAVE0, ROGUE_ROUTE_SINNOH_201). Sinnoh routes use the region's real route numbers — 201, 205, 207, 209, 210, 212, 214, 215, 217 — plus three named locations: EternaForest, MtCoronet and IronIsland. The table is identical between the Vanilla and EX versions — all 36 routes, including Sinnoh's, exist in both; the only branch difference in the file is the wild type table of six routes (EX swaps one type to Fairy) and the legendary encounter table that lives in the same header."
+      "text": "Every route is its own dedicated map, named ROGUE_ROUTE_<Region>_<Type><N>. Hoenn routes carry no region prefix (ROGUE_ROUTE_FIELD0, ROGUE_ROUTE_CAVE0, ROGUE_ROUTE_MOUNTAIN1…), while Kanto, Johto and Sinnoh routes keep theirs (ROGUE_ROUTE_KANTO_FIELD0, ROGUE_ROUTE_JOHTO_CAVE0, ROGUE_ROUTE_SINNOH_201). Sinnoh routes borrow the region's real route numbers (201, 205, 207, 209, 210, 212, 214, 215, 217) plus three named locations: EternaForest, MtCoronet and IronIsland. Both versions share the same 36 routes, Sinnoh included. The only branch difference in the file is the wild type table of six routes (EX swaps one type to Fairy) and the legendary encounter table that lives in the same header."
     },
     {
       "id": "type-taxonomy",
       "heading": "Route types and wild Pokémon",
-      "text": "Each route carries a wild type table of exactly three types (for example, Hoenn Forest 0: Bug, Ghost, Poison) — a pool the encounters draw from, not a roster you can count on. When a route room is placed, the game builds a candidate pool of non-legendary species matching any of those three types (directly, or through an evolution), then fills the grass encounter table from it (5 slots on Calm routes, 3 on Average, 2 on Tough — wild-encounter Charms and Curses can add or subtract slots). The first slot is reserved for the room's hint type — one of the table's three, cycled by the room's position on the path board — so if the pool has a species of that type the slot is guaranteed to be it, and if not it falls back to a random pool species, while the remaining slots fill with other random species from the same pool. The battle you actually face draws a random slot from the table (recent repeats are skipped), so the hint type biases the table but never guarantees a particular encounter. Water encounters (2 on Calm, 1 on Average and Tough) are separate: they come from a Water-type-only table fixed at the start of the run, never from the route's three types. Those same three types also drive the route's themed weather: the sub-type's weather roll (5%, 25% or 45% — never rolled at the first ladder stage, before your first badge) picks one of the three types at random, and only types with a weather (Normal, Flying and Dragon have none) change it. Each route can also define an item drop rarity bonus, which is added to every item drop it makes — forests and caves are therefore the best routes for item hunting.",
+      "text": "Each route carries a wild type table of exactly three types (for example, Hoenn Forest 0: Bug, Ghost, Poison). Think pool, not roster: when a Route room is placed, the game gathers every non-legendary species matching any of those three types, directly or through an evolution, and fills the grass encounter table from that pool. Calm routes get 5 slots, Average 3 and Tough 2, and wild-encounter Charms and Curses can add or subtract slots. The first slot is reserved for the room's hint type, one of the table's three cycled by the room's position on the path board. If the pool holds a species of that type, the slot is guaranteed to be it; if not, any pool species can fill in, and the remaining slots stay random. The battle you actually face then draws a random slot from the table, skipping recent repeats, so the hint type biases the table but never guarantees a particular encounter. Water encounters work separately: 2 slots on Calm, 1 on Average and Tough, all from a Water-type-only table fixed at the start of the run, never from the route's three types. Those same three types also drive the route's themed weather. The sub-type's weather roll (5%, 25% or 45%, never rolled at the first ladder stage before your first badge) picks one of the three types at random, and only types with a weather can change it; Normal, Flying and Dragon have none. Each route can also define an item drop rarity bonus, added to every item drop it makes. Forests and caves are therefore the best routes for item hunting.",
       "terrains": ["Field", "Forest", "Cave", "Mountain", "WaterFront", "Urban"]
     },
     {
       "id": "calm-average-tough",
       "heading": "Calm, Average and Tough routes",
-      "text": "Every Route room on a generated path rolls a difficulty sub-type — calm, average or tough — and the sub-type tunes what the route offers, from encounter counts and trainer spawns to item drops and themed weather (what the roll does with the chosen type is in the Route types section above). The roll itself shifts late in the run: from difficulty 9, the second Elite Four path, tough routes dominate.",
+      "text": "Every Route room on a generated path rolls a difficulty sub-type: calm, average or tough. The sub-type tunes what the route offers, from encounter counts and trainer spawns to item drops and themed weather (what the roll does with the chosen type is in the Route types section above). The charts below carry the numbers. The roll itself shifts late in the run: from difficulty 9, the second Elite Four path, tough routes dominate.",
       "roll": [
         { "phase": "Difficulty 0–8", "calm": 3, "average": 4, "tough": 1 },
         { "phase": "Difficulty 9+ (from the second Elite Four path)", "calm": 0, "average": 1, "tough": 8 }
@@ -27,7 +27,7 @@
       "values": [
         { "label": "Wild grass encounters", "calm": "5", "average": "3", "tough": "2" },
         { "label": "Wild water encounters", "calm": "2", "average": "1", "tough": "1" },
-        { "label": "Trainer spawn chance", "calm": "−20", "average": "—", "tough": "—" },
+        { "label": "Trainer spawn chance", "calm": "−20", "average": "no change", "tough": "no change" },
         { "label": "Item drop chance", "calm": "65%", "average": "80%", "tough": "95%" },
         { "label": "Item rarity", "calm": "−1", "average": "0", "tough": "+1" },
         { "label": "Themed weather chance", "calm": "5%", "average": "25%", "tough": "45%" }
@@ -36,7 +36,7 @@
     {
       "id": "on-the-path",
       "heading": "How routes appear on the adventure path",
-      "text": "A Route room is one of the 16 room types a generated adventure path can contain, alongside rest stops, team hideouts, honey trees, labs, shrines, signs and the final boss room. When a Route room is placed, the game picks a route from the full 36-route table with a weighted roll whose eligibility rotates per run: each route is assigned one of three delay-seed groups from the run's random base seed and the route's own id (so which routes land in which group changes every run), and for the current ladder stage only routes in the group matching that stage (the stage count modulo three) are eligible — a pacing rule that brings different route groups into play as the ladder climbs (if none of the unplaced routes match, every unplaced route becomes eligible again as a fallback). Repetition is handled separately: an 18-slot history buffer remembers every route already placed on the current path, and those routes get zero weight, so the same route can never appear twice on one path. The room's warp then leads into the chosen route map. A route's region flag also sets its battle music: Kanto routes play Red/Green (Gen 1) tracks, Johto routes HeartGold/SoulSilver-style, Sinnoh routes Diamond/Pearl-style, and Hoenn routes keep the default Emerald themes."
+      "text": "A Route room is one of the 16 room types a generated adventure path can contain, alongside rest stops, team hideouts, honey trees, labs, shrines, signs and the final boss room. When a Route room is placed, the game picks a route from the full 36-route table with a weighted roll whose eligibility rotates per run. Each route is assigned one of three delay-seed groups from the run's random base seed and the route's own id, so which routes land in which group changes every run. For the current ladder stage, only routes in the group matching that stage (the stage count modulo three) are eligible. That pacing rule brings different route groups into play as the ladder climbs, and if none of the unplaced routes match, every unplaced route becomes eligible again as a fallback. Repetition is handled separately: an 18-slot history buffer remembers every route already placed on the current path, and those routes get zero weight, so the same route can never appear twice on one path. The room's warp then leads into the chosen route map. A route's region flag also sets its battle music: Kanto routes play Red/Green (Gen 1) tracks, Johto routes HeartGold/SoulSilver-style, Sinnoh routes Diamond/Pearl-style, and Hoenn routes keep the default Emerald themes."
     }
   ],
   "records": [
@@ -108,7 +108,7 @@
       "description": "Mountain terrain. EX swaps the first wild type from Fighting to Fairy.",
       "differences": {
         "vanilla": "Wild types: Fighting, Dark, Psychic.",
-        "ex": "Wild types: Fairy, Dark, Psychic — EX adds a Fairy typing."
+        "ex": "Wild types: Fairy, Dark, Psychic."
       },
       "source": "src/data/rogue_routes.h @vanilla L48-54 / @origin/expansion L48-54 (wildTypeTable inside #ifdef ROGUE_EXPANSION: @vanilla L53 / @origin/expansion L51)"
     },
@@ -178,7 +178,7 @@
       "description": "Urban terrain. EX swaps the first wild type from Water to Fairy.",
       "differences": {
         "vanilla": "Wild types: Water, Ice, Bug.",
-        "ex": "Wild types: Fairy, Ice, Bug — EX adds a Fairy typing."
+        "ex": "Wild types: Fairy, Ice, Bug."
       },
       "source": "src/data/rogue_routes.h @vanilla L82-88 / @origin/expansion L82-88 (wildTypeTable inside #ifdef ROGUE_EXPANSION: @vanilla L87 / @origin/expansion L85)"
     },
@@ -215,7 +215,7 @@
       "description": "Kanto-styled urban route. EX swaps the second wild type from Psychic to Fairy.",
       "differences": {
         "vanilla": "Wild types: Water, Psychic, Steel.",
-        "ex": "Wild types: Water, Fairy, Steel — EX adds a Fairy typing."
+        "ex": "Wild types: Water, Fairy, Steel."
       },
       "source": "src/data/rogue_routes.h @vanilla L104-110 / @origin/expansion L104-110 (wildTypeTable inside #ifdef ROGUE_EXPANSION: @vanilla L109 / @origin/expansion L107)"
     },
@@ -288,7 +288,7 @@
       "description": "Johto-styled cave with item drops at +2 rarity. EX swaps the second wild type from Dark to Fairy.",
       "differences": {
         "vanilla": "Wild types: Ice, Dark, Ground.",
-        "ex": "Wild types: Ice, Fairy, Ground — EX adds a Fairy typing."
+        "ex": "Wild types: Ice, Fairy, Ground."
       },
       "source": "src/data/rogue_routes.h @vanilla L143-150 / @origin/expansion L143-150 (wildTypeTable inside #ifdef ROGUE_EXPANSION: @vanilla L149 / @origin/expansion L147)"
     },
@@ -365,7 +365,7 @@
       "description": "Sinnoh route named for its real region route number (209, Lake Acuity). EX swaps the first wild type from Normal to Fairy.",
       "differences": {
         "vanilla": "Wild types: Normal, Ghost, Electric.",
-        "ex": "Wild types: Fairy, Ghost, Electric — EX adds a Fairy typing."
+        "ex": "Wild types: Fairy, Ghost, Electric."
       },
       "source": "src/data/rogue_routes.h @vanilla L220-226 / @origin/expansion L220-226 (wildTypeTable inside #ifdef ROGUE_EXPANSION: @vanilla L225 / @origin/expansion L223)"
     },
@@ -379,7 +379,7 @@
       "description": "Sinnoh route named for its real region route number (210, the Waypoint). EX swaps the third wild type from Ghost to Fairy.",
       "differences": {
         "vanilla": "Wild types: Dragon, Psychic, Ghost.",
-        "ex": "Wild types: Dragon, Psychic, Fairy — EX adds a Fairy typing."
+        "ex": "Wild types: Dragon, Psychic, Fairy."
       },
       "source": "src/data/rogue_routes.h @vanilla L201-207 / @origin/expansion L201-207 (wildTypeTable inside #ifdef ROGUE_EXPANSION: @vanilla L206 / @origin/expansion L204)"
     },

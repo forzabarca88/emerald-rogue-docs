@@ -12,10 +12,14 @@
  * not-yet-swept data file is skipped, and each later sweep PR removes its
  * own files from the list (red first, then green after the rewrite).
  * Sweep 1/4 swept data/adventure.json + data/hub.json and the hardcoded
- * gameplay.js captions; sweep 2/4 swept data/items.json.
+ * gameplay.js captions; sweep 2/4 swept data/items.json; sweep 3/4 swept
+ * data/routes.json + data/quests.json + data/settings.json +
+ * data/game-modes.json + data/campaigns.json and extended the guard to
+ * the structured prose-block sub-fields (see PROSE_TEXT_PATHS).
  *
  * Scope of the scan, per swept file: the prose blocks (text, list items,
- * trailing), `meta.description` and the record's user-facing text fields
+ * trailing, and the structured sub-fields the pages render: PROSE_TEXT_
+ * PATHS), `meta.description` and the record's user-facing text fields
  * (see RECORD_TEXT_PATHS: descriptions, the items one-line effects and
  * interaction effects, the per-build `differences` notes, and the
  * structured chip/bar/steps/label strings the pages render). Record
@@ -37,30 +41,37 @@ const ROOT = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..');
 const DATA_DIR = path.join(ROOT, 'data');
 
 /**
- * The not-yet-swept data files (issue #197). Each later sweep PR removes
- * its group from this list: 3/4 routes/quests/settings/game-modes/
- * campaigns; 4/4 the rest (incl. site.json's hero/about). A file listed
- * here is never scanned.
+ * The not-yet-swept data files (issue #197). Sweep 4/4 owns the whole
+ * list below (charms, followmons, gameshow, pokedex, safari, site,
+ * timeofday, unique-mons, versions; incl. site.json's hero/about).
+ * A file listed here is never scanned.
  */
 const PENDING = [
-  'campaigns.json',
   'charms.json',
   'followmons.json',
-  'game-modes.json',
   'gameshow.json',
   'pokedex.json',
-  'quests.json',
-  'routes.json',
   'safari.json',
-  'settings.json',
   'site.json',
   'timeofday.json',
   'unique-mons.json',
   'versions.json',
 ];
 
-/** The data files already swept by the #197 prose sweep (1/4: gameplay + hub, 2/4: items). */
-const SWEPT = ['adventure.json', 'hub.json', 'items.json'];
+/**
+ * The data files already swept by the #197 prose sweep (1/4: gameplay +
+ * hub, 2/4: items, 3/4: routes/quests/settings/game-modes/campaigns).
+ */
+const SWEPT = [
+  'adventure.json',
+  'hub.json',
+  'items.json',
+  'routes.json',
+  'quests.json',
+  'settings.json',
+  'game-modes.json',
+  'campaigns.json',
+];
 
 /**
  * The record text fields the guard scans, as dotted paths; a segment
@@ -74,9 +85,10 @@ const SWEPT = ['adventure.json', 'hub.json', 'items.json'];
  * (short/score/eviction/stack). Paths that resolve to a non-string
  * (an object side of `differences`, say) carry no prose here and are
  * skipped. `source` is never a target: citations quote game code.
- * Sweeps 3/4 and 4/4 own the PENDING files whose records still carry
- * em-dashes in these fields (safari short/steps, settings note,
- * game-modes rules, routes/charms/gameshow differences, ...).
+ * Sweep 3/4 fixed the settings notes, the game-modes rules and the
+ * routes `differences`; sweep 4/4 owns the PENDING files whose records
+ * still carry em-dashes in these fields (safari short/steps,
+ * charms/gameshow differences, ...).
  */
 const RECORD_TEXT_PATHS = [
   'description',
@@ -100,6 +112,41 @@ const RECORD_TEXT_PATHS = [
   'score.note',
   'eviction[]',
   'stack.unit',
+];
+
+/**
+ * The structured prose-block sub-fields the guard scans, as dotted paths
+ * with the same `[]` semantics as RECORD_TEXT_PATHS (sweep 3/4: the
+ * gap sweep 2 flagged but could not fix inside a style-only PR). They
+ * mirror the user-facing strings of the search index's PROSE_STRUCTURED
+ * allow-list (site/js/search-index.js): the settings `ladder` (its
+ * `weather` note + tier labels), the routes `terrains` chips, `roll`
+ * phase labels and `values` table cells, the hub `cycles` day/season
+ * names, and `steps` should a prose block ever grow them. On top of the
+ * search allow-list it covers the game-modes `eligibility` lists
+ * (config.js ruleApplicationBlock renders their label/detail strings;
+ * the search index does NOT fold them yet — flagged for its owner).
+ * A prose block's `source` citation stays excluded (citations quote game
+ * code), and its `heading` stays out like the record `name` labels:
+ * titles, not prose. Paths that resolve to a non-string carry no prose
+ * here and are skipped, exactly as for records.
+ */
+const PROSE_TEXT_PATHS = [
+  'ladder.weather',
+  'ladder.tiers[].label',
+  'eligibility.fixed[].label',
+  'eligibility.fixed[].detail',
+  'eligibility.live[].label',
+  'eligibility.live[].detail',
+  'steps[]',
+  'cycles.day[]',
+  'cycles.season.phases[]',
+  'roll[].phase',
+  'values[].label',
+  'values[].calm',
+  'values[].average',
+  'values[].tough',
+  'terrains[]',
 ];
 
 const hasEmDash = (text) => /[\u2014\u2015]/.test(String(text ?? ''));
@@ -136,10 +183,26 @@ function resolveTextPath(record, path) {
 }
 
 /**
+ * Resolve each dotted `field` against `holder` and push every string it
+ * carries, labelled `<where> <field>` (indexed when one path yields
+ * several values). Shared by the record scan (RECORD_TEXT_PATHS) and the
+ * structured prose-block scan (PROSE_TEXT_PATHS).
+ */
+function pushTextPaths(push, where, holder, fields) {
+  for (const field of fields) {
+    const values = resolveTextPath(holder, field);
+    values.forEach((text, i) => {
+      push(values.length > 1 ? `${where} ${field}[${i}]` : `${where} ${field}`, text);
+    });
+  }
+}
+
+/**
  * Every user-facing prose target of one data file: meta.description, the
- * prose blocks (text + list items + trailing) and the record's text
- * fields (RECORD_TEXT_PATHS). `source` citations and record `name` labels
- * ("Gym Leaders (Badges 0–7)") are not swept prose and stay out.
+ * prose blocks (text + list items + trailing + the PROSE_TEXT_PATHS
+ * structured sub-fields) and the record's text fields (RECORD_TEXT_
+ * PATHS). `source` citations and record `name` labels ("Gym Leaders
+ * (Badges 0–7)") are not swept prose and stay out.
  */
 function proseTargets(file, data) {
   const targets = [];
@@ -148,19 +211,16 @@ function proseTargets(file, data) {
   };
   push(`${file} meta.description`, data.meta && data.meta.description);
   for (const block of Array.isArray(data.prose) ? data.prose : []) {
-    push(`${file} prose:${block.id} text`, block.text);
+    const where = `${file} prose:${block.id}`;
+    push(`${where} text`, block.text);
     if (Array.isArray(block.list)) {
-      block.list.forEach((item, i) => push(`${file} prose:${block.id} list[${i}]`, item));
+      block.list.forEach((item, i) => push(`${where} list[${i}]`, item));
     }
-    push(`${file} prose:${block.id} trailing`, block.trailing);
+    push(`${where} trailing`, block.trailing);
+    pushTextPaths(push, where, block, PROSE_TEXT_PATHS);
   }
   for (const record of Array.isArray(data.records) ? data.records : []) {
-    for (const field of RECORD_TEXT_PATHS) {
-      const values = resolveTextPath(record, field);
-      values.forEach((text, i) => {
-        push(values.length > 1 ? `${file} record:${record.id} ${field}[${i}]` : `${file} record:${record.id} ${field}`, text);
-      });
-    }
+    pushTextPaths(push, `${file} record:${record.id}`, record, RECORD_TEXT_PATHS);
   }
   return targets;
 }
