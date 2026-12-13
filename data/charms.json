@@ -8,23 +8,23 @@
     {
       "id": "what-they-are",
       "heading": "Passive items with a twist",
-      "text": "Charms and Curses are passive items that sit in your bag and modify your run — you never 'equip' them. Not every Charm is a Curse's mirror image, and not every pair cancels, so read them in three groups. Netted pairs — Catching, Strength (caught IVs), Wild encounter count and the shop-price items: when you hold both sides, the smaller total is subtracted from the larger, each effect with its own arithmetic; the diagram below works the Catching pair through its 100% base. Independent pairs — the battle chances (Flinch, Crit, Shed Skin, Grace, Priority and Endure), Adaptability and the status pairs (Torment, Pressure and Unaware): the Charm side affects your side of the fight and the Curse side the opponent's; holding both simply keeps both in play, nothing cancels. Direct restrictions — the Curses with no Charm counterpart (Capacity, Embargo, the Species clause and friends): they bend the rules of your run outright."
+      "text": "Charms and Curses are passive items that sit in your bag and modify your run; you never 'equip' them. Not every Charm is a Curse's mirror image, and not every pair cancels, so read them in three groups. Netted pairs (Catching, Strength for caught IVs, Wild encounter count and the shop-price items): hold both sides and the smaller total is subtracted from the larger, each effect with its own arithmetic. The diagram below works the Catching pair through its 100% base. Independent pairs (the battle chances: Flinch, Crit, Shed Skin, Grace, Priority and Endure; plus Adaptability and the status pairs Torment, Pressure and Unaware): the Charm side affects your side of the fight and the Curse side the opponent's. Hold both and both stay in play; nothing cancels. Direct restrictions (the Curses with no Charm counterpart: Capacity, Embargo, the Species clause and friends): they bend the rules of your run outright."
     },
     {
       "id": "scaling",
       "heading": "How strong is a stack?",
-      "text": "Most chance effects stack linearly per item and cap at 90%, so holding more past the cap buys nothing — the chart plots each capped effect. STAB, Strength, Catching, Wild and Crit scale per item with their own caps (or none); status items like Torment, Pressure and Unaware don't scale at all — one is all you need. The game keeps a live count of each effect and recalculates whenever your bag changes."
+      "text": "Most chance effects stack linearly per item and cap at 90%, so holding more past the cap buys nothing; the chart plots each capped effect. STAB, Strength, Catching, Wild and Crit scale per item with their own caps (or none). Status items like Torment, Pressure and Unaware don't scale at all: one is all you need. The game keeps a live count of each effect and recalculates whenever your bag changes."
     },
     {
       "id": "where-they-come-from",
       "heading": "Where you get them",
-      "text": "There is no shop for Charms and Curses during a run — every source is in-run luck or a trade.",
+      "text": "There is no shop for Charms and Curses during a run. Every source is in-run luck or a trade.",
       "list": [
         "Dark Deal (graveyard), the main source: three random Charms on offer, take one, and the salesman 'afflicts' you with a random Curse as the price.",
         "Mysterious Shrine: trades the one-time Sacred Ash for a Capacity Curse.",
-        "The Lab: one of Birch's rescued Pokémon may be holding a random Curse — a quarter early on, 40% by the mid-Gyms, 60% in the Elite Four phase, certain at Champion difficulty."
+        "The Lab: one of Birch's rescued Pokémon may be holding a random Curse (a quarter early on, 40% by the mid-Gyms, 60% in the Elite Four phase, certain at Champion difficulty)."
       ],
-      "trailing": "The Miniboss room is not a source in the current build — it is reserved (the path generator never places it), so although its reward flow is wired to hand out a Charm, it cannot drop one yet. Item names are ALL CAPS in Vanilla builds (e.g. GRACE CHARM) and title case in EX."
+      "trailing": "The Miniboss room is not a source in the current build; it is reserved (the path generator never places it). Its reward flow is wired to hand out a Charm, but it cannot drop one yet. Item names are ALL CAPS in Vanilla builds (e.g. GRACE CHARM) and title case in EX."
     }
   ],
   "records": [
@@ -33,7 +33,7 @@
       "name": "Discount Charm",
       "category": "charm",
       "versions": ["vanilla", "ex"],
-      "description": "Reduces shop prices by 50% per item held, netted against any Discount Curses on a 100% base — with two charms and no offsetting curse, every paid item drops to the $10 floor (items that are free stay free).",
+      "description": "Reduces shop prices by 50% per item held, netted against any Discount Curses on a 100% base. With two charms and no offsetting curse, every paid item drops to the $10 floor (items that are free stay free).",
       "source": "src/rogue_charms.c @vanilla L187-188 / @origin/expansion L187-188 (CalcValueInternal EFFECT_SHOP_PRICE: count × 50); src/shop.c @vanilla L907-935 (Mart_GetItemPrice: price × (100 + curses − charms) / 100 on a 100% base, clamped to $10–$99,999; items priced at 0 stay free) (identical @origin/expansion); src/data/rogue_items.h @vanilla L777-791 (item name, ALL CAPS in Vanilla builds) (identical @origin/expansion); data/scripts/Rogue/Strings/Rogue_Strings_Items.pory @vanilla L177-179 (player-facing description) (identical @origin/expansion)"
     },
     {
@@ -41,7 +41,7 @@
       "name": "Flinch Charm",
       "category": "charm",
       "versions": ["vanilla", "ex"],
-      "description": "Your Pokémon's moves have up to a 20% chance per item to make the opponent flinch, capped at 90%. Applied independently of any Flinch Curse — that one raises the opponent's chance to flinch you, and the two never net.",
+      "description": "Your Pokémon's moves have up to a 20% chance per item to make the opponent flinch, capped at 90%. It applies independently of any Flinch Curse: that one raises the opponent's chance to flinch you, and the two never net.",
       "stack": {
         "per": 20,
         "cap": 90,
@@ -75,7 +75,7 @@
       "name": "Strength Charm",
       "category": "charm",
       "versions": ["vanilla", "ex"],
-      "description": "Pokémon you catch come out stronger: after netting against any Strength Curses, each net charm sets a floor of 20 on all six of a caught Pokémon's IVs (up to 31 per IV) — one net charm means every IV is 20 or better, two net charms max them out.",
+      "description": "Pokémon you catch come out stronger: after netting against any Strength Curses, each net charm sets a floor of 20 on all six of a caught Pokémon's IVs (up to 31 per IV). One net charm means every IV is 20 or better; two net charms max them out.",
       "source": "src/rogue_charms.c @vanilla L196-197 / @origin/expansion L196-197 (CalcValueInternal EFFECT_WILD_IV_RATE: count × 20); src/rogue_controller.c @vanilla L1245-1282 / @origin/expansion L1245-1282 (caught mon: netted IV bonus applied post-hoc as a per-IV floor, capped at 31); data/scripts/Rogue/Strings/Rogue_Strings_Items.pory @vanilla L213-215 (player-facing description) (identical @origin/expansion)"
     },
     {
@@ -83,7 +83,7 @@
       "name": "Catching Charm",
       "category": "charm",
       "versions": ["vanilla", "ex"],
-      "description": "Ball effectiveness is increased by 200% per item held — the single biggest catch-rate booster — netted against any Catching Curses.",
+      "description": "Ball effectiveness is increased by 200% per item held, the single biggest catch-rate booster, netted against any Catching Curses.",
       "stack": {
         "per": 200,
         "unit": "%",
@@ -96,9 +96,9 @@
       "name": "Grace Charm",
       "category": "charm",
       "versions": ["vanilla", "ex"],
-      "description": "Your moves' secondary effects — the chance of a burn, poison, flinch or stat drop — become more likely: the odds are multiplied by (100 + the stacked bonus) / 100, so one Grace Charm makes them 1.75× as likely, and each further charm adds on top. The bonus cap is the one real mechanical difference between versions: Vanilla caps it at 90 (1.9× from two charms on), EX raises it to 150 (2.5× from two charms on).",
+      "description": "Your moves' secondary effects (the chance of a burn, poison, flinch or stat drop) become more likely: the odds are multiplied by (100 + the stacked bonus) / 100. One Grace Charm makes them 1.75× as likely, and each further charm adds on top. The bonus cap is the one real mechanical difference between versions: Vanilla caps it at 90 (1.9× from two charms on), EX raises it to 150 (2.5× from two charms on).",
       "differences": {
-        "vanilla": "Stacked grace is capped at 90 (min(count × 75, 90)): 1.75× with one charm, 1.9× with two or more — only a third and later charm adds nothing.",
+        "vanilla": "Stacked grace is capped at 90 (min(count × 75, 90)): 1.75× with one charm, 1.9× with two or more. Only a third and later charm adds nothing.",
         "ex": "Stacked grace is capped at 150 (min(count × 75, 150)): 1.75× with one charm, 2.5× with two or more."
       },
       "stack": {
@@ -157,7 +157,7 @@
       "name": "Pressure Charm",
       "category": "charm",
       "versions": ["vanilla", "ex"],
-      "description": "Opponent Pokémon consume one extra PP per move used, draining their PP reserves faster. A status effect — one is all you need.",
+      "description": "Opponent Pokémon consume one extra PP per move used, draining their PP reserves faster. A status effect, so one is all you need.",
       "source": "src/battle_script_commands.c @vanilla L1241-1245 / @origin/expansion L1922-1926, L1933-1937 (+1 PP deduction on the opponent side while held; upstream: duplicated in both move-target branches); data/scripts/Rogue/Strings/Rogue_Strings_Items.pory @vanilla L276-278 (player-facing description) (identical @origin/expansion)"
     },
     {
@@ -165,7 +165,7 @@
       "name": "Unaware Charm",
       "category": "charm",
       "versions": ["vanilla", "ex"],
-      "description": "Your side ignores opponent Pokémon's stat increases: a Swords Dance or Nasty Plot may raise the stage, but the stat behaves as if it never rose — the move still lands, only the boost is nullified. A status effect — one is all you need.",
+      "description": "Your side ignores opponent Pokémon's stat increases: a Swords Dance or Nasty Plot may raise the stage, but the stat behaves as if it never rose. The move still lands; only the boost is nullified. A status effect, so one is all you need.",
       "source": "src/pokemon.c @vanilla L3271-3287 (ModifyStatStage: positive stat stages clamped to zero on the charmed side); src/battle_util.c @origin/expansion L9663-9678 (EX equivalent: ApplyUnawareCurse predicate, clamp applied at battle_util.c L9725, L9934 and battle_script_commands.c L1707, L1712); data/scripts/Rogue/Strings/Rogue_Strings_Items.pory @vanilla L285-287 (player-facing description) (identical @origin/expansion)"
     },
     {
@@ -189,7 +189,7 @@
       "name": "Retry Charm",
       "category": "charm",
       "versions": ["vanilla", "ex"],
-      "description": "The permanent version of the Sacred Ash: your whole party revives and the run rewinds to the path overview every time you wipe — with no item consumed. Effectively infinite extra lives.",
+      "description": "The permanent version of the Sacred Ash: your whole party revives and the run rewinds to the path overview every time you wipe, with no item consumed. Effectively infinite extra lives.",
       "source": "src/rogue_charms.c @vanilla L434-440 / @origin/expansion L434-440 (Rogue_ExecuteExtraLife: no item removed while the infinite-life charm is active); src/data/rogue_items.h @vanilla L1031-1046 (item definition) (identical @origin/expansion); data/scripts/Rogue/Strings/Rogue_Strings_Items.pory @vanilla L303-305 (player-facing description) (identical @origin/expansion)"
     },
     {
@@ -197,7 +197,7 @@
       "name": "Save Charm",
       "category": "charm",
       "versions": ["vanilla", "ex"],
-      "description": "Allows normal saving and reloading (save-scumming) while a run is active — otherwise runs are one continuous take.",
+      "description": "Allows normal saving and reloading (save-scumming) while a run is active; otherwise runs are one continuous take.",
       "source": "src/rogue_charms.c @vanilla L74-75 / @origin/expansion L74-75 (EFFECT_ALLOW_SAVE_SCUM → Save Charm); data/scripts/Rogue/Strings/Rogue_Strings_Items.pory @vanilla L307-309 (player-facing description) (identical @origin/expansion)"
     },
     {
@@ -205,7 +205,7 @@
       "name": "Discount Curse",
       "category": "curse",
       "versions": ["vanilla", "ex"],
-      "description": "Raises shop prices by 40% per item held, netted against any Discount Charms on a 100% base — prices top out at $99,999, while the discount side can bottom them out at $10.",
+      "description": "Raises shop prices by 40% per item held, netted against any Discount Charms on a 100% base. Prices top out at $99,999, while the discount side can bottom them out at $10.",
       "differences": {
         "vanilla": "Item name reads 'DISCOUND CURSE' (a typo in the Vanilla build).",
         "ex": "Item name reads 'Discount Curse'."
@@ -217,7 +217,7 @@
       "name": "Flinch Curse",
       "category": "curse",
       "versions": ["vanilla", "ex"],
-      "description": "Opponent moves have a 10% chance per item to flinch your Pokémon, capped at 90%. Applied independently of any Flinch Charm — the two never net (see the Flinch Charm).",
+      "description": "Opponent moves have a 10% chance per item to flinch your Pokémon, capped at 90%. It applies independently of any Flinch Charm; the two never net (see the Flinch Charm).",
       "stack": {
         "per": 10,
         "cap": 90,
@@ -230,7 +230,7 @@
       "name": "Crit Curse",
       "category": "curse",
       "versions": ["vanilla", "ex"],
-      "description": "Opponent Pokémon get a higher critical-hit stage — one stage per item held.",
+      "description": "Opponent Pokémon get a higher critical-hit stage: one stage per item held.",
       "source": "src/rogue_charms.c @vanilla L218 / @origin/expansion L218 (CalcValueInternal default: value = item count); src/battle_script_commands.c @vanilla L1295-1296 / @origin/expansion L2011-2012 (crit stage += curse value on the opponent side); data/scripts/Rogue/Strings/Rogue_Strings_Items.pory @vanilla L199-201 (player-facing description) (identical @origin/expansion)"
     },
     {
@@ -238,7 +238,7 @@
       "name": "Shed Skin Curse",
       "category": "curse",
       "versions": ["vanilla", "ex"],
-      "description": "Opponent Pokémon have a 15% chance per item to cure their own status, capped at 90% — their poison and burns wear off faster.",
+      "description": "Opponent Pokémon have a 15% chance per item to cure their own status, capped at 90%, so their poison and burns wear off faster.",
       "stack": {
         "per": 15,
         "cap": 90,
@@ -251,7 +251,7 @@
       "name": "Strength Curse",
       "category": "curse",
       "versions": ["vanilla", "ex"],
-      "description": "Pokémon you catch come out weaker: after netting against any Strength Charms, each net curse caps all six of a caught Pokémon's IVs at 31 minus 20 per item — one net curse leaves every IV at 11 or worse, two net curses zero them all out.",
+      "description": "Pokémon you catch come out weaker: after netting against any Strength Charms, each net curse caps all six of a caught Pokémon's IVs at 31 minus 20 per item. One net curse leaves every IV at 11 or worse; two net curses zero them all out.",
       "source": "src/rogue_charms.c @vanilla L196-197 / @origin/expansion L196-197 (CalcValueInternal EFFECT_WILD_IV_RATE curse side: count × 20); src/rogue_controller.c @vanilla L1245-1282 / @origin/expansion L1245-1282 (caught mon: netted IV penalty applied post-hoc as a per-IV ceiling, floored at 0); data/scripts/Rogue/Strings/Rogue_Strings_Items.pory @vanilla L217-219 (player-facing description) (identical @origin/expansion)"
     },
     {
@@ -259,7 +259,7 @@
       "name": "Catching Curse",
       "category": "curse",
       "versions": ["vanilla", "ex"],
-      "description": "Ball effectiveness is decreased by 40% per item held, netted against any Catching Charms on a 100% base — catches take noticeably more tries, and a net penalty of 100% or more blocks catching entirely.",
+      "description": "Ball effectiveness is decreased by 40% per item held, netted against any Catching Charms on a 100% base. Catches take noticeably more tries, and a net penalty of 100% or more blocks catching entirely.",
       "stack": {
         "per": 40,
         "unit": "%",
@@ -272,7 +272,7 @@
       "name": "Grace Curse",
       "category": "curse",
       "versions": ["vanilla", "ex"],
-      "description": "Opponent moves' secondary-effect chances are multiplied by (100 + the stacked bonus) / 100 — one Grace Curse makes them 1.5× as likely, with further curses adding on. Like the Grace Charm, the cap differs by version: 90 in Vanilla (1.9× from two curses), 150 in EX (2.5× from three).",
+      "description": "Opponent moves' secondary-effect chances are multiplied by (100 + the stacked bonus) / 100. One Grace Curse makes them 1.5× as likely, with further curses adding on. Like the Grace Charm, the cap differs by version: 90 in Vanilla (1.9× from two curses), 150 in EX (2.5× from three).",
       "differences": {
         "vanilla": "Stacked grace curse is capped at 90 (min(count × 50, 90)).",
         "ex": "Stacked grace curse is capped at 150 (min(count × 50, 150))."
@@ -291,7 +291,7 @@
       "name": "Wild Curse",
       "category": "curse",
       "versions": ["vanilla", "ex"],
-      "description": "Routes hold one fewer wild Pokémon per item held — fewer chances to catch on each route.",
+      "description": "Routes hold one fewer wild Pokémon per item held: fewer chances to catch on each route.",
       "source": "src/rogue_charms.c @vanilla L205-206 / @origin/expansion L205-206 (CalcValueInternal EFFECT_WILD_ENCOUNTER_COUNT curse side: count × 1); data/scripts/Rogue/Strings/Rogue_Strings_Items.pory @vanilla L244-246 (player-facing description) (identical @origin/expansion)"
     },
     {
@@ -299,7 +299,7 @@
       "name": "Priority Curse",
       "category": "curse",
       "versions": ["vanilla", "ex"],
-      "description": "Opponent moves have a 10% chance per item to gain priority (Quick Claw), capped at 90% — their faster moves land before yours.",
+      "description": "Opponent moves have a 10% chance per item to gain priority (Quick Claw), capped at 90%, so their faster moves land before yours.",
       "stack": {
         "per": 10,
         "cap": 90,
@@ -312,7 +312,7 @@
       "name": "Endure Curse",
       "category": "curse",
       "versions": ["vanilla", "ex"],
-      "description": "Opponent Pokémon can shrug off a would-be knockout blow the same way — but only at full health: a 20% chance per item (capped at 90%) that a full-HP opponent survives with 1 HP.",
+      "description": "Opponent Pokémon can shrug off a would-be knockout blow the same way, but only at full health: a 20% chance per item (capped at 90%) that a full-HP opponent survives with 1 HP.",
       "stack": {
         "per": 20,
         "cap": 90,
@@ -325,7 +325,7 @@
       "name": "Torment Curse",
       "category": "curse",
       "versions": ["vanilla", "ex"],
-      "description": "Your own Pokémon cannot use the same move twice in a row — the Torment effect pointed at you.",
+      "description": "Your own Pokémon cannot use the same move twice in a row: the Torment effect, pointed at you.",
       "source": "src/rogue_controller.c @vanilla L1705-1708 / @origin/expansion L1703-1706 (applies Torment status to the player side while held); data/scripts/Rogue/Strings/Rogue_Strings_Items.pory @vanilla L271-273 (player-facing description) (identical @origin/expansion)"
     },
     {
@@ -333,7 +333,7 @@
       "name": "Pressure Curse",
       "category": "curse",
       "versions": ["vanilla", "ex"],
-      "description": "Your Pokémon consume one extra PP per move used — your PP reserves drain faster.",
+      "description": "Your Pokémon consume one extra PP per move used, so your PP reserves drain faster.",
       "source": "src/battle_script_commands.c @vanilla L1241-1242 / @origin/expansion L1922-1923, L1933-1934 (+1 PP deduction on the player side while held; upstream: duplicated in both move-target branches); data/scripts/Rogue/Strings/Rogue_Strings_Items.pory @vanilla L280-282 (player-facing description) (identical @origin/expansion)"
     },
     {
@@ -341,7 +341,7 @@
       "name": "Unaware Curse",
       "category": "curse",
       "versions": ["vanilla", "ex"],
-      "description": "Opponent Pokémon ignore your stat increases: your Swords Dance and Nasty Plot may raise the stage, but the stat behaves as if it never rose — the move still lands, only the boost is nullified. A status effect — one is all you need.",
+      "description": "Opponent Pokémon ignore your stat increases: your Swords Dance and Nasty Plot may raise the stage, but the stat behaves as if it never rose. The move still lands; only the boost is nullified. A status effect, so one is all you need.",
       "source": "src/pokemon.c @vanilla L3271-3287 (ModifyStatStage: positive stat stages clamped to zero for the opponent); src/battle_util.c @origin/expansion L9663-9678 (EX equivalent: ApplyUnawareCurse predicate, clamp applied at battle_util.c L9725, L9934 and battle_script_commands.c L1707, L1712); data/scripts/Rogue/Strings/Rogue_Strings_Items.pory @vanilla L289-291 (player-facing description) (identical @origin/expansion)"
     },
     {
@@ -357,7 +357,7 @@
       "name": "Capacity Curse",
       "category": "curse",
       "versions": ["vanilla", "ex"],
-      "description": "A direct restriction rather than a battle modifier — it reduces the maximum number of Pokémon in your party by one, and there is no Capacity Charm to net it. This is the price the Mysterious Shrine charges for the Sacred Ash — you can't take the Ash without carrying the curse.",
+      "description": "A direct restriction rather than a battle modifier: it reduces the maximum number of Pokémon in your party by one, and there is no Capacity Charm to net it. This is the price the Mysterious Shrine charges for the Sacred Ash; you can't take the Ash without carrying the curse.",
       "source": "src/rogue_charms.c @vanilla L142-143 / @origin/expansion L142-143 (EFFECT_PARTY_SIZE → Capacity Curse); data/maps/Rogue_Encounter_Shrine/scripts.pory @vanilla L43, L93 (shrine requires the Capacity Curse as the price) (identical @origin/expansion); data/scripts/Rogue/Strings/Rogue_Strings_Items.pory @vanilla L312-314 (player-facing description) (identical @origin/expansion)"
     },
     {
@@ -365,7 +365,7 @@
       "name": "Everstone Curse",
       "category": "curse",
       "versions": ["vanilla", "ex"],
-      "description": "All regular evolutions are disabled for the duration you hold it — your Pokémon stay in their current form no matter how many levels they gain.",
+      "description": "All regular evolutions are disabled for the duration you hold it: your Pokémon stay in their current form no matter how many levels they gain.",
       "source": "src/rogue_charms.c @vanilla L145-146 / @origin/expansion L145-146 (EFFECT_EVERSTONE_EVOS → Everstone Curse); data/scripts/Rogue/Strings/Rogue_Strings_Items.pory @vanilla L317-319 (player-facing description) (identical @origin/expansion)"
     },
     {
@@ -373,7 +373,7 @@
       "name": "Embargo Curse",
       "category": "curse",
       "versions": ["vanilla", "ex"],
-      "description": "Items cannot be used in battle (except Poké Balls) — no Potions, no TMs, no X-Items mid-fight.",
+      "description": "Items cannot be used in battle (except Poké Balls): no Potions, no TMs, no X-Items mid-fight.",
       "source": "src/rogue_charms.c @vanilla L148-149 / @origin/expansion L148-149 (EFFECT_BATTLE_ITEM_BAN → Embargo Curse); data/scripts/Rogue/Strings/Rogue_Strings_Items.pory @vanilla L322-324 (player-facing description) (identical @origin/expansion)"
     },
     {
@@ -381,7 +381,7 @@
       "name": "Species Curse",
       "category": "curse",
       "versions": ["vanilla", "ex"],
-      "description": "You can't catch a Pokémon of a species already in your party — the ball is blocked before it is thrown, so duplicate species are uncatchable while you hold it.",
+      "description": "You can't catch a Pokémon of a species already in your party: the ball is blocked before it is thrown, so duplicate species are uncatchable while you hold it.",
       "source": "src/rogue_charms.c @vanilla L151-152 / @origin/expansion L151-152 (EFFECT_SPECIES_CLAUSE → Species Curse); data/scripts/Rogue/Strings/Rogue_Strings_Items.pory @vanilla L327-329 (player-facing description) (identical @origin/expansion)"
     },
     {
@@ -389,7 +389,7 @@
       "name": "Shuffle Curse",
       "category": "curse",
       "versions": ["vanilla", "ex"],
-      "description": "Every time you enter a battle, held items are shuffled between your Pokémon — your carefully planned held-item setup gets randomised.",
+      "description": "Every time you enter a battle, held items are shuffled between your Pokémon, randomising your carefully planned held-item setup.",
       "source": "src/rogue_charms.c @vanilla L154-155 / @origin/expansion L154-155 (EFFECT_ITEM_SHUFFLE → Shuffle Curse); data/scripts/Rogue/Strings/Rogue_Strings_Items.pory @vanilla L332-334 (player-facing description) (identical @origin/expansion)"
     },
     {
@@ -397,7 +397,7 @@
       "name": "Snowball Curse",
       "category": "curse",
       "versions": ["vanilla", "ex"],
-      "description": "For every badge you earn, you gain an extra random Curse — the run gets progressively more punishing as you progress.",
+      "description": "For every badge you earn, you gain an extra random Curse, so the run gets progressively more punishing as you progress.",
       "source": "src/rogue_charms.c @vanilla L157-158 / @origin/expansion L157-158 (EFFECT_SNOWBALL_CURSES → Snowball Curse); data/scripts/Rogue/Strings/Rogue_Strings_Items.pory @vanilla L337-339 (player-facing description) (identical @origin/expansion)"
     },
     {
@@ -405,7 +405,7 @@
       "name": "Wahey Curse",
       "category": "curse",
       "versions": ["vanilla", "ex"],
-      "description": "Mr. Randoman — the random-trader from the Game Show — will occasionally appear on routes to offer trades while you hold it.",
+      "description": "Mr. Randoman, the random-trader from the Game Show, will occasionally appear on routes to offer trades while you hold it.",
       "source": "src/rogue_charms.c @vanilla L160-161 / @origin/expansion L160-161 (EFFECT_RANDOMAN_ROUTE_SPAWN → Wahey Curse); src/rogue_controller.c @vanilla L5742-5745 / @origin/expansion L5733-5736 (route spawn check for the curse); data/scripts/Rogue/Strings/Rogue_Strings_Items.pory @vanilla L342-344 (player-facing description) (identical @origin/expansion)"
     },
     {
@@ -421,7 +421,7 @@
       "name": "Auto Move Curse",
       "category": "curse",
       "versions": ["vanilla", "ex"],
-      "description": "Both you and your opponents pick moves at random — every battle becomes a coin flip on move selection.",
+      "description": "Both you and your opponents pick moves at random, so every battle becomes a coin flip on move selection.",
       "source": "src/rogue_charms.c @vanilla L166-167 / @origin/expansion L166-167 (EFFECT_AUTO_MOVE_SELECT → Auto Move Curse); data/scripts/Rogue/Strings/Rogue_Strings_Items.pory @vanilla L352-354 (player-facing description) (identical @origin/expansion)"
     },
     {
@@ -429,7 +429,7 @@
       "name": "OHKO Curse",
       "category": "curse",
       "versions": ["vanilla", "ex"],
-      "description": "Your Pokémon will faint in one hit in Trainer Battles — every trainer fight is an extreme glass cannon.",
+      "description": "Your Pokémon will faint in one hit in Trainer Battles: every trainer fight is an extreme glass cannon.",
       "source": "src/rogue_charms.c @vanilla L169-170 / @origin/expansion L169-170 (EFFECT_ONE_HIT → OHKO Curse); data/scripts/Rogue/Strings/Rogue_Strings_Items.pory @vanilla L357-359 (player-facing description) (identical @origin/expansion)"
     },
     {
@@ -437,7 +437,7 @@
       "name": "Snag Curse",
       "category": "curse",
       "versions": ["vanilla", "ex"],
-      "description": "You can only catch opponent (Trainer) Pokémon after a trainer battle — wild catching is off the table while you hold it.",
+      "description": "You can only catch opponent (Trainer) Pokémon after a trainer battle; wild catching is off the table while you hold it.",
       "source": "src/rogue_charms.c @vanilla L172-173 / @origin/expansion L172-173 (EFFECT_SNAG_TRAINER_MON → Snag Curse); data/scripts/Rogue/Strings/Rogue_Strings_Items.pory @vanilla L362-364 (player-facing description) (identical @origin/expansion)"
     },
     {
@@ -445,7 +445,7 @@
       "name": "Baby Curse",
       "category": "curse",
       "versions": ["vanilla", "ex"],
-      "description": "Wild Pokémon appear as their first evolution stage — the wild tables effectively shift down to baby forms.",
+      "description": "Wild Pokémon appear as their first evolution stage, so the wild tables effectively shift down to baby forms.",
       "source": "src/rogue_charms.c @vanilla L175-176 / @origin/expansion L175-176 (EFFECT_WILD_EGG_SPECIES → Baby Curse); data/scripts/Rogue/Strings/Rogue_Strings_Items.pory @vanilla L367-369 (player-facing description) (identical @origin/expansion)"
     }
   ]

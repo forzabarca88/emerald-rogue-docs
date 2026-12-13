@@ -2,79 +2,79 @@
   "meta": {
     "id": "safari",
     "title": "Safari Zone",
-    "description": "The hub's Safari Zone: the 60-slot Pokémon pool (slots 0–44 regular, 45–59 legendary), the four ways Pokémon enter it, the temporary illegal ribbon that gates every push, the priority and eviction system that decides who stays, and the Legends Cave flow for re-battling the legendaries you've caught. All of the mechanics are identical between Vanilla and EX — what differs is which legendary species exist to catch."
+    "description": "The hub's Safari Zone: the 60-slot Pokémon pool (slots 0–44 regular, 45–59 legendary), the four ways Pokémon enter it, the temporary illegal ribbon that gates every push, the priority and eviction system that decides who stays, and the Legends Cave flow for re-battling the legendaries you've caught. All of the mechanics are identical between Vanilla and EX; what differs is which legendary species exist to catch."
   },
   "prose": [
     {
       "id": "where-it-fits",
       "heading": "The Safari Zone in the hub",
-      "text": "The Safari Area is one of the four hub areas that already exists when you start, always attached to the Town Exit (which is itself attached to the Labs) — so the zone is always two hops from the Labs and never directly next to them. Its introduction tutorial plays the first time you visit. The zone is a catch practice ground for the Pokémon of your own save: up to 6 of the pooled Pokémon are visible in the grass at a time, battles are safari-style catch battles (you pick which ball to throw from your bag mid-battle), and a sign in the area lets you view the current regular pool in a special Pokédex view or “Dismiss” all regular Pokémon at once."
+      "text": "The Safari Area is one of the four hub areas that already exists when you start, always attached to the Town Exit (which is itself attached to the Labs), so the zone is always two hops from the Labs and never directly next to them. Its introduction tutorial plays the first time you visit. The zone is a catch practice ground for the Pokémon of your own save: up to 6 of the pooled Pokémon are visible in the grass at a time, battles are safari-style catch battles (you pick which ball to throw from your bag mid-battle), and a sign in the area lets you view the current regular pool in a special Pokédex view or “Dismiss” all regular Pokémon at once."
     },
     {
       "id": "the-pool",
       "heading": "The 60-slot pool",
-      "text": "Beyond the 60 slots, a 16-entry “custom data” table — not 16 additional Pokémon slots — lets unique/gift Pokémon keep their special sets while they sit in the pool. A temporary “illegal ribbon” (the code reuses the Marine ribbon slot) is what gates every push into the pool: a mon is only added if it does not carry the ribbon, and every successful push stamps it — so the same mon can't be added twice. The ribbon is also stamped on every member of your pre-run party and every Day Care mon at the start of every run — that is what keeps your home team out of the pool (see The run-start illegal ribbon). (An outdated comment in the constants says “45–49 are for legends”, but every allocation and reset loop in the code uses the full 45–59 range.)"
+      "text": "Beyond the 60 slots, a 16-entry “custom data” table (not 16 additional Pokémon slots) lets unique/gift Pokémon keep their special sets while they sit in the pool. A temporary “illegal ribbon” (the code reuses the Marine ribbon slot) is what gates every push into the pool: a mon is only added if it does not carry the ribbon, and every successful push stamps it, so the same mon can't be added twice. The ribbon is also stamped on every member of your pre-run party and every Day Care mon at the start of every run; that is what keeps your home team out of the pool (see The run-start illegal ribbon). (An outdated comment in the constants says “45–49 are for legends”, but every allocation and reset loop in the code uses the full 45–59 range.)"
     },
     {
       "id": "entry-criteria",
       "heading": "How Pokémon enter the pool",
-      "text": "Four events push Pokémon into the pool — two while a run is active, one when the run ends, and a low-priority discard path. Every push goes through the same gate — the run-start illegal ribbon — detailed after the four cards."
+      "text": "Four events push Pokémon into the pool: two while a run is active, one when the run ends, and a low-priority discard path. Every push goes through the same gate, the run-start illegal ribbon, detailed after the four cards."
     },
     {
       "id": "priority-eviction",
       "heading": "Priority and eviction",
-      "text": "Eviction is not a fixed batch size: when a range is full, the code finds the lowest priority value, evicts every mon sitting on it, and subtracts that same value from every survivor's priority. A 0-minimum therefore evicts the 0-priority entrants and leaves everything else unchanged, and with priorities 5, 5 and 30 the two 5s go while the 30 becomes 25. A discarded catch — caught and immediately released — enters at 0, the same score a mon released without gaining a level earns, so they share the eviction line; a shiny's +30 is no guarantee either, because a mon that has gained 78 or more levels already scores above it."
+      "text": "Eviction is not a fixed batch size: when a range is full, the code finds the lowest priority value, evicts every mon sitting on it, and subtracts that same value from every survivor's priority. A 0-minimum therefore evicts the 0-priority entrants and leaves everything else unchanged. With priorities 5, 5 and 30, the two 5s go while the 30 becomes 25. A discarded catch (caught and immediately released) enters at 0, the same score a mon released without gaining a level earns, so the two share the eviction line. A shiny's +30 is no guarantee either: a mon that has gained 78 or more levels already scores above it."
     },
     {
       "id": "legends-cave",
       "heading": "The Legends Cave",
-      "text": "Completing the “True Legend” quest (catch a legendary during an adventure) grants the hidden “Legend Cave” upgrade, which puts a cave entrance on the Safari Area. From there, 10 Pokéblocks of a single standard type the pooled legendary has — ten of the same block, not ten assorted ones — are turned into a wild, catchable battle with that legendary, and the statue deducts them the moment you pick the block to spend."
+      "text": "Completing the “True Legend” quest (catch a legendary during an adventure) grants the hidden “Legend Cave” upgrade, which puts a cave entrance on the Safari Area. From there, 10 Pokéblocks of a single standard type the pooled legendary has (ten of the same block, not ten assorted ones) are turned into a wild, catchable battle with that legendary. The statue deducts them the moment you pick the block to spend."
     }
   ],
   "records": [
     {
       "id": "entry-released",
       "name": "Released from your party",
-      "short": "Mid-run — releasing a mon pushes it straight in.",
+      "short": "Mid-run: releasing a mon pushes it straight in.",
       "category": "entry-criterion",
       "versions": ["vanilla", "ex"],
-      "description": "While a run is active, releasing a Pokémon from your party immediately pushes it into the pool (except during the endless trainer mode after the top of the boss ladder) — if the mon isn't wearing its run-start illegal ribbon — and it is also copied to the fainted-mon lab, where a lab encounter can offer it back. A released pre-run party mon wears the ribbon, so the pool push is skipped — only the lab copy is made — and it comes back with the rest of your pre-run party when the run ends. Legendaries go to the legendary slots, everything else to the regular slots.",
+      "description": "While a run is active, releasing a Pokémon from your party immediately pushes it into the pool (except during the endless trainer mode after the top of the boss ladder), if the mon isn't wearing its run-start illegal ribbon. It is also copied to the fainted-mon lab, where a lab encounter can offer it back. A released pre-run party mon wears the ribbon, so the pool push is skipped; only the lab copy is made. It comes back with the rest of your pre-run party when the run ends. Legendaries go to the legendary slots, everything else to the regular slots.",
       "source": "src/rogue_controller.c @vanilla L6426-6457 (RemoveMonAtSlot, Safari push at L6451, lab copy at L6457) / @origin/expansion L6417-6448 (push at L6442, lab copy at L6448); src/rogue_safari.c @vanilla L94-105 / @origin/expansion L94-105 (RogueSafari_PushMon)"
     },
     {
       "id": "entry-fainted",
       "name": "Fainted and removed mid-run",
-      "short": "Mid-run — with the release setting on, 0-HP party mons are pushed out after a win.",
+      "short": "Mid-run: with the release setting on, 0-HP party mons are pushed out after a win.",
       "category": "entry-criterion",
       "versions": ["vanilla", "ex"],
-      "description": "With the “Release Fainted Pokémon” setting on, any party Pokémon left at 0 HP after a battle you win in a run is removed from your party. A run-acquired mon goes two places: it is pushed into the pool — same as a release, gated by the run-start illegal ribbon — and it is copied to the fainted-mon lab, where a lab encounter can offer it back. A fainted pre-run party mon wears the ribbon, so the pool push is skipped — only the lab copy is made — and the original comes back with the rest of your pre-run party when the run ends. Removal is skipped entirely (fainted mons stay in the party) if the setting is off, or the run is past the top of the boss ladder, at the final-champion stage while the final quest's effect is active, or the run is a postgame replay.",
+      "description": "With the “Release Fainted Pokémon” setting on, any party Pokémon left at 0 HP after a battle you win in a run is removed from your party. A run-acquired mon goes two places: it is pushed into the pool (same as a release, gated by the run-start illegal ribbon) and it is copied to the fainted-mon lab, where a lab encounter can offer it back. A fainted pre-run party mon wears the ribbon, so the pool push is skipped; only the lab copy is made. The original comes back with the rest of your pre-run party when the run ends. Removal is skipped entirely (fainted mons stay in the party) if the setting is off, or the run is past the top of the boss ladder, at the final-champion stage while the final quest's effect is active, or the run is a postgame replay.",
       "source": "src/rogue_controller.c @vanilla L6511-6589 (RemoveAnyFaintedMons: skip conditions L6518-6534, Safari push L6570, lab copy L6576; called after every win at L7202, L7349) / @origin/expansion L6502-6580 (skip L6508-6525, push L6561, lab copy L6567; L7193, L7340); src/rogue_controller.c @vanilla L390-393 / @origin/expansion L390-393 (Rogue_ShouldReleaseFaintedMons, the “Release Fainted Pokémon” setting); include/constants/rogue.h @vanilla L378-379 / @origin/expansion L378-379 (ROGUE_MAX_BOSS_COUNT 14, ROGUE_FINAL_CHAMP_DIFFICULTY 13)"
     },
     {
       "id": "entry-run-end",
       "name": "When the run ends",
-      "short": "Run end — the run-acquired party, then the Day Care, is added.",
+      "short": "Run end: the run-acquired party, then the Day Care, is added.",
       "category": "entry-criterion",
       "versions": ["vanilla", "ex"],
-      "description": "When an adventure ends (victory or defeat), every Pokémon in your party that isn't wearing its run-start illegal ribbon is added to the pool — in practice, the mons you picked up during the run — and then the same for your Day Care. Your pre-run party and Day Care wear the ribbon, so they are skipped and instead restored from the pre-run snapshot the run took of your hub state — a run you lose still returns your team as it was, and only the mons you picked up during the run restock the Safari Zone. Edge case: the Starter Bag upgrade hands you your random starter after the snapshot but before the ribbon stamping, so a starter that survives the whole run is neither added to the pool (it carries the ribbon) nor restored to your party (it isn't in the snapshot) — it is lost entirely.",
+      "description": "When an adventure ends (victory or defeat), every Pokémon in your party that isn't wearing its run-start illegal ribbon is added to the pool (in practice, the mons you picked up during the run), and then the same for your Day Care. Your pre-run party and Day Care wear the ribbon, so they are skipped and instead restored from the pre-run snapshot the run took of your hub state. A run you lose still returns your team as it was; only the mons you picked up during the run restock the Safari Zone. Edge case: the Starter Bag upgrade hands you your random starter after the snapshot but before the ribbon stamping, so a starter that survives the whole run is neither added to the pool (it carries the ribbon) nor restored to your party (it isn't in the snapshot). It is lost entirely.",
       "source": "src/rogue_controller.c @vanilla L4855-4894 (EndRogueRun; party push L4878, Day Care push L4889, snapshot restore L4894) / @origin/expansion L4846-4885 (party push L4869, Day Care push L4880, snapshot restore L4885); src/rogue_safari.c @vanilla L94-105 and L120-131 (ribbon check L96, L122) / @origin/expansion L94-105 and L120-131; src/rogue_controller.c @vanilla L4650 (pre-run snapshot), L4759 (Starter Bag hand-out), L4795 (ribbon stamping) / @origin/expansion L4641, L4750, L4786"
     },
     {
       "id": "entry-discarded",
       "name": "Discarded after capture",
-      "short": "Per catch — a discarded catch enters at priority 0.",
+      "short": "Per catch: a discarded catch enters at priority 0.",
       "category": "entry-criterion",
       "versions": ["vanilla", "ex"],
-      "description": "If you catch a wild Pokémon and choose to discard it instead of keeping it, it is pushed into the pool at priority 0 — the same score a mon released without gaining a level earns, so a discard shares the eviction line with any other 0-priority mon and goes out with the first eviction its range sees. A shiny discard earns the +30 shiny bonus instead, though even that is no guarantee of outranking a mon that has gained 78 or more levels. (During a catching contest, non-shiny discards are skipped entirely.)",
+      "description": "If you catch a wild Pokémon and choose to discard it instead of keeping it, it is pushed into the pool at priority 0, the same score a mon released without gaining a level earns. A discard therefore shares the eviction line with any other 0-priority mon and goes out with the first eviction its range sees. A shiny discard earns the +30 shiny bonus instead, though even that is no guarantee of outranking a mon that has gained 78 or more levels. (During a catching contest, non-shiny discards are skipped entirely.)",
       "source": "src/battle_script_commands.c @vanilla L10283-10300 (rogue_caughtmon battle command) / @origin/expansion L15521-15538; src/rogue_controller.c @vanilla L1335-1350 / @origin/expansion L1335-1350 (Rogue_DiscardedCaughtMon, push at L1343); src/rogue_safari.c @vanilla L107-118 / @origin/expansion L107-118 (RogueSafari_PushLowPriorityMon)"
     },
     {
       "id": "run-start-ribbon",
       "name": "The run-start illegal ribbon",
-      "short": "A temp ribbon gates every push — pre-run mons are stamped at run start, so only run-acquired mons can enter.",
+      "short": "A temp ribbon gates every push: pre-run mons are stamped at run start, so only run-acquired mons can enter.",
       "category": "pool-mechanic",
       "versions": ["vanilla", "ex"],
-      "description": "Every push into the pool first checks the mon's temporary illegal ribbon (the code reuses the Marine ribbon slot): a mon carrying it is skipped, and every successful push stamps it, so a given mon can enter the pool at most once. At the start of every run — after the run has snapshotted your pre-run hub state (party, Day Care, bag and money) and, with the Starter Bag upgrade, handed out your random starter — the ribbon is stamped on every member of the current party and on every Day Care mon. That snapshot is what your hub state is restored to when the run ends, so pre-run mons can never enter the pool: they simply come back, and a pre-run mon released or fainted mid-run goes to the lab instead of the pool. Two other paths stamp the ribbon mid-run: picking up a mon from the lab (the stamp stops it re-entering the pool if it got there when it fainted) and snagging a trainer mon under the Snag Curse. The edge case this creates: your Starter Bag starter is handed out after the snapshot but before the stamping, so a starter that survives the whole run is neither added to the pool (it carries the ribbon) nor restored to your party (it isn't in the snapshot) — the Pokémon is lost entirely. A snagged trainer mon that survives to run end meets the same fate.",
+      "description": "Every push into the pool first checks the mon's temporary illegal ribbon (the code reuses the Marine ribbon slot): a mon carrying it is skipped, and every successful push stamps it, so a given mon can enter the pool at most once. At the start of every run, after the run has snapshotted your pre-run hub state (party, Day Care, bag and money) and, with the Starter Bag upgrade, handed out your random starter, the ribbon is stamped on every member of the current party and on every Day Care mon. That snapshot is what your hub state is restored to when the run ends, so pre-run mons can never enter the pool: they simply come back, and a pre-run mon released or fainted mid-run goes to the lab instead of the pool. Two other paths stamp the ribbon mid-run: picking up a mon from the lab (the stamp stops it re-entering the pool if it got there when it fainted) and snagging a trainer mon under the Snag Curse. The edge case this creates: your Starter Bag starter is handed out after the snapshot but before the stamping, so a starter that survives the whole run is neither added to the pool (it carries the ribbon) nor restored to your party (it isn't in the snapshot). The Pokémon is lost entirely. A snagged trainer mon that survives to run end meets the same fate.",
       "source": "src/rogue_safari.c @vanilla L94-131 (RogueSafari_PushMon check L96 / stamp L101, RogueSafari_PushLowPriorityMon L107, RogueSafari_PushBoxMon check L122 / stamp L127) / @origin/expansion L94-131; src/rogue_controller.c @vanilla L4096-4125 (GiveMonPartnerRibbon: party stamp L4107-4108, Day Care stamp L4122), L4650 (snapshot taken first), L4795 (stamping call) / @origin/expansion L4087-4116 (party stamp L4098-4099, Day Care stamp L4113), L4641, L4786; src/rogue_controller.c @vanilla L4394-4418 (random starter hand-out: ClearPlayerTeam L4409, GiveMonToPlayer L4413) / @origin/expansion L4385-4409 (ClearPlayerTeam L4400, GiveMonToPlayer L4404); src/rogue_controller.c @vanilla L6415 (lab pickup stamp) and L1295-1300 (snag stamp) / @origin/expansion L6406 and L1295-1300; src/rogue_save.c @vanilla L403-443 (snapshot, party copy L417) and L445-486 (restore, party copy L478) (identical @origin/expansion)"
     },
     {
@@ -82,7 +82,7 @@
       "name": "Slot layout (60 pool slots)",
       "category": "pool-mechanic",
       "versions": ["vanilla", "ex"],
-      "description": "The pool is exactly 60 slots: 0–44 are regular slots (45 total — the only slots the open zone spawns from, cycling through them in order), and 45–59 are legendary slots (15 total — reachable only via the Legends Cave). A separate 16-entry “custom data” table — not 16 extra Pokémon slots — maps unique/gift Pokémon so they keep their special sets while pooled. (The in-code comment “45-49 are for legends” is outdated; the allocation, reset and any-legends loops all use 45–59.)",
+      "description": "The pool is exactly 60 slots: 0–44 are regular slots (45 total, the only slots the open zone spawns from, cycling through them in order), and 45–59 are legendary slots (15 total, reachable only via the Legends Cave). A separate 16-entry “custom data” table (not 16 extra Pokémon slots) maps unique/gift Pokémon so they keep their special sets while pooled. (The in-code comment “45-49 are for legends” is outdated; the allocation, reset and any-legends loops all use 45–59.)",
       "source": "include/constants/rogue.h @vanilla L806-810 / @origin/expansion L808-812 (ROGUE_SAFARI_TOTAL_MONS 60, LEGENDS_START_INDEX 45, TOTAL_CUSTOM_MONS 16); src/rogue_safari.c @vanilla L313-375 / @origin/expansion L313-375 (AllocSafariMonSlotFor: regular → 0..44, legendary → 45..59)"
     },
     {
@@ -90,7 +90,7 @@
       "name": "Priority and eviction",
       "category": "pool-mechanic",
       "versions": ["vanilla", "ex"],
-      "description": "Each entry's priority is (levels gained since capture × 2) ÷ 5; a discarded catch enters at 0; shinies add a flat +30 (half the 60-slot pool size); and any IV bonus from IV-boosting charms is stripped before the mon is stored. When a range (regular or legendary) is full, the code evicts every mon sharing the lowest priority value — a batch whose size depends on the tie — and subtracts that lowest value, not the batch size, from every surviving priority: with priorities 5, 5 and 30, both 5s go and the 30 becomes 25, while a 0-minimum costs survivors nothing. Regular and legendary ranges evict independently and never evict each other. Custom-data eviction is separate: the shared 16-entry custom-data table (not 16 extra pool slots) keeps the special sets of unique and gift mons, and when it is full, admitting another custom set evicts the lowest-priority mon already holding a custom entry — which can sit in the other range even when the destination range has a free slot.",
+      "description": "Each entry's priority is (levels gained since capture × 2) ÷ 5; a discarded catch enters at 0; shinies add a flat +30 (half the 60-slot pool size); and any IV bonus from IV-boosting charms is stripped before the mon is stored. When a range (regular or legendary) is full, the code evicts every mon sharing the lowest priority value (a batch whose size depends on the tie) and subtracts that lowest value, not the batch size, from every surviving priority: with priorities 5, 5 and 30, both 5s go and the 30 becomes 25, while a 0-minimum costs survivors nothing. Regular and legendary ranges evict independently and never evict each other. Custom-data eviction is separate: the shared 16-entry custom-data table (not 16 extra pool slots) keeps the special sets of unique and gift mons, and when it is full, admitting another custom set evicts the lowest-priority mon already holding a custom entry. That mon can sit in the other range even when the destination range has a free slot.",
       "score": {
         "terms": [
           { "label": "(levels gained × 2) ÷ 5" },
@@ -113,19 +113,19 @@
       "category": "legends-cave",
       "versions": ["vanilla", "ex"],
       "steps": [
-        "Complete the “True Legend” quest (catch a legendary during an adventure) — its reward is the hidden “Legend Cave” upgrade, which adds the cave entrance to the Safari Area.",
+        "Complete the “True Legend” quest (catch a legendary during an adventure); its reward is the hidden “Legend Cave” upgrade, which adds the cave entrance to the Safari Area.",
         "Enter the cave and talk to the odd statue. If no legendaries are in the pool, “the cave is silent.”",
         "Choose “Make Offering” from the statue menu.",
         "Pick the legendary you want from the special Pokédex view of your pooled legendaries.",
-        "The offering is 10 Pokéblocks of a single standard type, and that type must be one of the legendary's two types — ten Water Pokéblocks for a Water-type legendary. It takes ten of the same block, not ten assorted blocks.",
+        "The offering is 10 Pokéblocks of a single standard type, and that type must be one of the legendary's two types (ten Water Pokéblocks for a Water-type legendary). It takes ten of the same block, not ten assorted blocks.",
         "Choose the block to offer from your bag. If its type isn't one the legendary has, it “won't like that type of Pokéblock.”",
-        "The statue deducts the 10 the moment you pick an eligible block with enough stock and scatters them near the statue — there is no confirmation step, and if you have fewer than 10 it says 10 are needed in order to make an offering and spends nothing.",
-        "The cave shakes, the legendary-appears theme plays, the cry rings out — and a wild battle with that legendary begins (safari-style, catchable)."
+        "The statue deducts the 10 the moment you pick an eligible block with enough stock and scatters them near the statue. There is no confirmation step, and if you have fewer than 10 it says 10 are needed in order to make an offering and spends nothing.",
+        "The cave shakes, the legendary-appears theme plays, the cry rings out, and a wild battle with that legendary begins (safari-style, catchable)."
       ],
-      "description": "The Legends Cave is how legendaries in the pool (slots 45–59) become re-encounterable: a statue that spends 10 Pokéblocks of a single standard type the legendary likes into a wild battle with the legendary you pick. The offering is a plain spend with no confirmation — the statue deducts the blocks the moment an eligible one is picked — while the statue's other option, “Dismiss Pokémon”, is the destructive one: it asks a final confirm question, and if you agree it empties the entire legendary pool at once. The whole flow is identical between versions — what differs is the roster of legendaries that can exist in the pool, since EX adds every Gen 4–9 legendary, their alternate forms, and the Z-A Floettes on top of Vanilla's Gen 1–3 set.",
+      "description": "The Legends Cave is how legendaries in the pool (slots 45–59) become re-encounterable: a statue that spends 10 Pokéblocks of a single standard type the legendary likes into a wild battle with the legendary you pick. The offering is a plain spend with no confirmation; the statue deducts the blocks the moment an eligible one is picked. The statue's other option, “Dismiss Pokémon”, is the destructive one: it asks a final confirm question, and if you agree it empties the entire legendary pool at once. The whole flow is identical between versions; what differs is the roster of legendaries that can exist in the pool, since EX adds every Gen 4–9 legendary, their alternate forms, and the Z-A Floettes on top of Vanilla's Gen 1–3 set.",
       "differences": {
         "vanilla": "Mechanically identical cave; the catchable legendaries are limited to the Gen 1–3 legendary species (and forms) that exist in the Vanilla build.",
-        "ex": "Same cave and flow, but the legendary encounter roster adds all Gen 4–9 legendaries, alternate forms and the Z-A Floettes — so far more species can fill slots 45–59."
+        "ex": "Same cave and flow, but the legendary encounter roster adds all Gen 4–9 legendaries, alternate forms and the Z-A Floettes, so far more species can fill slots 45–59."
       },
       "source": "src/data/rogue/quests/default_quests.json @vanilla L647-666 (True Legend quest + reward, identical @origin/expansion); src/data/rogue_hub.h @vanilla L480-486 (Legend Cave upgrade, identical @origin/expansion); src/rogue_hub.c @vanilla L1316-1320 / @origin/expansion L1316-1320 (cave entrance metatiles); data/maps/Rogue_Interior_SafariCave/scripts.pory @vanilla (identical @origin/expansion); src/rogue_script.c @vanilla L1898-1910 (any-legends check), L1913-1941 (Pokéblock flavor-type check), L2013-2020 (battle enqueue; identical @origin/expansion); src/field_specials.c @vanilla L202-205 (legendary Pokédex selection); include/constants/rogue.h @vanilla L810 (cost = 10 Pokéblocks)"
     },
