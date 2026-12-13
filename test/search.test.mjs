@@ -770,17 +770,23 @@ test('the #31 structured diagram fields are searchable (trimmed-but-rendered tex
   //                          (the entry-flow diagram essence)
   //   "spring"               data/hub.json time-weather-season
   //                          cycles.season.phases (the cycle strip)
-  // "odd badge" is the exception: data/adventure.json
-  // room-honey-tree's description already says "15 on odd badges", so
-  // that hit is prose-sourced, while room-dark-deal and room-lab match
+  //   "hidden-route segments" data/adventure.json room-legendary
+  //                          modes[fast].text (the issue #196 mode chip —
+  //                          after the #196 card rework no description
+  //                          carries the phrase, only the chip does)
+  // "odd badge" is the exception, and after the issue #196 card rework
+  // ALL THREE of its hits are placement-bar-sourced: the room
+  // descriptions no longer spell out the parity weights ("15 on odd
+  // badges"), so room-honey-tree, room-dark-deal and room-lab match
   // ONLY via the structured placement.bars[].l labels — the query still
   // proves the placement bars' conditions made it into the haystack
-  // (2 of the 3 hits).
+  // (3 of the 3 hits).
   const structured = [
     { q: 'gym bosses', id: 'prose-settings-difficulty-scale', page: './config', total: 1 },
     { q: '30 if shiny', id: 'rec-safari-priority-eviction', page: './safari', total: 1 },
     { q: 'mid-run \u2014 releasing', id: 'rec-safari-entry-released', page: './safari', total: 1 },
     { q: 'spring', id: 'prose-hub-time-weather-season', page: './hub', total: 18 },
+    { q: 'hidden-route segments', id: 'rec-adventure-room-legendary', page: './gameplay', total: 1 },
     { q: 'odd badge', id: 'rec-adventure-room-honey-tree', page: './gameplay', total: 3 }
   ];
 

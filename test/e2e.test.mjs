@@ -307,6 +307,19 @@ function scanDataFile(file, data) {
           }
         }
       }
+      // The `modes` chip conditions (issue #196) render as visible chip
+      // text on the gameplay room cards, so every phrase list applies.
+      if (Array.isArray(record.modes)) {
+        for (const entry of record.modes) {
+          const text = lower(entry && entry.text);
+          if (!text) continue;
+          for (const phrase of bannedInProse) {
+            if (text.includes(phrase.toLowerCase())) {
+              hits.push(`data/${file} record ${record.id} field modes contains "${phrase}"`);
+            }
+          }
+        }
+      }
       const description = lower(record.description);
       for (const phrase of bannedInDescriptions) {
         if (description.includes(phrase)) {
@@ -342,9 +355,10 @@ test('adventure.json makes no wrong per-run placement or goal claims (records, m
   // ARRANGE — the room-type/boss records in data/adventure.json
   const adventure = JSON.parse(readFileSync(path.join(root, 'data', 'adventure.json'), 'utf8'));
 
-  // ACT — scan every record's description, source and rendered `placement`
+  // ACT — scan every record's description, source, rendered `placement`
   // strings (the note + bar labels/conds the gameplay placement bars
-  // display), meta.description and every prose block, case-insensitively
+  // display), `modes` chip conditions (issue #196), meta.description and
+  // every prose block, case-insensitively
   const { hits, proseHits } = scanDataFile('adventure.json', adventure);
 
   // ASSERT — the flagged wrong-claim phrases must all be gone (records and prose)

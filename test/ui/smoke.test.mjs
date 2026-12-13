@@ -68,6 +68,26 @@ if (ITEM_RECORDS.length === 0 || ITEM_CATEGORIES.length === 0) throw new Error('
 if (!site.items || !(site.items.pageSize > 0)) throw new Error('data/site.json: no items.pageSize (the items page pages its stream from it)');
 const ITEM_PAGE1_CARDS = Math.min(site.items.pageSize, ITEM_RECORDS.length);
 
+// issue #196: the room-type mode chips — one .mode-chip per `modes` entry
+// on the version-scoped room-type records (data/adventure.json), rendered
+// by the gameplay-local room card renderer (site/js/pages/gameplay.js),
+// and one deep-link anchor per rendered room card (the #rec-adventure-<id>
+// ids the search palette lands on, issue #45).
+const adventure = JSON.parse(readFileSync(path.join(root, 'data', 'adventure.json'), 'utf8'));
+const ADVENTURE_ROOMS = (Array.isArray(adventure.records) ? adventure.records : []).filter(
+  (r) => r.category === 'room-type' && Array.isArray(r.versions) && r.versions.includes(VERSION)
+);
+const ROOM_CARD_ANCHORS = ADVENTURE_ROOMS.filter((r) => typeof r.id === 'string' && r.id).length;
+const ROOM_MODE_CHIPS = ADVENTURE_ROOMS.reduce(
+  (n, r) => n + (Array.isArray(r.modes) ? r.modes.length : 0),
+  0
+);
+if (ROOM_CARD_ANCHORS === 0 || ROOM_MODE_CHIPS === 0) {
+  throw new Error(
+    `data/adventure.json: the issue #196 room-card fixture drifted (${ROOM_CARD_ANCHORS} rooms, ${ROOM_MODE_CHIPS} modes entries for version ${VERSION})`
+  );
+}
+
 let server;
 before(async () => {
   // No Playwright → every test self-skips; skip the dist/ build too so a
@@ -133,6 +153,16 @@ const PAGES = [
         sel: '.placement__bar',
         expected: 28,
         why: 'data/adventure.json: the 17 room-type placement fields hold 28 bars in total — rest stop 100/20/5/1 by count on path, honey tree + dark deal + lab 2 bars each (badge parity), wild den 4 + gap 3 bars (by tier), the other 11 rooms 1 bar each (28 − 17 = 11) (gameplay.js placementBarLine)',
+      },
+      roomModeChips: {
+        sel: '#gp-rooms .grid .mode-chip',
+        expected: ROOM_MODE_CHIPS,
+        why: `data/adventure.json: the version-${VERSION} room-type records carry ${ROOM_MODE_CHIPS} modes entries in total (team hideout classic/fast/gauntlet + nine single-mode rooms) → one .mode-chip per entry in the room grid (gameplay.js roomCard modeChips, issue #196)`,
+      },
+      roomCardAnchors: {
+        sel: '#gp-rooms .grid > article.card[id^="rec-adventure-"]',
+        expected: ROOM_CARD_ANCHORS,
+        why: `every room card keeps its #rec-adventure-<id> deep-link anchor (the search palette's record landing, issue #45 — the #196 gameplay-local renderer preserves the ROGUE.cards contract; ${ROOM_CARD_ANCHORS} room-type records carry an id, all under version ${VERSION})`,
       },
     },
   },
