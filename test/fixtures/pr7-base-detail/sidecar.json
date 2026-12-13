@@ -21,7 +21,7 @@
       "file": "charizard.dex-species.html",
       "hash": "#rec-pokedex-charizard",
       "version": "ex",
-      "bytes": 50004,
+      "bytes": 49998,
       "articleId": "rec-pokedex-charizard",
       "h2": "Charizard",
       "countLine": "1296 entries · page 1 of 54",
@@ -32,7 +32,7 @@
       "file": "pikachu.dex-species.html",
       "hash": "#rec-pokedex-pikachu",
       "version": "ex",
-      "bytes": 41727,
+      "bytes": 41721,
       "articleId": "rec-pokedex-pikachu",
       "h2": "Pikachu",
       "countLine": "1296 entries · page 1 of 54",
@@ -43,7 +43,7 @@
       "file": "turtwig.dex-species.html",
       "hash": "#rec-pokedex-turtwig",
       "version": "ex",
-      "bytes": 32695,
+      "bytes": 32689,
       "articleId": "rec-pokedex-turtwig",
       "h2": "Turtwig",
       "countLine": "1296 entries · page 1 of 54",
@@ -54,7 +54,7 @@
       "file": "bulbasaur-ex.dex-species.html",
       "hash": "#rec-pokedex-bulbasaur",
       "version": "ex",
-      "bytes": 32214,
+      "bytes": 32208,
       "articleId": "rec-pokedex-bulbasaur",
       "h2": "Bulbasaur",
       "countLine": "1296 entries · page 1 of 54",
@@ -65,12 +65,25 @@
       "file": "bulbasaur-vanilla.dex-species.html",
       "hash": "#rec-pokedex-bulbasaur",
       "version": "vanilla",
-      "bytes": 32673,
+      "bytes": 32667,
       "articleId": "rec-pokedex-bulbasaur",
       "h2": "Bulbasaur",
       "countLine": "386 entries · page 1 of 17",
       "stableAcrossBackToBackReads": true,
       "pageErrors": 0
+    }
+  },
+  "amendment": {
+    "at": "2026-12-13T18:37:30.535Z",
+    "by": "issue #197 style-scope PR A (branch fix/197-style-scope)",
+    "why": "The zero-em-dash site policy (test/prose-style.test.mjs, the site/js whole-file layer) required two intentional, reviewed copy changes in site/js/pages/pokedex.js that render OUTSIDE the .dex-nav / .dex-evo subtrees, so (1b) compared them whole and the frozen captures drifted by exactly this delta: (1) the three MATCH_COPY pane notes dropped their em-dash separators; (2) the missing-value sentinel changed from the em-dash glyph to 'n/a' (the task's prefer-replace choice).",
+    "delta": "Surgical amendment, nothing else touched: \"Best of its own types — \" -> \"Best of its own types: \", \"Both types multiply — \" -> \"Both types multiply: \", \"One type only — \" -> \"One type only: \" (pokedex.js MATCH_COPY offNote/defNote/singleNote; the same literals are pinned in test/ui/pokedex-matchups.test.mjs PANE_NOTES), and every remaining em-dash (a missing move-table cell sentinel, old num()/type/effect fallbacks) -> 'n/a'. Each capture's \"bytes\" was re-statted after the amendment. The captures remain the PRE-PR-7 tree otherwise: re-capturing was NOT done (the pre-change code no longer exists; see README.md).",
+    "captures": {
+      "bulbasaur-ex": "2 note(s) + 39 sentinel cell(s)",
+      "bulbasaur-vanilla": "2 note(s) + 55 sentinel cell(s)",
+      "charizard": "2 note(s) + 49 sentinel cell(s)",
+      "pikachu": "2 note(s) + 53 sentinel cell(s)",
+      "turtwig": "2 note(s) + 54 sentinel cell(s)"
     }
   }
 }

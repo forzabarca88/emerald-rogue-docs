@@ -1,5 +1,5 @@
 /*
- * data.js — access to the bundled data files. Loads after version.js.
+ * data.js: access to the bundled data files. Loads after version.js.
  *
  * Exposes: ROGUE.data(id), ROGUE.site().
  */

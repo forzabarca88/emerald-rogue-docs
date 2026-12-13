@@ -4,13 +4,13 @@
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1">
   <title>Items · Emerald Rogue Docs</title>
-  <meta name="description" content="Every item in both editions — consumables, held battle items, balls, training, field, evolution and move items — plus the berry and Pokéblock systems and their Rogue Hub mechanics, with prices, effects and the interactions that are not obvious.">
-  <!-- Open Graph tags are static (DESIGN.md §10: meta tags only, no JS-injected SEO —
+  <meta name="description" content="Every item in both editions: consumables, held battle items, balls, training, field, evolution and move items, plus the berry and Pokéblock systems and their Rogue Hub mechanics, with prices, effects and the interactions that are not obvious.">
+  <!-- Open Graph tags are static (DESIGN.md §10: meta tags only, no JS-injected SEO:
        crawlers without JS must see them). The values mirror data/site.json `pages`
        (title = the JS-on document title main.js sets: page title + site name) and the
        base URL lives once in site.json `site.url`. -->
   <meta property="og:title" content="Items · Emerald Rogue Docs">
-  <meta property="og:description" content="Every item in both editions — consumables, held battle items, balls, training, field, evolution and move items — plus the berry and Pokéblock systems and their Rogue Hub mechanics, with prices, effects and the interactions that are not obvious.">
+  <meta property="og:description" content="Every item in both editions: consumables, held battle items, balls, training, field, evolution and move items, plus the berry and Pokéblock systems and their Rogue Hub mechanics, with prices, effects and the interactions that are not obvious.">
   <meta property="og:url" content="https://forzabarca88.github.io/emerald-rogue-docs/items">
   <link rel="stylesheet" href="./css/tokens.css">
   <link rel="stylesheet" href="./css/base.css">
@@ -27,7 +27,7 @@
          toggle are JS-only controls (they open the search overlay /
          switch the build), so they are deliberately omitted here rather
          than rendered inert. With JS on, js/nav.js replaces this markup
-         wholesale — it stays the single source of the header. -->
+         wholesale: it stays the single source of the header. -->
     <div class="container site-header__inner">
       <a class="site-brand" href="./index">Emerald Rogue Docs</a>
       <nav class="site-nav" aria-label="Primary">
@@ -50,7 +50,7 @@
     <p class="page-fallback">
       The item reference: every consumable, held battle item, ball, training, field,
       evolution and move item in both editions, plus the berry and Pokéblock systems
-      and how the Rogue Hub grows, brews and spends them — with prices, effects and
+      and how the Rogue Hub grows, brews and spends them, with prices, effects and
       the interactions that are not obvious. The item list loads from the site's data
       files; turning JavaScript on in your browser shows the full reference.
     </p>
@@ -73,7 +73,7 @@
   <script src="./js/search.js"></script>
   <!-- Issue #172: the page script (site/js/pages/items.js) renders the
        per-category item sections from the non-lazy data/items.json (already
-       in ./data/bundle.js — the page loads no extra chunk) plus the
+       in ./data/bundle.js: the page loads no extra chunk) plus the
        berry/Pokéblock Rogue Hub mechanics. It loads LAST here, after
        search.js, like every other page script. -->
   <script src="./js/pages/items.js"></script>

@@ -1,8 +1,8 @@
 /*
- * search-index.js — pure, version-aware site-wide search index + query for
+ * search-index.js: pure, version-aware site-wide search index + query for
  * the search palette (issue #23). Loads after data.js + render.js (it uses
  * ROGUE.data/ROGUE.site and ROGUE.resolvePlaceholders) and before the page
- * scripts; the overlay UI that consumes this lands later. No DOM access —
+ * scripts; the overlay UI that consumes this lands later. No DOM access:
  * the whole module is testable in a vm sandbox with the real data/*.json.
  *
  * Exposes:
@@ -10,7 +10,7 @@
  *   ROGUE.searchQuery(entries, query, activeVersion) →
  *     { results: Array<Result>, total: number }
  *       results  the ranked list capped at search.maxResults
- *       total    the TOTAL number of matches found, before the cap —
+ *       total    the TOTAL number of matches found, before the cap:
  *                results.length when the cap does not bind; the overlay
  *                uses it to signpost truncation ("30 of 135" vs "30 of 30")
  *
@@ -22,29 +22,29 @@
  *     titleLower  lowercased title
  *     text        the lowercased search haystack; ALWAYS starts with
  *                 titleLower, so a title match is also a body match
- *     textCase    the SAME haystack with its original casing — a 1:1
+ *     textCase    the SAME haystack with its original casing: a 1:1
  *                 per-code-unit parallel of `text` (sanityCheck asserts
  *                 textCase.toLowerCase() === text), so matchIndex/matchEnd
  *                 (computed against the folded lowercased text) slice it
  *                 identically; the palette slices snippets from it
  *     page        relative page link in the site's CLEAN form ('./quests',
- *                 issue #175 D-A), written by ROGUE.pageHref — every caller
+ *                 issue #175 D-A), written by ROGUE.pageHref: every caller
  *                 passes the bare page id (data/site.json nav), so the form
  *                 has ONE owner and cannot drift per table
  *     anchor      the deep-link target: the per-card DOM id
  *                 ('#rec-<file>-<recordId>') for record entries (issue
  *                 #45), the section/block id for prose entries, or ''
  *                 (page top)
- *     section     record entries only — the containing section's anchor,
+ *     section     record entries only: the containing section's anchor,
  *                 the same-page scroll fallback when the card element is
  *                 absent (search.js navigate); absent for prose/page
  *                 entries and for the one cardless record
- *     versions    entry's version availability, e.g. ['vanilla','ex'] —
+ *     versions    entry's version availability, e.g. ['vanilla','ex']:
  *                 used to scope results at QUERY time, not index time
- *     foldedText  `text` NFD-folded (combining marks stripped) — precomputed
+ *     foldedText  `text` NFD-folded (combining marks stripped): precomputed
  *                 ONCE at build for the query (the fuzzy tier's unit, issue
  *                 #46); matching stays accent-insensitive
- *     foldMap     foldAccents' index map for foldedText — maps a folded
+ *     foldMap     foldAccents' index map for foldedText: maps a folded
  *                 offset back to the un-folded text (identity for the
  *                 current precomposed data)
  *     titleFolded titleLower NFD-folded (the tier 0/1 exact tests)
@@ -54,27 +54,27 @@
  *                 foldedText (the fuzzy tier's matchIndex source)
  *     editions    split records ONLY (quest `differences` object sides, the
  *                 pokedex `vanilla` overlay, settings `optionsByVersion`):
- *                 { vanilla: Ed, ex: Ed } — one edition-scoped haystack per
+ *                 { vanilla: Ed, ex: Ed }: one edition-scoped haystack per
  *                 build, Ed having the same { text, textCase, foldedText,
  *                 foldMap, tokens, tokenPos } shape as the entry (the
  *                 active build's field values, no other-edition text). The
  *                 entry's own text stays the UNION (issue #50 coverage);
  *                 searchQuery re-scopes the RESULT's text/textCase/span to
- *                 the active edition's Ed (issue #151 — see the snippet
+ *                 the active edition's Ed (issue #151: see the snippet
  *                 policy below) and labels other-edition-only matches
  *                 result.crossVersion
  *
- * Entry sources — one entry each: every data/site.json nav page (title +
- * description, anchor ''), data/site.json's own home-page content — the
+ * Entry sources: one entry each: every data/site.json nav page (title +
+ * description, anchor ''), data/site.json's own home-page content: the
  * `hero` block (eyebrow, title, subtitle, the stat value+label pairs)
- * and every `prose` block (heading + text; issue #50) — every `prose`
+ * and every `prose` block (heading + text; issue #50): every `prose`
  * block of the 16 content data files (heading + text + the structured
  * diagram fields), and every record of the 16 content files (name +
  * description + the per-version variant fields + the data-specific chip
  * text the rendering page emits + the structured diagram fields + both
  * string-form `differences` notes). The pokedex file is a LAZY chunk
  * (meta.lazy): pages that don't load dist/data/pokedex.js throw from
- * ROGUE.data('pokedex') and the file is skipped with a warn — the index
+ * ROGUE.data('pokedex') and the file is skipped with a warn: the index
  * there simply has no pokedex entries (the pokedex page's palette is the
  * only one that indexes its ~1025 species). Array order: nav pages in site.json
  * nav order, then site.json's hero + prose blocks, then per content file
@@ -83,14 +83,14 @@
  * own DOM id when the page renders it via ROGUE.proseSections, else at
  * the containing section's id. Three blocks (hub what-the-hub-is /
  * hub-in-the-loop, safari entry-criteria) are ALSO rendered on the
- * gameplay page — they get one entry per page (duplicate entries on
+ * gameplay page: they get one entry per page (duplicate entries on
  * different pages are allowed; duplicate identical entries are not).
  *
- * Version strategy — the index is built ONCE, version-INDEPENDENT:
+ * Version strategy: the index is built ONCE, version-INDEPENDENT:
  *   - Where a record's content differs per build, the haystack is the
  *     UNION of both variants: quest `differences` object sides contribute
  *     every overridable field for BOTH sides (broader than the renderer's
- *     5-key scope — see variantValues below), and the six FAIRY-swap
+ *     5-key scope: see variantValues below), and the six FAIRY-swap
  *     routes additionally contribute the Vanilla wild types parsed out of
  *     `differences.vanilla` the same way routes.js effectiveTypes() does,
  *     so Vanilla type names are searchable under EX and vice versa.
@@ -101,7 +101,7 @@
  *     tests lock its parity against ROGUE.effective for both versions.
  *     String-side notes likewise contribute BOTH sides to the union,
  *     while each edition haystack carries only its OWN note
- *     (stringDiffNotes) — a note IS that build's wording — and the
+ *     (stringDiffNotes): a note IS that build's wording, and the
  *     FAIRY-swap routes additionally swap their wild types per edition
  *     (the vanilla edition carries the parsed vanilla types, mirroring
  *     routes.js's effectiveTypes; the top-level `type` is the EX
@@ -109,18 +109,18 @@
  *   - The entry's `versions` array (straight from the record) scopes
  *     results at query time, so EX-only quests never surface under
  *     Vanilla.
- *   - Tradeoff: nothing per-version exists that the union can't express —
+ *   - Tradeoff: nothing per-version exists that the union can't express:
  *     every per-build difference lives in an explicit field (structured
  *     `differences`, `optionsByVersion`, the routes "Wild types:" note).
  *     The structured diagram fields (see structuredText below) render
- *     identically in both builds — the one per-version structured value
+ *     identically in both builds: the one per-version structured value
  *     (the Grace `stack.caps` 90/150) is numeric and skipped by the
  *     strings-only rule. The only version-dependent rendered text outside
  *     the union is auto-generated page chrome (e.g. "19 on/off switches
  *     in EX"), which is not record content and is deliberately not
  *     indexed.
  *   - Snippets (issue #151): the union makes a shared record match on
- *     either build's wording — that coverage stays (issue #50) — but the
+ *     either build's wording (that coverage stays, issue #50), but the
  *     RESULT shown to the reader is edition-scoped: searchQuery re-scopes
  *     the result's text/textCase/matchIndex/matchEnd to the ACTIVE build's
  *     haystack (entry.editions[activeVersion]) whenever the entry carries
@@ -130,14 +130,14 @@
  *     build's text is never labeled, and its snippet carries none of the
  *     other build's wording. (The one unlabelable edge: a multi-word match
  *     that exists only at the seam between the union's two edition
- *     segments — neither edition text contains it — keeps the union
+ *     segments (neither edition text contains it) keeps the union
  *     snippet without a label.) Snippets are sliced from `textCase`
  *     (original casing) at the matchIndex/matchEnd computed against the
- *     folded lowercased `text` — the two strings are 1:1 aligned per code
- *     unit — inside the selected haystack.
+ *     folded lowercased `text`: the two strings are 1:1 aligned per code
+ *     unit, inside the selected haystack.
  *
  * Deep-link granularity (issue #45): record entries anchor at the
- * per-card DOM id 'rec-<fileId>-<recordId>' — the id every page renderer
+ * per-card DOM id 'rec-<fileId>-<recordId>': the id every page renderer
  * emits on its record cards (ROGUE.recId in render.js is the single
  * source of the scheme). The id is derived from the record's identity,
  * so it is VERSION-INDEPENDENT: a Vanilla/EX re-render emits the same
@@ -145,14 +145,14 @@
  * is simply not rendered under the other (its id never appears in the
  * DOM, and query-time version scoping keeps the entry out of the
  * results there). Prose entries keep their section anchors (section-level
- * deep links). The one record with no card of its own — the campaigns
+ * deep links). The one record with no card of its own: the campaigns
  * trigger (its description is parsed into the config easter-egg phrase
- * table) — keeps the section anchor (#config-campaigns). The card's
+ * table): keeps the section anchor (#config-campaigns). The card's
  * containing section rides along as the entry's `section` field: search.js
  * uses it as the same-page fallback when the card element is absent (a
  * re-render race, or the card hidden by an on-page filter). Quests used
  * to anchor at their display-group section (a quest whose group differs
- * per build — The Final Run. — at the whole log, #quest-log); the
+ * per build: The Final Run. at the whole log, #quest-log); the
  * card-level id supersedes that: the card renders in the active
  * version's group under either build and keeps the same id in both.
  *
@@ -162,7 +162,7 @@
  * lowercased (the display casing lives in the 1:1 `textCase` parallel),
  * and folding is per-code-unit with an index map, so `matchIndex`/
  * `matchEnd` always bound a span of the un-folded `text`/`textCase`
- * (identity for the current precomposed data) — the palette slices
+ * (identity for the current precomposed data): the palette slices
  * `textCase` at that span for the original-cased snippet + highlight.
  *
  * Ranking is 4-tier, and every tier keeps the stable index order:
@@ -176,12 +176,12 @@
  *           fuzzy-only matches (tier 0 < 1 < 2 < 3); a result carries
  *           `fuzzy: true` on tier 3 and `fuzzy: false` on tiers 0–2.
  *
- * Fuzzy-layer rules (issue #46) — all deterministic, pure JS:
+ * Fuzzy-layer rules (issue #46): all deterministic, pure JS:
  *   - FOLD FIRST, then distance: both sides are NFD-folded + lowercased
  *     before Levenshtein, so the layer is accent-insensitive ("Pokémonn"
  *     folds to "pokemonn", one deletion from "pokemon").
  *   - TOKEN level: a query token (a run of [a-z0-9] in the folded query)
- *     matches a WHOLE text token at distance exactly 1 — one deletion,
+ *     matches a WHOLE text token at distance exactly 1: one deletion,
  *     insertion, substitution or transposition. The whole-query substring
  *     always wins: an entry the full query matches exactly never falls
  *     into tier 3, so a typo query surfaces the entries carrying the real
@@ -189,7 +189,7 @@
  *   - UNKNOWN-WORD GUARD: a query token only contributes tier-3 matches
  *     when it appears NOWHERE as a whole token in the index. A word the
  *     site actually contains ("mega", "spring", "badge", …) is an exact
- *     word — counting its distance-1 neighbours would flood the results
+ *     word: counting its distance-1 neighbours would flood the results
  *     ("mega" would pull in the "meta" entries, "spring" the "string"
  *     ones, "mega evolution" would match 17 entries instead of the 4
  *     that contain the phrase). Fuzzy is a rescue for misspelled words,
@@ -197,16 +197,16 @@
  *     (the index is built once, like everything else here); query-time
  *     version scoping still applies to the tier-3 results it produces.
  *   - MULTI-TOKEN QUERIES: a query matches if AT LEAST ONE of its tokens
- *     matches — exact substring on the full query (tiers 0–2) or an
+ *     matches: exact substring on the full query (tiers 0–2) or an
  *     unknown token at distance 1 (tier 3); all tokens are NOT required.
  *     In practice tier 3 fires only when the query carries at least one
  *     unknown token, so a clean multi-token phrase ("mega evolution")
  *     stays exact-only.
  *   - SNIPPET/HIGHLIGHT: a fuzzy match has no contiguous matched
  *     substring. The result's matchIndex/matchEnd point at the FOLDED
- *     best-aligned token occurrence in the text — the candidate token
+ *     best-aligned token occurrence in the text: the candidate token
  *     with the EARLIEST first occurrence in the folded text (all
- *     candidates are at distance exactly 1, so earliest wins) — so the
+ *     candidates are at distance exactly 1, so earliest wins), so the
  *     palette's snippet still centres on it. The `fuzzy` flag tells the
  *     palette NOT to wrap that span in a <mark>: only exact-substring
  *     rows are highlighted (search.js snippet()).
@@ -214,21 +214,21 @@
  *     tier-ordered list.
  *
  * Performance: every entry's foldedText/foldMap/titleFolded/tokens/
- * tokenPos are precomputed ONCE at index build time (makeEntry) — never
+ * tokenPos are precomputed ONCE at index build time (makeEntry): never
  * per query. Per query the work is: fold the query once, one linear pass
  * over all entries' token lists to build the presence set (≈ the index's
  * total token count), ≤ ~1100 candidate-variant lookups per unknown query
- * token, then one candidate scan per entry's token list — linear in the
- * index size, no entries×tokens×tokens blowup (the full index — all 16
- * files incl. the ~1025 pokedex records and the ~672 item records — is
+ * token, then one candidate scan per entry's token list: linear in the
+ * index size, no entries×tokens×tokens blowup (the full index: all 16
+ * files incl. the ~1025 pokedex records and the ~672 item records: is
  * ~2300 entries, and the pokedex page is the only one that ever loads
  * that many).
  *
- * Config: data/site.json `search` block — searchQuery caps the returned
+ * Config: data/site.json `search` block: searchQuery caps the returned
  * list at `search.maxResults` (and reports the pre-cap `total`);
  * placeholder/hint/shortcut/moreResults are read by the overlay UI (B4),
  * not this module. The FALLBACK_MAX_RESULTS constant below is
- * only consulted when the block is missing/invalid (defensive — the
+ * only consulted when the block is missing/invalid (defensive: the
  * config is the source of truth, like version.js's 'ex' fallback).
  */
 (function () {
@@ -263,7 +263,7 @@
   var FALLBACK_MAX_RESULTS = 30;
 
   /* ------------------------------------------------------------------ *
-   * Small value guards — ROGUE.effective returns fields RAW (absent
+   * Small value guards: ROGUE.effective returns fields RAW (absent
    * fields are absent; requirements/rewards may be absent, description/
    * trigger can be absent, flags/rewards are arrays).
    * ------------------------------------------------------------------ */
@@ -299,12 +299,12 @@
   /**
    * The union of BOTH per-version variants of one record field: the
    * top-level (EX base) value plus the value held in each side of a
-   * structured `differences` object (object sides only — string-side
+   * structured `differences` object (object sides only: string-side
    * notes are handled by stringDiffNotes). Records whose `differences`
    * sides are plain strings (charms, routes, hub, …) yield the
    * top-level value only. This is ROGUE.effective's "top-level +
    * structured overrides" resolution for an explicit side instead of the
-   * active version — the index is built once, version-independent.
+   * active version: the index is built once, version-independent.
    */
   function variantValues(record, key) {
     var parts = toParts(record ? record[key] : undefined);
@@ -322,7 +322,7 @@
 
   /**
    * One field value SCOPED to a single edition (issue #151): the record's
-   * `differences` object side for that edition (object sides only —
+   * `differences` object side for that edition (object sides only:
    * string-side notes are that build's own wording and are handled by
    * stringDiffNotes), falling back to the top-level (EX base) value when
    * the side does not override the key. edition null/absent → the UNION
@@ -341,9 +341,9 @@
   }
 
   /** String-form `differences` notes (the "Differs in …" card text).
-   *  edition null/absent: BOTH notes (the union — the other side's
+   *  edition null/absent: BOTH notes (the union: the other side's
    *  wording is searchably included, the issue-#50 coverage). edition
-   *  set: only that build's own note — a note IS that build's wording,
+   *  set: only that build's own note: a note IS that build's wording,
    *  so the other build's note must stay out of this edition's haystack
    *  (issue #151). */
   function stringDiffNotes(record, edition) {
@@ -383,41 +383,41 @@
   }
 
   /* ------------------------------------------------------------------ *
-   * Structured diagram fields (issue #31) — the CLOSED allow-list of
+   * Structured diagram fields (issue #31): the CLOSED allow-list of
    * structured fields whose strings the pages render as visible
    * captions/diagram text (the #31 batch trimmed the prose they
    * replaced), so the palette indexes them like that prose. Everything
    * else on a record is deliberately NOT walked: ids, versions, source
    * citations and bare numbers/booleans (weights, odds, stage indexes)
-   * are data, not user text — where a number IS the visible label it
+   * are data, not user text: where a number IS the visible label it
    * arrives inside a string (the placement bar's "odd badge" condition,
    * the routes "−20"/"65%" cells). Version-neutral: each field renders
    * identically in both builds (the Grace per-version `stack.caps` are
-   * numbers — skipped).
+   * numbers: skipped).
    *
    * Prose-block fields (PROSE_STRUCTURED):
-   *   ladder    settings difficulty-scale — tier labels + weather caption
-   *   steps     game-modes rule-application — the numbered rule steps
-   *   cycles    hub time-weather-season — the day/season phase names
-   *   roll      routes calm-average-tough — the phase labels
-   *   values    routes calm-average-tough — row labels + the per-sub-type
-   *             cells (string cells: "5", "−20", "65%", "—"…)
-   *   terrains  routes type-taxonomy — the terrain names
-   *   list      prose fact lists — plain string items (the charms
+   *   ladder    settings difficulty-scale: tier labels + weather caption
+   *   steps     game-modes rule-application: the numbered rule steps
+   *   cycles    hub time-weather-season: the day/season phase names
+   *   roll      routes calm-average-tough: the phase labels
+   *   values    routes calm-average-tough: row labels + the per-sub-type
+   *             cells (string cells: "5", "−20", "65%"…)
+   *   terrains  routes type-taxonomy: the terrain names
+   *   list      prose fact lists: plain string items (the charms
    *             where-they-come-from sources; the pokedex four-block
-   *             rewrite, issue #84 — the pokedex page renders them as
+   *             rewrite, issue #84: the pokedex page renders them as
    *             .dex-facts lists; the contract .chip is nowrap)
-   * Record fields (RECORD_STRUCTURED — the safari `legends-cave` record's
+   * Record fields (RECORD_STRUCTURED: the safari `legends-cave` record's
    * `steps` is already indexed by the safari extractor, so `steps` is
    * prose-only here):
-   *   short     safari entry-criterion — the one-line flow essence
-   *   score     safari priority-eviction — term labels, result, note
-   *   eviction  safari priority-eviction — the numbered steps
-   *   placement adventure room-type — condition note + bar labels/conds
-   *   modes     adventure room-type — the per-mode condition chips (issue
+   *   short     safari entry-criterion: the one-line flow essence
+   *   score     safari priority-eviction: term labels, result, note
+   *   eviction  safari priority-eviction: the numbered steps
+   *   placement adventure room-type: condition note + bar labels/conds
+   *   modes     adventure room-type: the per-mode condition chips (issue
    *             #196: mode id + condition text, rendered by the gameplay
    *             room cards' .mode-chip row)
-   *   stack     charms — the unit (per/cap/caps are numbers)
+   *   stack     charms: the unit (per/cap/caps are numbers)
    * ------------------------------------------------------------------ */
 
   /** Prose-block allow-list, in the order the parts are folded in. */
@@ -428,7 +428,7 @@
 
   /**
    * The user-visible string parts of ONE allow-listed structured field
-   * (shape per the comment above). Strings only — bare numbers/booleans
+   * (shape per the comment above). Strings only: bare numbers/booleans
    * are data values and stay out of the haystack.
    */
   function structuredFieldParts(field, value) {
@@ -495,7 +495,7 @@
       return typeof value === 'object' && !Array.isArray(value) ? toParts(value.unit) : [];
     }
     if (field === 'modes') {
-      // issue #196 — the room cards' mode chips: each entry's mode id +
+      // issue #196: the room cards' mode chips: each entry's mode id +
       // condition text (the chip's visible strings)
       if (!Array.isArray(value)) return [];
       var parts7 = [];
@@ -505,13 +505,13 @@
       }
       return parts7;
     }
-    // 'steps', 'terrains', 'list', 'short', 'eviction' — plain string (array) fields
+    // 'steps', 'terrains', 'list', 'short', 'eviction': plain string (array) fields
     return toParts(value);
   }
 
   /**
    * Every allow-listed structured field of one prose block / record, in
-   * the list's order (absent fields skipped) — the user-visible diagram
+   * the list's order (absent fields skipped): the user-visible diagram
    * text folded into the haystack (see the allow-list comment above).
    */
   function structuredText(holder, fields) {
@@ -532,7 +532,7 @@
    * Prose block targets. `anchor` = one section for every block; `map`
    * = per-block overrides; `self` = the block keeps its own DOM id (the
    * page renders it via ROGUE.proseSections). Unmapped blocks fall back
-   * to '' (page top) — every current data block is mapped.
+   * to '' (page top): every current data block is mapped.
    */
   var PROSE_TARGETS = {
     adventure: {
@@ -550,13 +550,13 @@
       map: { 'wander-mons': '#hub-wander', 'time-weather-season': '#hub-time', 'hub-in-the-loop': '#hub-loop' }
     },
     // the items page renders every prose block via its page-local
-    // proseBlockHtml (pages/items.js) — each block keeps its own DOM id
+    // proseBlockHtml (pages/items.js): each block keeps its own DOM id
     // (intro, berry-field, berry-treats, berry-pokeblocks, berry-potions,
     // pokeblock-anatomy, and one per non-berry category)
     items: { page: 'items', self: true },
     quests: { page: 'quests', self: true, map: { 'display-groups': '#quest-log' } },
     // the pokedex page renders its five prose blocks via the page-local
-    // proseBlockHtml (pages/pokedex.js) — each block keeps its own DOM id
+    // proseBlockHtml (pages/pokedex.js): each block keeps its own DOM id
     // (the-dex, reading-entries, moves, sprite-provenance, viability)
     pokedex: { page: 'pokedex', self: true },
     routes: {
@@ -585,7 +585,7 @@
   };
 
   /**
-   * Prose blocks ALSO rendered (via ROGUE.proseById) on a second page —
+   * Prose blocks ALSO rendered (via ROGUE.proseById) on a second page:
    * each gets one extra entry so the deep link works from that page.
    */
   var PROSE_CROSS_PAGES = {
@@ -608,10 +608,10 @@
 
   /**
    * The page + deep-link anchor a record's card renders into.
-   * `anchor` is the per-card DOM id (ROGUE.recId — issue #45), stable
+   * `anchor` is the per-card DOM id (ROGUE.recId: issue #45), stable
    * across Vanilla/EX re-renders; `section` is the containing section's
    * anchor (the same-page scroll fallback when the card element is
-   * absent — search.js). The one cardless record (the campaigns trigger)
+   * absent: search.js). The one cardless record (the campaigns trigger)
    * anchors at its section instead.
    */
   function recordTarget(fileId, record) {
@@ -621,7 +621,7 @@
         return { page: 'gameplay', anchor: card, section: record.category === 'boss' ? '#gp-boss' : '#gp-rooms' };
       case 'campaigns':
         // config.js owns the trigger record (the easter-egg phrase table
-        // is parsed out of its description) — it has no card of its own,
+        // is parsed out of its description): it has no card of its own,
         // so the section owns the deep link; the modes render as cards
         // on mechanics.
         if (record.id === 'campaign-trigger') return { page: 'config', anchor: '#config-campaigns' };
@@ -641,7 +641,7 @@
         return { page: 'hub', anchor: card };
       case 'items':
         // the card renders in the record's category section (the page is
-        // paged — search.js re-pages through ROGUE.itemsNavigate when the
+        // paged: search.js re-pages through ROGUE.itemsNavigate when the
         // card is not on the current page); the section anchor is the
         // same-page fallback for a record the active version excludes
         return { page: 'items', anchor: card, section: '#items-' + record.category };
@@ -676,7 +676,7 @@
   }
 
   /* ------------------------------------------------------------------ *
-   * Record haystack extras — the data-specific chip/field text each
+   * Record haystack extras: the data-specific chip/field text each
    * rendering page emits (name + description + both string diff notes
    * are added centrally by recordParts).
    * ------------------------------------------------------------------ */
@@ -726,28 +726,28 @@
       return parts;
     },
 
-    // the pokedex record's haystack — the SAME field union pokedex.js's
+    // the pokedex record's haystack: the SAME field union pokedex.js's
     // on-page filter uses (ROGUE.pokedexSearchText below wraps this via
     // recordParts): name (added centrally), dex number, category, region,
     // description and ALL MOVE NAMES across BOTH per-version variants
     // (top level = EX, plus the vanilla overlay's differing fields), the
     // FORM DISPLAY NAMES (issue #85's structured form objects contribute
-    // names only — their per-form types/stats/abilities/descriptions stay
+    // names only: their per-form types/stats/abilities/descriptions stay
     // out of the haystack), the dex-variant names ("all" keeps the
-    // shorthand word), the ride moves and the notes. Strings only — the
+    // shorthand word), the ride moves and the notes. Strings only: the
     // bare stat numbers, the catch rate and the EXP are data, not user
     // text (the module's rule).
     pokedex: function (r, edition) {
       return pokedexParts(r, edition);
     },
 
-    // the item record's haystack — the SAME field union items.js writes
+    // the item record's haystack: the SAME field union items.js writes
     // into each card's data-search via ROGUE.itemsSearchText below (name
     // is added centrally by recordParts): the one-line effect, the price
-    // wording (ROGUE.yen — only when the price is > 0, the cards render
+    // wording (ROGUE.yen: only when the price is > 0, the cards render
     // it only then) and every interaction's `with` name + effect in
     // data order. Nothing the card does not display. The string-form
-    // per-build `differences` notes ride on centrally (recordParts) —
+    // per-build `differences` notes ride on centrally (recordParts):
     // the cards render them via ROGUE.diffNote, the edition-scoped
     // haystacks carry only the active build's note (issue #151).
     items: function (r) {
@@ -767,7 +767,7 @@
       // name is added centrally; everything else is the UNION of both
       // per-version variants (broader than the renderer's 5-key scope)
       // when edition is null, or the single edition's own values when it
-      // is set (issue #151 — the edition haystacks carry no other-
+      // is set (issue #151: the edition haystacks carry no other-
       // edition text).
       var parts = fieldValues(r, 'description', edition);
       parts = parts.concat(toParts(r.flags));
@@ -804,7 +804,7 @@
       // Wild types, edition-scoped (the top-level `type` is the EX
       // wording): the union carries the EX types + the parsed Vanilla
       // variant (the 6 FAIRY-swap routes); the ex edition carries the EX
-      // types; the vanilla edition carries the parsed vanilla types —
+      // types; the vanilla edition carries the parsed vanilla types:
       // mirroring routes.js's effectiveTypes, which is what the card
       // displays per build (issue #151: the other build's types stay
       // out of this edition's haystack)
@@ -838,7 +838,7 @@
         parts = parts.concat(toParts(r.menu), toParts(r.code));
         // option lists: top-level, or BOTH per-version variants (the
         // Pokédex slider is 7 options in Vanilla vs 37 in EX) in the
-        // union — or the single edition's own list when scoped (issue
+        // union, or the single edition's own list when scoped (issue
         // #151)
         var options = [];
         if (r.optionsByVersion && typeof r.optionsByVersion === 'object' && !Array.isArray(r.optionsByVersion)) {
@@ -883,22 +883,22 @@
   };
 
   /**
-   * The pokedex record's haystack parts — one string per user-visible
+   * The pokedex record's haystack parts: one string per user-visible
    * field, BOTH per-version variants unioned (top-level = EX, the vanilla
    * overlay's differing fields on top; mirrors the on-page reader), in
    * the order the local pokedex.js filter used before Step 7 promoted
    * this to the shared ROGUE.pokedexSearchText. The species name itself
    * is added centrally by recordParts (the canonical `name`), and its
-   * `gameName` — the actual in-game spelling of a name-mangled species
-   * (issue #149, e.g. "Dudunsprce" for Dudunsparce) — is repeated here,
+   * `gameName`: the actual in-game spelling of a name-mangled species
+   * (issue #149, e.g. "Dudunsprce" for Dudunsparce): is repeated here,
    * right after the name, so the menu's own truncated spelling still
    * finds the species; only the overlay's DIFFERING vanilla name is
    * repeated again at the end of the union. When `edition` is set
-   * (issue #151) the parts are the single build's own values — the
+   * (issue #151) the parts are the single build's own values: the
    * vanilla overlay's overriding fields for the vanilla edition, the
-   * top level otherwise — and the edition's own name spelling closes
+   * top level otherwise, and the edition's own name spelling closes
    * the list instead of the overlay block. `forms` is the structured object list
-   * (issue #85) and contributes the form display NAMES only — the
+   * (issue #85) and contributes the form display NAMES only: the
    * per-form types/stats/abilities/descriptions stay out of the haystack.
    * Strings only: a field value that is not a string (a bare number, a
    * null) contributes nothing.
@@ -922,7 +922,7 @@
       }
     };
     // the structured form objects (issue #85): the display NAME per form,
-    // in the same position the old string[] forms occupied — the per-form
+    // in the same position the old string[] forms occupied: the per-form
     // types/stats/abilities/descriptions deliberately stay out of the
     // haystack (the pinned search counts depend on the names-only union)
     var pushForms = function (v) {
@@ -944,7 +944,7 @@
       pushList(m.tm);
       pushList(m.tutor);
     };
-    // issue #149 — the in-game spelling (a mangled name's alias, present
+    // issue #149: the in-game spelling (a mangled name's alias, present
     // only when it diverges from the canonical name recordParts added)
     push(r.gameName);
     push(String(r.dexNum));
@@ -959,7 +959,7 @@
     pushMoves(get('moves'));
     if (edition === 'vanilla') {
       // the vanilla build's own name spelling (the scoped form of the
-      // union's closing overlay block — no EX values in this haystack)
+      // union's closing overlay block: no EX values in this haystack)
       push(get('name'));
     } else {
       var v = r.vanilla;
@@ -989,7 +989,7 @@
 
   /**
    * True when a record's haystack differs per build (issue #151): any of
-   * the data shapes carrying per-edition values — a `differences` side
+   * the data shapes carrying per-edition values: a `differences` side
    * that is an OBJECT (overriding fields) or a STRING (that build's own
    * variant note), the pokedex `vanilla` overlay, or settings
    * `optionsByVersion`.
@@ -1010,7 +1010,7 @@
   }
 
   /**
-   * The two edition-scoped haystacks of a split record (issue #151) —
+   * The two edition-scoped haystacks of a split record (issue #151):
    * the same precomputed shape as an entry's own fields, each carrying
    * ONLY that build's field values (placeholder-resolved once). Used by
    * searchQuery to re-scope a result's text/textCase/span to the active
@@ -1040,10 +1040,10 @@
    * A quest record's search haystack, placeholder-resolved and lowercased.
    * `edition` null/absent: the field UNION the palette indexes (name +
    * description, trigger, requirements and rewards across BOTH per-version
-   * variants + flags + the display group(s) as rendered group headings) —
+   * variants + flags + the display group(s) as rendered group headings):
    * the palette's quest entry `text` IS this string (issue #50: a query
    * findable in one surface is findable in the other). `edition` set:
-   * that build's own field values only (issue #151) — the Quests page
+   * that build's own field values only (issue #151): the Quests page
    * writes ROGUE.questSearchText(record, ROGUE.version) into each card's
    * data-search, so a card's haystack carries the same wording the card
    * displays, and no other-edition reward text.
@@ -1056,8 +1056,8 @@
    * A pokedex record's search haystack, lowercased. `edition`
    * null/absent: the SAME field union the palette indexes (name, dex
    * number, category, region, description, both variants' types, all move
-   * names, form display names, variant names, ride, notes — strings only,
-   * bare stat numbers out) — the palette's pokedex entry `text` and the
+   * names, form display names, variant names, ride, notes: strings only,
+   * bare stat numbers out): the palette's pokedex entry `text` and the
    * Pokedex page's on-page filter are BOTH this string (the issue-#50
    * on-page/palette parity for the dex), version-independent by design.
    * `edition` set (issue #151): that build's own fields only.
@@ -1067,7 +1067,7 @@
   };
 
   /**
-   * ¥ with thousands separators ("¥2,500") — the single source of the
+   * ¥ with thousands separators ("¥2,500"): the single source of the
    * price wording, used both for the on-page price display (items.js
    * itemCard) and for the item haystack's price part, so the two can
    * never drift apart. The data's convention: the price renders only
@@ -1078,16 +1078,16 @@
   };
 
   /**
-   * An item record's search haystack, lowercased — BYTE-IDENTICAL to the
+   * An item record's search haystack, lowercased: BYTE-IDENTICAL to the
    * string items.js writes into each card's data-search (the issue-#50
    * on-page/palette parity for items): the record's name, then the
    * one-line effect, then the price as ¥<thousands> when the price is
-   * > 0 (ROGUE.yen — the same formatter the card displays), then each
+   * > 0 (ROGUE.yen: the same formatter the card displays), then each
    * interaction's `with` name + effect in data order, then the
    * string-form `differences` notes (both in the union; the edition's
-   * own when scoped — the cards render them via ROGUE.diffNote).
+   * own when scoped: the cards render them via ROGUE.diffNote).
    * `edition` null/absent: the palette's entry text; `edition` set:
-   * that build's own note only (issue #151 — a per-build berry note
+   * that build's own note only (issue #151: a per-build berry note
    * matched from the other build is labeled "Match in …").
    */
   ROGUE.itemsSearchText = function (record, edition) {
@@ -1107,7 +1107,7 @@
   }
 
   /**
-   * The whole tokens of a folded lowercased string — runs of [a-z0-9] —
+   * The whole tokens of a folded lowercased string (runs of [a-z0-9])
    * in first-occurrence order, each with its first-occurrence index in
    * the string. The fuzzy tier's unit (issue #46); used both at build
    * time (the entry's tokens/tokenPos) and defensively per query for
@@ -1132,15 +1132,15 @@
 
   /**
    * Build one Entry; `textParts` are joined and placeholder-resolved
-   * ONCE — `text` keeps the result lowercased (matching), `textCase`
+   * ONCE: `text` keeps the result lowercased (matching), `textCase`
    * keeps the original casing (the 1:1 parallel the palette slices
    * its snippets from). `text` may be precomputed (the quest entries
    * pass ROGUE.questSearchText so the on-page filter shares the exact
-   * same lowercased haystack — issue #50). `section` (record entries
-   * only) is the containing section's anchor — the same-page scroll
+   * same lowercased haystack: issue #50). `section` (record entries
+   * only) is the containing section's anchor: the same-page scroll
    * fallback when the card element is absent (issue #45). The
    * fuzzy-tier fields (foldedText, foldMap, titleFolded, tokens,
-   * tokenPos) are precomputed HERE, once — the query never re-folds a
+   * tokenPos) are precomputed HERE, once: the query never re-folds a
    * built entry (issue #46, see the header contract).
    */
   function makeEntry(id, title, textParts, page, anchor, versions, text, section) {
@@ -1182,7 +1182,7 @@
   /**
    * A prose block's haystack parts: heading + text, plus the optional
    * `trailing` paragraph some blocks carry (charms where-they-come-from)
-   * and the allow-listed structured fields (PROSE_STRUCTURED — `list`
+   * and the allow-listed structured fields (PROSE_STRUCTURED: `list`
    * fact lists fold in there, issue #84) so list-form content stays as
    * searchable as the prose it replaced.
    */
@@ -1194,7 +1194,7 @@
   }
 
   /**
-   * Build the full site search index (version-independent — see the
+   * Build the full site search index (version-independent: see the
    * header doc). Every nav page, data/site.json's own hero + prose
    * blocks, and every prose block and record of the 16 content data
    * files gets one entry (three prose blocks also render on the gameplay
@@ -1205,25 +1205,25 @@
     var site = safeSite();
     var pages = site.pages && typeof site.pages === 'object' ? site.pages : {};
 
-    /* 1 — the nav pages (derived from site.json, not assumed). */
+    /* 1: the nav pages (derived from site.json, not assumed). */
     var nav = arr(site.nav);
-    /* The home page id — data/site.json nav[0], DERIVED per build, so it is
+    /* The home page id: data/site.json nav[0], DERIVED per build, so it is
      * the SAME expression nav.js builds the header brand's href from: one
      * source of truth for "home", and the hero + the site.json `prose`
      * entries below (content with no per-page target of its own) can never
      * point somewhere other than where the brand points. A literal 'index'
      * was a SECOND source, and nothing policed the pair: sanityCheck tests nav
      * membership only, which 'index' keeps satisfying however the nav is
-     * ordered (measured — 0 sanity warnings under a nav[0] swap, with the
+     * ordered (measured: 0 sanity warnings under a nav[0] swap, with the
      * literal in place as with this derivation). What a swap does trip is
      * test/e2e.test.mjs's serving test, which requires GET / to return the
-     * bytes of GET /<nav[0]>.html — and, now that the value is derived rather
+     * bytes of GET /<nav[0]>.html, and, now that the value is derived rather
      * than mirrored, test/search.test.mjs, which pins the hero's page and so
-     * goes red instead of quietly agreeing with the literal (measured — 1 fail
+     * goes red instead of quietly agreeing with the literal (measured: 1 fail
      * derived against 0 with the literal). An empty nav yields '' rather than
      * an invented page, so makeEntry emits page '' and sanityCheck reports it
      * (scripts/build.mjs rejects an empty nav, so that branch needs a
-     * hand-built sandbox to reach). The bare id — not a link — is what
+     * hand-built sandbox to reach). The bare id (not a link) is what
      * makeEntry/ROGUE.pageHref expects (issue #175 D-A). */
     var homeId = nav.length ? nav[0] : '';
     for (var n = 0; n < nav.length; n++) {
@@ -1233,7 +1233,7 @@
       entries.push(makeEntry('page-' + navId, str(page.title), [str(page.title), str(page.description)], navId, '', BOTH_VERSIONS));
     }
 
-    /* 2 — data/site.json's own home-page content (issue #50): the hero
+    /* 2: data/site.json's own home-page content (issue #50): the hero
      * block (eyebrow/title/subtitle + the stat value+label pairs the home
      * page renders) and every prose block ("About these docs"). The home
      * page renders the hero at the top of the page (anchor '') and the
@@ -1258,14 +1258,14 @@
       );
     }
 
-    /* 3 + 4 — every prose block and every record of the content files. */
+    /* 3 + 4: every prose block and every record of the content files. */
     for (var f = 0; f < CONTENT_FILES.length; f++) {
       var fileId = CONTENT_FILES[f];
       var data;
       try {
         data = ROGUE.data(fileId);
       } catch (e) {
-        if (window.console && console.warn) console.warn('ROGUE.buildSearchIndex: no bundled data for "' + fileId + '" — skipped');
+        if (window.console && console.warn) console.warn('ROGUE.buildSearchIndex: no bundled data for "' + fileId + '": skipped');
         continue;
       }
       var target = PROSE_TARGETS[fileId] || {};
@@ -1280,7 +1280,7 @@
         if (cross) {
           for (var c = 0; c < cross.length; c++) {
             if (cross[c].id === (block.id || '')) {
-              // the cross-page entry id carries the bare target page id —
+              // the cross-page entry id carries the bare target page id:
               // already bare now that PROSE_CROSS_PAGES holds ids, so no strip
               entries.push(makeEntry('prose-' + fileId + '-' + key + '-' + cross[c].page, str(block.heading), proseParts(block), cross[c].page, cross[c].anchor, BOTH_VERSIONS));
             }
@@ -1294,12 +1294,12 @@
         if (!record || typeof record !== 'object') continue;
         var recKey = record.id || 'r' + i;
         var recTarget = recordTarget(fileId, record);
-        // the quest entry's lowercased haystack IS ROGUE.questSearchText —
+        // the quest entry's lowercased haystack IS ROGUE.questSearchText:
         // the exact string the Quests page writes into each card's
         // data-search (issue #50 on-page/palette parity); the pokedex
-        // entry's IS ROGUE.pokedexSearchText — the exact string the
+        // entry's IS ROGUE.pokedexSearchText: the exact string the
         // Pokedex page's on-page filter uses; the items entry's IS
-        // ROGUE.itemsSearchText — the exact string the Items page writes
+        // ROGUE.itemsSearchText: the exact string the Items page writes
         // into each card's data-search; the record entry's anchor is the
         // per-card DOM id (issue #45)
         var sharedHaystack =
@@ -1320,7 +1320,7 @@
           sharedHaystack,
           recTarget.section
         );
-        // issue #151 — split records (per-edition field values) carry the
+        // issue #151: split records (per-edition field values) carry the
         // two edition-scoped haystacks alongside the union entry text;
         // searchQuery uses them to re-scope the result and to label
         // other-edition-only matches
@@ -1333,15 +1333,15 @@
   };
 
   /**
-   * Structural sanity over a built index. Silent when healthy — measured, not
+   * Structural sanity over a built index. Silent when healthy: measured, not
    * assumed: 0 sanity warnings over the index built from all 17 bundled data
-   * files. Warns once on any violation — a real check that should only fire if
+   * files. Warns once on any violation: a real check that should only fire if
    * the mapping tables and data drift apart.
    *
    * Censusing it on an UNBUNDLED tree proves nothing, and has been done by
    * mistake once: buildSearchIndex warns "no bundled data" and skips every
    * content file, so the index collapses to the nav pages plus the hero and
-   * site.json's `prose` — and NONE of those carries a table-derived `page`,
+   * site.json's `prose`, and NONE of those carries a table-derived `page`,
    * which is exactly what the nav-membership check below guards. Both were
    * measured side by side: 13 entries / 0 sanity warnings unbundled against
    * 2290 / 0 bundled, the whole difference being the 16 content files.
@@ -1365,7 +1365,7 @@
       if (typeof e.textCase !== 'string' || e.textCase.toLowerCase() !== e.text)
         problems.push('textCase not the 1:1 original-case parallel of text: ' + e.id);
       if (e.editions) {
-        // issue #151 — the edition haystacks carry the same invariants
+        // issue #151: the edition haystacks carry the same invariants
         for (var ed = 0; ed < VERSION_IDS.length; ed++) {
           var editionText = e.editions[VERSION_IDS[ed]];
           if (!editionText) {
@@ -1377,12 +1377,12 @@
           }
         }
       }
-      // issue #175 D-E — the entry's page must name a page that actually
+      // issue #175 D-E: the entry's page must name a page that actually
       // exists, read off data/site.json's nav. Membership in that id set is
       // the WHOLE check, and it REPLACES a shape check ('./' prefix +
       // '.html' suffix): a nav id contains no '/', '.' or '.html', so a
       // stale link form ('./quests.html'), a nested path ('quests/index.html')
-      // and '' are all rejected by the same lookup — while a new nav page is
+      // and '' are all rejected by the same lookup: while a new nav page is
       // accepted without touching this file. The old shape check also proved
       // less: './nonexistent.html' passed it. A problem here surfaces only as
       // a console.warn, which no page-error collector reads, so
@@ -1420,7 +1420,7 @@
   /**
    * NFD-fold a string (strip combining marks) per code unit: "Pokémon"
    * → "pokemon". `out.map[i]` is the index in the ORIGINAL string of the
-   * i-th folded unit — the identity map while the data is precomposed
+   * i-th folded unit: the identity map while the data is precomposed
    * (every current data file is), which keeps matchIndex valid against
    * the un-folded `text`.
    * @returns {{text: string, map: number[]}}
@@ -1442,9 +1442,9 @@
 
   /**
    * An entry's folded haystack + fold map + whole tokens (first-
-   * occurrence order) with their first-occurrence positions — the
+   * occurrence order) with their first-occurrence positions: the
    * precomputed build-time fields when present, derived on the fly
-   * otherwise (defensive for hand-built entry lists, e.g. in tests —
+   * otherwise (defensive for hand-built entry lists, e.g. in tests:
    * the same per-query fold the pre-fold era did).
    * @returns {{text: string, map: number[], tokens: string[], pos: number[]}}
    */
@@ -1465,9 +1465,9 @@
 
   /**
    * Every string at Levenshtein distance EXACTLY 1 from the folded
-   * token `t` — one deletion, one adjacent transposition, one
+   * token `t`: one deletion, one adjacent transposition, one
    * substitution or one insertion (a-z only: folded tokens contain
-   * nothing else) — recording in `out` the ones the presence set holds.
+   * nothing else): recording in `out` the ones the presence set holds.
    * Pure string ops, no libraries: the whole of the edit-distance
    * machinery (issue #46). ≤ ~1100 variants for a 20-char token.
    */
@@ -1496,13 +1496,13 @@
    *
    * @param {Array} entries     from ROGUE.buildSearchIndex()
    * @param {string} query      trimmed; matched accent-insensitively
-   * @param {string} activeVersion 'vanilla' | 'ex' — entries whose
+   * @param {string} activeVersion 'vanilla' | 'ex': entries whose
    *                             `versions` omit it are excluded (scoping
    *                             happens HERE, at query time)
    * @returns {{results: Array<Result>, total: number}} `results` is
    *   ranked: tier 0 (title starts with the query) before tier 1 (title
    *   includes it) before tier 2 (body match) before tier 3 (fuzzy-only,
-   *   issue #46 — see the header contract for the layer's rules);
+   *   issue #46: see the header contract for the layer's rules);
    *   stable index order within a tier; capped at search.maxResults.
    *   `total` is the TOTAL number of matches found before the cap
    *   (tier 3 included), so the UI can distinguish "30 of 135" from
@@ -1510,23 +1510,23 @@
    *   total > results.length). Result = the entry's fields (including
    *   the original-case `textCase` parallel) plus:
    *     tier         0 | 1 | 2 | 3 (3 = fuzzy-only)
-   *     fuzzy        true on tier 3, false on tiers 0–2 — the palette
+   *     fuzzy        true on tier 3, false on tiers 0–2: the palette
    *                  highlights ONLY exact-substring rows (fuzzy spans
    *                  centre the snippet but are never <mark>-wrapped)
    *     matchIndex   tiers 0–2: first index of the (folded) query in
    *                  `text` (for the snippet); tier 3: the EARLIEST
    *                  distance-1 token occurrence in the folded text
-   *                  (mapped back through the fold map — the snippet
+   *                  (mapped back through the fold map: the snippet
    *                  centres on it); -1 when the body doesn't contain it
    *     matchEnd     EXCLUSIVE end of that span in `text`/`textCase`
-   *                  (-1 with matchIndex) — the snippet's highlight span
+   *                  (-1 with matchIndex): the snippet's highlight span
    *                  for exact rows; the fuzzy rows' snippet anchor
    *     text/        for entries carrying `editions` (issue #151): the
    *     textCase     result's haystacks are re-scoped to the ACTIVE build's
    *                  edition haystack (see the snippet policy in the header
    *                  doc), and matchIndex/matchEnd are recomputed inside it
    *     crossVersion the OTHER build's id ('vanilla' | 'ex') when the match
-   *                  exists ONLY in the other build's text — the overlay
+   *                  exists ONLY in the other build's text: the overlay
    *                  labels such rows explicitly (e.g. "Match in EX");
    *                  absent for active-edition matches and for entries
    *                  without `editions`
@@ -1538,9 +1538,9 @@
 
     /* The fuzzy tier's candidate set (issue #46): a query token is a
      * candidate ONLY when it appears nowhere as a whole token in the
-     * index (the unknown-word guard — see the header contract); its
+     * index (the unknown-word guard: see the header contract); its
      * distance-1 neighbours that DO exist are the tier-3 targets. Every
-     * candidate is at distance exactly 1 (the guard rules out 0 — the
+     * candidate is at distance exactly 1 (the guard rules out 0: the
      * token itself is absent). null = no unknown tokens → no tier 3. */
     var qTokens = [];
     var qm;
@@ -1586,7 +1586,7 @@
       if (tier !== -1) {
         // exact substring: the first occurrence of the folded query in
         // the folded haystack, mapped back to the un-folded text via the
-        // fold map — snippet + highlight ready
+        // fold map: snippet + highlight ready
         var fi = f.text.indexOf(q);
         result.tier = tier;
         result.fuzzy = false;
@@ -1595,7 +1595,7 @@
       } else if (candidates) {
         // fuzzy tier 3: the candidate token with the EARLIEST first
         // occurrence in the folded text (all candidates are at distance
-        // exactly 1) — the snippet centres on it; the `fuzzy` flag keeps
+        // exactly 1): the snippet centres on it; the `fuzzy` flag keeps
         // the palette from highlighting it (no contiguous match)
         for (var t = 0; t < f.tokens.length; t++) {
           if (!candidates[f.tokens[t]]) continue;
@@ -1609,16 +1609,16 @@
         }
       }
       if (result.tier !== undefined) {
-        // issue #151 — edition-scoped snippet: MATCHING stays on the
-        // union (issue #50 coverage — every edition's field values are
+        // issue #151: edition-scoped snippet: MATCHING stays on the
+        // union (issue #50 coverage: every edition's field values are
         // findable), but the RESULT the reader sees is re-scoped to the
         // ACTIVE build's haystack whenever the entry carries one. When
         // the match exists ONLY in the other build's text, the result
         // takes that build's text/span and is flagged crossVersion, so
         // the overlay labels the row explicitly (e.g. "Match in EX"). A
         // match in the active build's text is never labeled. (The one
-        // unlabelable edge — a multi-word match at the seam between the
-        // union's two edition segments, absent from both edition texts —
+        // unlabelable edge: a multi-word match at the seam between the
+        // union's two edition segments, absent from both edition texts:
         // keeps the union text/span without a label.)
         if (e.editions) {
           var otherId = activeVersion === 'vanilla' ? 'ex' : 'vanilla';

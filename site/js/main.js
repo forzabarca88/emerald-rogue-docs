@@ -1,5 +1,5 @@
 /*
- * main.js — app bootstrap. Loads after render.js, before page scripts.
+ * main.js: app bootstrap. Loads after render.js, before page scripts.
  * Keeps the browser tab title + meta description driven by data/site.json
  * (the static values in <head> are only the no-JS fallback).
  */

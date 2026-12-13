@@ -1,5 +1,5 @@
 /*
- * pages/gameplay.js — the core gameplay loop, one section per phase:
+ * pages/gameplay.js: the core gameplay loop, one section per phase:
  * hub → run (the generated path, how rooms are placed, every room
  * type, the boss ladder) → post-run (how the run's Pokémon feed the
  * Safari Zone) → back to the hub.
@@ -39,7 +39,7 @@
     }
 
     /* Run-path diagram building blocks for the labelled variant
-       (DESIGN.md §5.1): one column wrapper per step — node on top,
+       (DESIGN.md §5.1): one column wrapper per step: node on top,
        mono caption below. The diagram root stays aria-hidden; the
        visible <p> caption next to it carries the meaning. */
     var LINK = '<span class="run-path__link"></span>';
@@ -55,20 +55,20 @@
     }
 
     /*
-     * The example path board (issue #119) — ONE Classic segment for
+     * The example path board (issue #119): ONE Classic segment for
      * badge 1: the board rolled right after the first badge, heading
      * for Gym 2. Hand-authored from the `placement` rules in
-     * data/adventure.json — every cell is a legal draw at badge 1
+     * data/adventure.json: every cell is a legal draw at badge 1
      * (routes and rest stops any badge; the wild den at the 40% badge
      * 1–7 tier; the gap at the 5% badge 1–7 tier; the game show at the
-     * 50% roll on badges 0–5) — and NO RNG: the board is fixed so the
+     * 50% roll on badges 0–5), and NO RNG: the board is fixed so the
      * page's screenshots stay deterministic.
      *
      * `rooms` reads left to right, the in-game board layout (columns ×
      * lanes): the spawn column (the FIRST column, game x = pathLength −
      * 1), then two more room columns down to x = 2 (the always-empty
      * column in front of the gym is x = 1); each column is a list of
-     * 1–3 lane cells, top to bottom. A cell is a room key — `gap` is the
+     * 1–3 lane cells, top to bottom. A cell is a room key: `gap` is the
      * in-game empty-sand lane (ADVPATH_ROOM_NONE: no object, just
      * path). The rest stop sits in the rightmost (near-boss) column:
      * the generator's rest-stop weight clamps to zero in the first
@@ -77,11 +77,11 @@
      * leftmost column can never carry one. `splitLanes` is the 2–3-lane
      * fan-out from the last column into the boss through the
      * always-empty column in front of the gym. `links` is the lane
-     * wiring, one [fromCol, fromLane, toCol, toLane] each — column -1
+     * wiring, one [fromCol, fromLane, toCol, toLane] each: column -1
      * is the start line, column 3 the boss: one legal roll (every cell
      * reachable from the start line and reaching the boss, each cell at
      * most 3 exits, the boss fan-in = splitLanes). The minimum-route
-     * retention keeps 3 of the 4 routes plain — one of them is the den.
+     * retention keeps 3 of the 4 routes plain: one of them is the den.
      * test/gameplay-run-data.test.mjs re-validates the board against
      * the same rules. */
     var EXAMPLE_BOARD = {
@@ -109,9 +109,9 @@
       ]
     };
 
-    /* The board's geometry (viewBox units — the SVG scales to the panel
+    /* The board's geometry (viewBox units: the SVG scales to the panel
        width; DESIGN.md §5.1): the sand board, the start line, the 3 room
-       columns (lane rows top/mid/bot — a 2-lane column takes the top and
+       columns (lane rows top/mid/bot: a 2-lane column takes the top and
        bottom rows, a 1-lane column the middle, the lanes drifting row by
        row like the in-game board), the always-empty split space and the
        boss. */
@@ -129,7 +129,7 @@
     };
 
     /* The route squares' type marker (the in-game per-type route
-       sprite) — grass / water / fire in order of appearance. */
+       sprite): grass / water / fire in order of appearance. */
     var ROUTE_MARKS = ['grass', 'water', 'fire'];
 
     /* The lane rows a column's cells sit on (see BOARD.laneY). */
@@ -155,7 +155,7 @@
 
     /* One link of the sand path: a straight run when both ends share a
        row, an elbow (horizontal, one vertical, horizontal) through the
-       mid-gap rail when they don't — the in-game T-junctions. */
+       mid-gap rail when they don't: the in-game T-junctions. */
     function linkPath(link) {
       var f = posXY(link[0], link[1]);
       var t = posXY(link[2], link[3]);
@@ -166,7 +166,7 @@
       return 'M' + x1 + ' ' + f[1] + 'H' + midX + 'V' + t[1] + 'H' + x2;
     }
 
-    /* One room cell's node (the gap draws none — its lane is empty sand,
+    /* One room cell's node (the gap draws none: its lane is empty sand,
        and only its label marks the position): the route squares carry
        their type marker (ROUTE_MARKS, in order of appearance); the rest
        stop is the dashed outline; the den is the gold square, the
@@ -200,7 +200,7 @@
     /* The board's static inline SVG (DESIGN.md §5.1): the sand, the
        start line, the elbow sand path, the room nodes with their inline
        mono labels (the labels replace a legend), and the gold boss
-       diamond labelled with its ladder step. Decorative — the visible
+       diamond labelled with its ladder step. Decorative: the visible
        caption and micro-note carry the meaning. */
     function boardSvg() {
       var s = '<svg class="path-board" viewBox="0 0 ' + BOARD.w + ' ' + BOARD.h + '" aria-hidden="true">';
@@ -241,7 +241,7 @@
       cell('run-path__node--boss', 'Boss') +
       '</div>';
 
-    /* Placement diagram rows (issue #31): one bar per placement value —
+    /* Placement diagram rows (issue #31): one bar per placement value:
        track + fill + a mono "value · condition" label. Bar width:
        placement weights on a 0–200 scale (the legendary's weight is the
        max), path rolls and tier chances on 0–100, "fixed" fills the
@@ -268,7 +268,7 @@
       );
     }
 
-    /* The room-type cards (issue #196) — the gameplay-LOCAL renderer for
+    /* The room-type cards (issue #196): the gameplay-LOCAL renderer for
        the room grid. It keeps the shared card contract (article.card, the
        #rec-adventure-<id> deep-link anchors the search palette lands on,
        the version badge, the description, the citation) and adds the
@@ -336,7 +336,7 @@
 
     var html = '<h1>' + ROGUE.esc((pages.gameplay || {}).title || 'Gameplay') + '</h1>';
 
-    /* Phase strip — in-page navigation through the loop. */
+    /* Phase strip: in-page navigation through the loop. */
     var phases = [
       { id: 'gp-hub', label: 'Hub' },
       { id: 'gp-run', label: 'Run' },
@@ -355,7 +355,7 @@
       .join('');
     html += '</nav>';
 
-    /* The section strip (issue #98): one chip per section — below the
+    /* The section strip (issue #98): one chip per section: below the
      * decorative .loop phase strip, which stays above it. */
     html +=
       ROGUE.sectionNav(
@@ -371,14 +371,14 @@
         'Gameplay sections'
       );
 
-    /* Phase 1 — the hub. */
+    /* Phase 1: the hub. */
     var hubIntro = ROGUE.proseById(hub, 'what-the-hub-is');
     if (hubIntro) {
       html += ROGUE.section('gp-hub', 'The hub', hubIntro.heading, null, ROGUE.paragraphs(hubIntro.text) + guideLink('hub', hubLabel));
     }
 
-    /* Phase 2 — the run: the how-the-path-works prose (how a run is
-       actually played) + the example path board (issue #119) — ONE
+    /* Phase 2: the run: the how-the-path-works prose (how a run is
+       actually played) + the example path board (issue #119): ONE
        Classic segment (badge 1 → Gym 2) as a static inline SVG: the
        sand, the lane wiring, the room nodes with their inline mono
        labels, and the boss. */
@@ -399,13 +399,13 @@
         );
     }
 
-    /* The run — every room type on a generated path (shared by the
+    /* The run: every room type on a generated path (shared by the
        placement diagram and the room-type cards). */
     var rooms = records(adventure, 'room-type');
 
-    /* The run — how rooms are placed (issue #31): a bar row per room
+    /* The run: how rooms are placed (issue #31): a bar row per room
        type, above the room cards. The bar grid is decorative
-       (aria-hidden) — the visible caption and the room cards below
+       (aria-hidden): the visible caption and the room cards below
        carry the meaning. */
     var placementRecs = rooms.filter(function (r) {
       return r && r.placement && Array.isArray(r.placement.bars);
@@ -426,7 +426,7 @@
         );
     }
 
-    /* The run — every room type on a generated path (the full cards,
+    /* The run: every room type on a generated path (the full cards,
        the reading-the-rooms note, the fast-path den callout). */
     var roomsNote = ROGUE.proseById(adventure, 'reading-the-rooms');
     html +=
@@ -446,7 +446,7 @@
           '</div>'
       );
 
-    /* The run — the boss ladder. */
+    /* The run: the boss ladder. */
     var ladderProse = ROGUE.proseById(adventure, 'boss-ladder');
     var bosses = records(adventure, 'boss');
     if (ladderProse || bosses.length) {
@@ -478,7 +478,7 @@
       );
     }
 
-    /* Phase 3 — post-run: the Safari hand-off. */
+    /* Phase 3: post-run: the Safari hand-off. */
     var entryProse = ROGUE.proseById(safari, 'entry-criteria');
     if (entryProse) {
       html += ROGUE.section(
@@ -490,7 +490,7 @@
       );
     }
 
-    /* Phase 4 — back to the hub. */
+    /* Phase 4: back to the hub. */
     var hubLoop = ROGUE.proseById(hub, 'hub-in-the-loop');
     if (hubLoop) {
       html += ROGUE.section(

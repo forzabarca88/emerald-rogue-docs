@@ -1,5 +1,5 @@
 /*
- * render.js — shared rendering helpers and pure utilities. Loads after
+ * render.js: shared rendering helpers and pure utilities. Loads after
  * nav.js; page scripts build on these.
  *
  * Exposes: ROGUE.esc(s), ROGUE.badgeClass(record), ROGUE.badge(record),
@@ -36,17 +36,17 @@
   /**
    * A record card's stable deep-link DOM id (issue #45):
    * 'rec-<fileStem>-<recordId>'. Derived from the record's identity, so it
-   * is VERSION-INDEPENDENT — a Vanilla/EX re-render emits the same id for
+   * is VERSION-INDEPENDENT: a Vanilla/EX re-render emits the same id for
    * the same record (a record that only exists in one build simply is not
    * rendered under the other). The search index (search-index.js) anchors
    * its record entries at this same string.
    *
-   * HALF ONE OF THE ANCHOR SCHEME — `formKey` below is half two, and the
+   * HALF ONE OF THE ANCHOR SCHEME: `formKey` below is half two, and the
    * pair is one contract (issue #179 / PR 7 D1): this function builds the
    * `rec-<stem>-…` anchor, `formKey` builds the key that goes INSIDE it.
    * On the Pokédex page the second argument is an ENTRY key, not always a
-   * bare record id — `record.id` for a base entry, `ROGUE.formKey(record.id,
-   * form.name)` for a functional form — so a pokedex anchor is
+   * bare record id: `record.id` for a base entry, `ROGUE.formKey(record.id,
+   * form.name)` for a functional form, so a pokedex anchor is
    * 'rec-pokedex-<entryKey>' either way. Every other page passes a record
    * id and is untouched: no other data file carries forms.
    */
@@ -56,7 +56,7 @@
 
   /**
    * A FORM entry's key (issue #179 / PR 7 D1 + D3): the record id, a `~`
-   * separator, then the form's display name normalised — lowercase → every
+   * separator, then the form's display name normalised: lowercase → every
    * character outside [a-z0-9] becomes '-' → collapse runs of '-' → trim
    * leading and trailing '-'. 'charizard' + 'Mega Charizard X' →
    * 'charizard~mega-charizard-x'. The slug is [a-z0-9-], so it is URL-safe
@@ -65,20 +65,20 @@
    * THIS IS THE SINGLE SOURCE OF THE ENTRY-KEY SCHEME, and with recId above
    * (the anchor scheme) the two halves are one contract: a base entry's key
    * is its record id, a functional form's key is this, and every other
-   * identity string on the Pokédex page — the article's DOM id, the tile
+   * identity string on the Pokédex page: the article's DOM id, the tile
    * href, `data-dex-entry`, the entry index's map key, `state.selection`,
-   * the prev/next and evolution-cell hrefs — is that SAME string. Tests
+   * the prev/next and evolution-cell hrefs: is that SAME string. Tests
    * load this file into a node:vm sandbox to derive the expected keys rather
    * than mirror the normalisation.
    *
    * Injectivity is a DATA invariant, not a property of this function: two
    * forms of one record whose names normalise ALIKE (Ho-Oh / Ho Oh) would
-   * share one URL. It is pinned per record — non-empty and unique — by
+   * share one URL. It is pinned per record (non-empty and unique) by
    * test/mega-roster.test.mjs, so a future collision fails loudly instead of
    * silently repointing a link.
    *
    * ⚠️ HARD RULE: a form key contains `~`, which is a CSS COMBINATOR, so a
-   * form anchor is NEVER a valid CSS selector —
+   * form anchor is NEVER a valid CSS selector:
    * '#rec-pokedex-charizard~mega-charizard-x' parses as a sibling
    * combinator, and querySelector on it throws or matches nothing. EVERY
    * lookup of a form entry is document.getElementById(key), in the page and
@@ -98,13 +98,13 @@
   };
 
   /**
-   * A page's canonical LINK form (issue #175 D-A): `'./<id>'` — relative,
+   * A page's canonical LINK form (issue #175 D-A): `'./<id>'`: relative,
    * extension-less. A LINK change, not a file move: the shells keep their
    * `.html` names and every `.html` URL keeps resolving, because GitHub
    * Pages already serves the extension-less path. That premise is measured,
    * not assumed, by test/e2e.test.mjs's "served clean URLs return 200
    * byte-identical to their .html twin and an unknown path 404s", which runs
-   * against test/helpers/static-server.mjs — the helper that implements
+   * against test/helpers/static-server.mjs: the helper that implements
    * Pages' two URL rules. `/quests` and `/quests.html` share a directory,
    * so every `./`-relative asset resolves identically: no asset path
    * changes.
@@ -122,7 +122,7 @@
    * has to be callable from the page.
    *
    * Pure, dependency-free and total: any string in, any string out. It does
-   * NOT validate the id — a nav id with no `pages` entry is rejected at
+   * NOT validate the id: a nav id with no `pages` entry is rejected at
    * build time (scripts/build.mjs), and a table value that names no real
    * page is what the search index's sanity check is for, so neither is
    * special-cased here.
@@ -190,7 +190,7 @@
   /**
    * Records → card markup (call ROGUE.filter(records) first for version
    * scoping). `fileStem`, when given, gives every card its deep-link id
-   * (ROGUE.recId — issue #45).
+   * (ROGUE.recId: issue #45).
    */
   ROGUE.cards = function (records, fileStem) {
     return (Array.isArray(records) ? records : [])
@@ -212,7 +212,7 @@
    * @param {Array} records data records
    * @param {Array<{key: string, label: string, html?: boolean}>} columns
    *   table columns; a column flagged `html: true` takes the record's
-   *   field value as pre-escaped HTML (the caller owns the escaping) —
+   *   field value as pre-escaped HTML (the caller owns the escaping):
    *   every other column is escaped as usual. The Pokedex move tables
    *   (pages/pokedex.js, issue #99) use it for the Move/Type/Pow/Acc/
    *   PP cells; their Effect column stays plain.
@@ -276,7 +276,7 @@
   };
 
   /* The 18 EX-standard Pokémon types (the typeChart order minus the
-   * move-only non-defenders Mystery/Stellar) — the values the .chip--<type>
+   * move-only non-defenders Mystery/Stellar): the values the .chip--<type>
    * modifier family in components.css is named for. */
   var TYPE_MODIFIERS = {
     normal: 'chip--normal',
@@ -300,7 +300,7 @@
   };
 
   /** The .chip--<type> MODIFIER (leading space, '' when there is none) for one
-   *  of the 18 EX-standard types (case-insensitive, trimmed) — the plain
+   *  of the 18 EX-standard types (case-insensitive, trimmed): the plain
    *  '' for Mystery/Stellar/unknown. THE single source of the modifier map:
    *  ROGUE.typeChip wraps it in a <span>, and a caller building its own
    *  type-coloured element (the issue-#179 lens's <button> chips) reads it
@@ -312,30 +312,30 @@
 
   /** A type chip (issue #173): the .chip--<type> modifier for one of the
    * 18 EX-standard types (case-insensitive, trimmed), the plain neutral
-   * .chip for Mystery/Stellar/unknown — ROGUE.chip itself stays neutral
+   * .chip for Mystery/Stellar/unknown: ROGUE.chip itself stays neutral
    * for the ~30 non-typing call sites (config/hub/section-nav/variants…).
-   * The #171 tooltip reuses this — do not change its shape. */
+   * The #171 tooltip reuses this: do not change its shape. */
   ROGUE.typeChip = function (type) {
     return '<span class="chip' + ROGUE.typeModifier(type) + '">' + ROGUE.esc(type) + '</span>';
   };
 
   /** The shared sticky in-page section strip (issue #98): one a.chip anchor
-   *  per item. `items` = [{id, label, count?, anchor?, target?}] — each chip
+   *  per item. `items` = [{id, label, count?, anchor?, target?}]: each chip
    *  links to `#<anchor>` (defaulting to `#<id>`), and a present `count`
    *  appends a mono .section-nav__count span carrying data-count="<id>" (the
    *  quests page's live count updates key on that attribute, which is why
-   *  `id` is the logical key while `anchor` may differ — the quest group
+   *  `id` is the logical key while `anchor` may differ: the quest group
    *  divs are id'd `quest-<group>`). An item carrying a string `target`
    *  instead emits a `<button type="button" class="chip"
    *  data-target="<target>">` action chip (no anchor): an in-page jump the
    *  caller executes through its own delegated click listener (reopened
-   *  #98 — the pokedex species detail's strip). The `<button>` makes the
+   *  #98: the pokedex species detail's strip). The `<button>` makes the
    *  hash contract unbreakable by construction (a chip click can never
-   *  write the URL — sacred on hash-routed views, where any non-record hash
+   *  write the URL: sacred on hash-routed views, where any non-record hash
    *  would drop the page back to the overview), keeps the chip natively
    *  keyboard-activatable, and matches the .dex-filter__btn house pattern.
    *  `label` becomes the nav's aria-label. The sticky/pinned styling is the
-   *  contract .section-nav rule in components.css — pages pass only their
+   *  contract .section-nav rule in components.css: pages pass only their
    *  chips. */
   ROGUE.sectionNav = function (items, label) {
     if (!Array.isArray(items) || !items.length) return '';
@@ -426,7 +426,7 @@
     return null;
   };
 
-  /** The records of a data file whose `category` matches (unfiltered — apply ROGUE.filter). */
+  /** The records of a data file whose `category` matches (unfiltered: apply ROGUE.filter). */
   ROGUE.byCategory = function (records, category) {
     return (Array.isArray(records) ? records : []).filter(function (r) {
       return r && r.category === category;
@@ -450,7 +450,7 @@
    * `identical`/`lines` are byte-identity claims (never linked); a
    * bare extension-less token (the `/` of `… / @origin/expansion L…`) is a
    * continuation of the previous citation's file on the other branch; `<…>`
-   * is a glob (linked to its parent directory) — and a continuation that
+   * is a glob (linked to its parent directory), and a continuation that
    * inherits a glob links that glob's parent directory on the new branch's
    * SHA instead of a broken literal `<…>` URL. No citation at all (method
    * cites, `(site data)`) or missing config → the whole string escaped
@@ -490,12 +490,12 @@
 
     var html = '';
     var cursor = 0; // end of the region already emitted into `html`
-    var lastValid = null; // most recent path/glob token — the file continuations inherit
+    var lastValid = null; // most recent path/glob token: the file continuations inherit
     for (var i = 0; i < matches.length; i++) {
       var match = matches[i];
       html += ROGUE.esc(text.slice(cursor, match.start));
       // Line refs for this citation: from the end of the match to the next
-      // match (annotation L-refs included) — same segment as the verifier.
+      // match (annotation L-refs included): same segment as the verifier.
       var segmentEnd = i + 1 < matches.length ? matches[i + 1].start : text.length;
       var segment = text.slice(match.end, segmentEnd);
       var lineRefs = [];
@@ -507,7 +507,7 @@
 
       var kind = classifyToken(match.token);
       if (kind === 'claim') {
-        // Byte-identity claim — plain text, never a link target (the text up
+        // Byte-identity claim: plain text, never a link target (the text up
         // to the next citation stays plain too).
         html += ROGUE.esc(match.text + text.slice(match.end, segmentEnd));
         cursor = segmentEnd;
@@ -517,7 +517,7 @@
       var file = kind === 'continuation' ? lastValid : match.token;
       var sha = shaFor(match.ref);
       if (!file || !sha) {
-        // Continuation with nothing to inherit, or unconfigured SHA — plain.
+        // Continuation with nothing to inherit, or unconfigured SHA: plain.
         html += ROGUE.esc(match.text + text.slice(match.end, segmentEnd));
         cursor = segmentEnd;
         continue;
@@ -525,13 +525,13 @@
       var baseHref = repo + '/blob/' + sha + '/' + file;
 
       if (kind === 'glob' || (kind === 'continuation' && file.indexOf('<') !== -1)) {
-        // Glob — or a continuation inheriting a glob file: link the parent
+        // Glob, or a continuation inheriting a glob file: link the parent
         // directory (strip the `<…>` suffix, keep a trailing "/"); the
         // segment carries no line anchors (the verifier skips glob line refs
         // too, so the two parsers stay behaviorally identical).
         var dirPrefix = file.slice(0, file.indexOf('<'));
         if (dirPrefix.indexOf('/') === -1) {
-          // No directory to link to — render the citation plain.
+          // No directory to link to: render the citation plain.
           html += ROGUE.esc(match.text);
         } else {
           if (dirPrefix.charAt(dirPrefix.length - 1) !== '/') dirPrefix += '/';
@@ -579,7 +579,7 @@
 
   /**
    * Replace the game's {PKMN}/{POKEBLOCK} text placeholders with their
-   * in-game words ("Pokémon"/"Pokéblock") — the single source of truth
+   * in-game words ("Pokémon"/"Pokéblock"): the single source of truth
    * for quest text (card rendering and search indexing both go through
    * this). Unknown {…} tokens stay as-is.
    */
@@ -592,7 +592,7 @@
   /**
    * A quest display-group id → its display title: "final_quests" →
    * "Final Quests" (underscore-split, each word first-letter capitalized).
-   * The single source of the rule — the quests page (pages/quests.js) and
+   * The single source of the rule: the quests page (pages/quests.js) and
    * the search index (search-index.js) both use it.
    */
   ROGUE.groupTitle = function (id) {

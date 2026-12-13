@@ -1,14 +1,14 @@
 /*
- * pages/hub.js — the persistent hub town from data/hub.json.
+ * pages/hub.js: the persistent hub town from data/hub.json.
  *
  * Sections:
  *   1. Intro prose (what the hub is / building areas and upgrades)
  *   2. In-page anchor-chip nav
- *   3. Areas — the area overview map (the 11 records in their three
+ *   3. Areas: the area overview map (the 11 records in their three
  *      access tiers, the built areas drawn as the starting chain)
  *      above the 11 area cards (present-from-start / free to build /
  *      N Build Parts cost chip + the area code)
- *   4. Upgrades — the per-area upgrade-count bars (one bar per area,
+ *   4. Upgrades: the per-area upgrade-count bars (one bar per area,
  *      from the upgrades' `area` field) above the searchable card grid
  *      (area, cost, requirements, version badge). Records whose
  *      behaviour differs per version (Treat Shop, Lab Unique Typings,
@@ -42,7 +42,7 @@
     var prose = Array.isArray(data.prose) ? data.prose : [];
     var pages = site.pages || {};
 
-    /* the active search query — survives a version re-render */
+    /* the active search query: survives a version re-render */
     var state = { query: '' };
 
     function areaCard(record) {
@@ -71,7 +71,7 @@
 
     /**
      * A shop entry's availability for the ACTIVE version (issue #156):
-     * the record's `availability` field — a plain string applies to both
+     * the record's `availability` field: a plain string applies to both
      * versions, a per-version object resolves against the active one.
      * 'quest' = hidden, granted only as a quest reward; 'unavailable' =
      * reserved placeholder (requires itself, can never be built). Absent
@@ -96,8 +96,8 @@
         meta.push(ROGUE.chip(record.cost + ' Build Parts'));
       }
       var avail = availabilityOf(record);
-      if (avail === 'quest') meta.push(ROGUE.chip('Quest-only \u2014 not sold'));
-      else if (avail === 'unavailable') meta.push(ROGUE.chip('Unavailable \u2014 reserved'));
+      if (avail === 'quest') meta.push(ROGUE.chip('Quest-only: not sold'));
+      else if (avail === 'unavailable') meta.push(ROGUE.chip('Unavailable: reserved'));
       if (record.code) meta.push(ROGUE.chip(record.code));
 
       var html =
@@ -127,14 +127,14 @@
 
     /**
      * The area overview map (issue #31): the 11 hub-area records in
-     * their three access tiers — present from the start, free to build,
+     * their three access tiers: present from the start, free to build,
      * and Build Parts (cheapest first). Each block shows the record
      * name + its cost. The built tier is drawn as the starting chain in
      * the game's verified initial adjacency (src/rogue_hub.c
      * RogueHub_ClearProgress, cited by the area-labs record: Labs is
      * built first, then the Town Exit from Labs, the Safari Area from
-     * the Town Exit, and the Town Square from Labs — drawn left to
-     * right as Square — Labs — Exit — Safari); the buildable areas
+     * the Town Exit, and the Town Square from Labs, drawn left to
+     * right as Square → Labs → Exit → Safari); the buildable areas
      * stand alone. The tiers are decorative (aria-hidden); the visible
      * caption and the area cards below carry the meaning.
      */
@@ -148,7 +148,7 @@
 
       /* The chain order is the game's verified initial adjacency
        * (rogue_hub.c RogueHub_ClearProgress, per the area-labs
-       * record's source): Square — Labs — Exit — Safari. Areas missing
+       * record's source): Square → Labs → Exit → Safari. Areas missing
        * from the list (never, with current data) keep record order at
        * the end of the chain. */
       var chainOrder = ['Town Square', 'Labs', 'Town Exit', 'Safari Area'];
@@ -166,7 +166,7 @@
             ? r.buildCost + ' Build Parts'
             : 'free';
         /* the postgame gate sits right under 'free' on the block
-         * (issue #156) — same mono style as the cost line; the note
+         * (issue #156): same mono style as the cost line; the note
          * text comes from the record's own `gateNote` field (the data
          * owns the wording, so rewording the description can never
          * silently drop or change the tag) */
@@ -195,7 +195,7 @@
 
       /* the gate is data-driven: only a free area whose own record
        * carries a non-empty `gateNote` (the postgame developer-meeting
-       * requirement, issue #156) earns it — the tag renders the field
+       * requirement, issue #156) earns it: the tag renders the field
        * verbatim (no prose matching, so the tag never depends on the
        * description's phrasing; the developer name itself is
        * hygiene-banned from user-facing copy), shown next to 'free' on
@@ -231,9 +231,9 @@
         areas.length +
         ' areas by access tier. The ' +
         built.length +
-        ' built areas sit in the starting chain \u2014 ' +
+        ' built areas sit in the starting chain: ' +
         joinNames(built.map(function (a) { return ROGUE.esc(a.name); })) +
-        ' \u2014 and every new area attaches to one you already own' +
+        '. Every new area attaches to one you already own' +
         gateNote +
         '.</p>';
       return html + '</div>';
@@ -258,7 +258,7 @@
 
       /* the upgrade `area` field holds short names ("Town Exit") while
        * the area records may carry a parenthesised suffix ("Town Exit
-       * (Adventure Entrance)") — match the prefix before " (" as well */
+       * (Adventure Entrance)"): match the prefix before " (" as well */
       function countFor(areaName) {
         var n = 0;
         upgrades.forEach(function (u) {
@@ -300,7 +300,7 @@
       html += '</div>';
       var caption =
         upgrades.length + ' upgrades across ' + withUpgrades + ' of the ' + rows.length + ' areas';
-      if (none.length) caption += ' \u2014 ' + joinNames(none) + ' have none in the shop list (the empty tracks)';
+      if (none.length) caption += '. ' + joinNames(none) + ' have none in the shop list (the empty tracks)';
       html += '<p class="hub-bars__caption">' + caption + '</p></div>';
       return html;
     }
@@ -364,7 +364,7 @@
     }
 
     /* One render pass builds the whole page (string building + a single
-     * innerHTML) — 60 cards must not be appended one by one. */
+     * innerHTML): 60 cards must not be appended one by one. */
     function render() {
       var main = document.querySelector('main');
       if (!main) return;
@@ -414,7 +414,7 @@
           'hub-upgrades',
           'Build shop',
           'Workbench upgrades (' + upgrades.length + ')',
-          'All ' + upgrades.length + ' workbench upgrades \u2014 ' + soldUpgrades +
+          'All ' + upgrades.length + ' workbench upgrades: ' + soldUpgrades +
           ' the build shop actually sells, the rest quest-only rewards or reserved placeholders that can never be built. Searchable by name, description or area.',
           upgradeBars(areas, upgrades) +
           '<div class="search hub-search"><input type="search" id="hub-search" placeholder="Search upgrades by name, description or area" aria-label="Search upgrades by name, description or area"></div>' +

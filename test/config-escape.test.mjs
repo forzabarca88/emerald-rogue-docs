@@ -69,7 +69,7 @@ test('a poisoned versions.labels value is inert in the rendered config page', ()
   const { html, rogue } = renderConfigPage(site);
 
   // ASSERT — the page rendered (and at the EX build, so the dynamic
-  // "Options — <label> (N)" field block was produced) with the payload only
+  // "Options: <label> (N)" field block was produced) with the payload only
   // as escaped entities and never as live markup
   assert.equal(rogue.version, 'ex');
   assert.ok(html, 'config page did not render');
@@ -90,7 +90,7 @@ test('the real (unpoisoned) config page renders the version label unchanged', ()
   // escaping needed for the unpoisoned data)
   assert.equal(rogue.version, 'ex');
   assert.ok(
-    html.includes('<span class="field-label">Options — ' + site.versions.labels.ex + ' ('),
+    html.includes('<span class="field-label">Options: ' + site.versions.labels.ex + ' ('),
     'dynamic options label missing or altered:\n' + html
   );
   assert.ok(!html.includes('&lt;') && !html.includes('&gt;'), 'unexpected entities in unpoisoned output:\n' + html);

@@ -252,7 +252,8 @@ test('versions.html: header toggle shows both editions with the default (EX) act
     assert.equal(facts.overTotal, 19, 'the per-category counts sum to all 19 records (every record applies to EX)');
     assert.equal(
       facts.overCaption,
-      '19 differences in EX across 10 categories — pick a category to jump to its first row.',
+      // (the caption's dash-free wording: issue #197 style-scope PR A)
+      '19 differences in EX across 10 categories. Pick a category to jump to its first row.',
       'the overview caption counts the active build (versions.js overviewHtml)'
     );
   } finally {
@@ -301,7 +302,8 @@ test('versions.html: clicking Vanilla flips the column highlighting and the togg
     assert.equal(facts.overTotal, 13, 'the per-category counts sum to the 13 records that apply to Vanilla');
     assert.equal(
       facts.overCaption,
-      '13 differences in Vanilla across 8 categories — pick a category to jump to its first row.',
+      // (the caption's dash-free wording: issue #197 style-scope PR A)
+      '13 differences in Vanilla across 8 categories. Pick a category to jump to its first row.',
       'the overview caption re-counts for the active build (versions.js syncDiffs/onChange)'
     );
   } finally {

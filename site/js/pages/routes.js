@@ -1,27 +1,27 @@
 /*
- * pages/routes.js — the route system from data/routes.json.
+ * pages/routes.js: the route system from data/routes.json.
  *
  * Sections:
  *   1. The naming-scheme explainer (prose)
  *   2. In-page anchor-chip nav
- *   3. Route types — the terrain taxonomy (prose) + a chip row of the
+ *   3. Route types: the terrain taxonomy (prose) + a chip row of the
  *      terrains present in the table (derived from the records)
- *   4. Calm / average / tough sub-types — the trimmed prose plus two
+ *   4. Calm / average / tough sub-types: the trimmed prose plus two
  *      visuals rendered from the block's structured `roll` / `values`
  *      fields (issue #31): a two-phase stacked probability bar for the
  *      roll (one bar per boss-difficulty phase, segments in the roll
  *      weights' proportions, mono weight labels) and a 3-column
  *      comparison strip (calm | average | tough, one row per tuned value)
- *   5. The 36 routes — a region × terrain count matrix above the
+ *   5. The 36 routes: a region × terrain count matrix above the
  *      region-grouped card grids with an All / region filter (the
  *      selection survives a version re-render); each card carries its
- *      terrain, its active version's wild type table as .chip tags — the
+ *      terrain, its active version's wild type table as .chip tags: the
  *      three types its encounters and weather can use, a pool rather than
  *      a guaranteed roster (issue #145; the six FAIRY-swap routes re-read
- *      the Vanilla variant from their `differences`) — the wild-type chips
+ *      the Vanilla variant from their `differences`): the wild-type chips
  *      are colour-coded via ROGUE.typeChip (the .chip--<type> family,
  *      issue #173; the terrain and drop-rarity chips stay the neutral
- *      ROGUE.chip) — its drop rarity, its version badge and a per-version
+ *      ROGUE.chip): its drop rarity, its version badge and a per-version
  *      difference note
  *   6. How routes appear on the adventure path (prose)
  */
@@ -42,7 +42,7 @@
     var records = Array.isArray(data.records) ? data.records : [];
     var pages = site.pages || {};
 
-    /* the active region filter — survives a version re-render */
+    /* the active region filter: survives a version re-render */
     var state = { region: 'all' };
     var totalRoutes = 0;
     var regionCount = 0;
@@ -61,7 +61,7 @@
      * weather can use). The record's top-level `type` is the EX variant;
      * for Vanilla the FAIRY-swap routes re-read their variant from the
      * differences.vanilla STRING note ("Wild types: A, B, C.").
-     * This string parse is route-specific — generic structured-
+     * This string parse is route-specific: generic structured-
      * difference resolution lives in ROGUE.effective (site/js/render.js).
      */
     function effectiveTypes(record) {
@@ -84,7 +84,7 @@
     function routeCard(record) {
       var tags = [];
       if (record.terrain) tags.push(ROGUE.chip(record.terrain));
-      /* the wild types are the card's typing surface — ROGUE.typeChip
+      /* the wild types are the card's typing surface: ROGUE.typeChip
        * (issue #173); the terrain chip above and the drop-rarity chip
        * below are not types and stay the neutral ROGUE.chip */
       effectiveTypes(record).forEach(function (t) {
@@ -106,7 +106,7 @@
     }
 
     /**
-     * The canonical terrain columns for the matrix — the six named
+     * The canonical terrain columns for the matrix: the six named
      * terrain types from the type-taxonomy block's structured `terrains`
      * field (re-encoded from the trimmed prose). If it is ever removed
      * the matrix falls back to the terrains present in the records
@@ -123,10 +123,10 @@
 
     /* --- The calm / average / tough visual (issue #31) ------------------
      * Both visuals render from the calm-average-tough prose block's
-     * structured `roll` / `values` fields — a re-encoding of the numbers
+     * structured `roll` / `values` fields: a re-encoding of the numbers
      * the trimmed prose used to carry. Sub-type hues: calm = emerald,
      * average = the both-mix, tough = gold (existing tokens only). The
-     * stacked bars are decorative (aria-hidden) — the phase labels, the
+     * stacked bars are decorative (aria-hidden): the phase labels, the
      * legend and the captions carry the same meaning for screen readers. */
 
     function catLegend() {
@@ -193,13 +193,13 @@
         rows +
         '<figcaption class="cat-roll__caption">' +
         ROGUE.esc(
-          'Every Route room rolls its sub-type from these weights — ' +
+          'Every Route room rolls its sub-type from these weights: ' +
             roll
               .map(function (p) {
                 return 'calm ' + p.calm + ' / average ' + p.average + ' / tough ' + p.tough + ' at ' + p.phase;
               })
               .join(', then ') +
-            ' — so tough routes dominate the late game.'
+            ', so tough routes dominate the late game.'
         ) +
         '</figcaption>' +
         '</figure>'
@@ -268,7 +268,7 @@
 
     /* --- The region × terrain matrix (issue #31) -------------------------
      * One row per region (data order), a cell per canonical terrain (the
-     * route count) and a row-total column — the totals add up to all 36
+     * route count) and a row-total column: the totals add up to all 36
      * routes. The grid is decorative (aria-hidden); the figcaption
      * carries the same meaning for screen readers, including the
      * per-terrain column totals (the diagram's point), the Sinnoh
@@ -344,7 +344,7 @@
         .join('');
 
       var captionParts = [
-        'Routes of each terrain by region — ' +
+        'Routes of each terrain by region: ' +
           rows
             .map(function (row) {
               return row.total + ' ' + row.region;
@@ -355,7 +355,7 @@
           ' in all.'
       ];
       /* the per-terrain column totals (data-sourced from the records,
-       * the same cells the grid draws) — the diagram's point must reach
+       * the same cells the grid draws): the diagram's point must reach
        * screen readers via the figcaption too */
       captionParts.push(
         'By terrain: ' +
@@ -522,7 +522,7 @@
           'The ' + kept.length + ' routes',
           'The matrix counts each region’s routes by terrain, then the routes are grouped by region. The chips on each card are its terrain, its ' +
             ROGUE.versionLabel(ROGUE.version) +
-            ' wild type table — the three types its grass encounters and themed weather can use, a pool rather than a guaranteed roster (see the Route types section above) — and its item drop rarity bonus.',
+            ' wild type table (the three types its grass encounters and themed weather can use, a pool rather than a guaranteed roster; see the Route types section above) and its item drop rarity bonus.',
           routeMatrix(matrixTerrains) +
             '<div class="routes-filter" role="group" aria-label="Filter routes by region">' +
             filterBtns +

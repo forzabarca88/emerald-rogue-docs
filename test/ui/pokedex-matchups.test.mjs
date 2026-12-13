@@ -204,13 +204,14 @@ const mapOf = (entries) => Object.fromEntries(entries.map((e) => [e.type, e.mult
 /* --- the issue-#179 BINDING CONTRACT's copy strings (C1) ------------------
  * Literals the contract mandates, NOT data — the group labels below are the
  * contract's own words in the contract's own order (array order IS render
- * order). `—` is \u2014 and `×` is \u00D7 throughout. */
+ * order). The notes' \u2014 separators became ": " in the issue #197 style-scope
+ * PR A (zero-em-dash site policy); `×` stays \u00D7. */
 const FIELD_LABEL = 'Type matchups';
 const PANE_HEADS = { off: 'What it hits for', def: 'What hits it' };
 const PANE_NOTES = {
-  offMulti: 'Best of its own types \u2014 a move carries one type, so the strongest of them decides, never the product.',
-  defMulti: 'Both types multiply \u2014 a move that hits one for \u00D72 and the other for \u00D72 lands for \u00D74.',
-  single: 'One type only \u2014 every row reads that type\u0027s own multiplier.',
+  offMulti: 'Best of its own types: a move carries one type, so the strongest of them decides, never the product.',
+  defMulti: 'Both types multiply: a move that hits one for \u00D72 and the other for \u00D72 lands for \u00D74.',
+  single: 'One type only: every row reads that type\u0027s own multiplier.',
 };
 const GROUP_LABELS = {
   off: ['Super-effective', 'Neutral', 'Resisted', 'No effect'],

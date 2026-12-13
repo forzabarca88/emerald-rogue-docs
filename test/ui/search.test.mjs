@@ -250,11 +250,12 @@ const Q_OPEN = '\u201C'; // the count line's curly quotes (search.js renderQuery
 const Q_CLOSE = '\u201D';
 const COUNT = (n, query) => (n === 1 ? `1 result match ${Q_OPEN}${query}${Q_CLOSE}` : `${n} results match ${Q_OPEN}${query}${Q_CLOSE}`);
 const NO_RESULTS = (query) => `No results match ${Q_OPEN}${query}${Q_CLOSE}.`;
-/** The overflow suffix search.js appends after an em dash when the pre-cap
+/** The overflow suffix search.js appends after a period when the pre-cap
  * total exceeds the rows shown (data/site.json search.moreResults template,
- * {n} filled by the hidden count). */
+ * {n} filled by the hidden count; the joiner became ". " in the issue #197
+ * style-scope PR A, zero-em-dash site policy). */
 const MORE = (n) => site.search.moreResults.split('{n}').join(String(n));
-const COUNT_OVERFLOW = (n, more, query) => `${COUNT(n, query)} \u2014 ${MORE(more)}`;
+const COUNT_OVERFLOW = (n, more, query) => `${COUNT(n, query)}. ${MORE(more)}`;
 
 /** The EX-only quest used for the version-scoping assertions (data/quests.json: versions ["ex"]). */
 const EX_ONLY_QUEST = 'Mega Evolution';

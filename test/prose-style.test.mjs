@@ -43,16 +43,15 @@
  *
  * Scope of the DATA-FILE scan, per swept file: the prose blocks (text,
  * list items, trailing, and the structured sub-fields the pages render:
- * PROSE_TEXT_
- * PATHS), `meta.description` and the record's user-facing text fields
- * (see RECORD_TEXT_PATHS: descriptions, the items one-line effects and
- * interaction effects, the per-build `differences` notes, and the
- * structured chip/bar/steps/label strings the pages render). Record
- * `source` citations are EXCLUDED: they quote game code and carry the
- * repo's own typography. En-dashes are NOT flagged: ranges
- * like "badges 0–5" and "1–3 lanes" are the repo's standard range
- * typography (test/room-types.test.mjs keeps them too); only the em-dash
- * (U+2014) and the horizontal bar (U+2015) are banned.
+ * PROSE_TEXT_PATHS), `meta.description` and the record's user-facing
+ * text fields (see RECORD_TEXT_PATHS: descriptions, the items one-line
+ * effects and interaction effects, the per-build `differences` notes,
+ * and the structured chip/bar/steps/label strings the pages render).
+ * Record `source` citations are EXCLUDED: they quote game code and carry
+ * the repo's own typography. En-dashes are NOT flagged: ranges like
+ * "badges 0–5" and "1–3 lanes" are the repo's standard range typography
+ * (test/room-types.test.mjs keeps them too); only the em-dash (U+2014)
+ * and the horizontal bar (U+2015) are banned.
  *
  * Plain file reads (data/*.json + site/js + site/*.html), no mocks, no
  * server, no deps (node:test).
@@ -294,9 +293,9 @@ function pushTextPaths(push, where, holder, fields) {
 /**
  * Every user-facing prose target of one data file: meta.description, the
  * prose blocks (text + list items + trailing + the PROSE_TEXT_PATHS
- * structured sub-fields) and the record's text fields (RECORD_TEXT_
- * PATHS). `source` citations and record `name` labels ("Gym Leaders
- * (Badges 0–7)") are not swept prose and stay out.
+ * structured sub-fields) and the record's text fields (RECORD_TEXT_PATHS).
+ * `source` citations and record `name` labels ("Gym Leaders (Badges
+ * 0–7)") are not swept prose and stay out.
  */
 function proseTargets(file, data) {
   const targets = [];

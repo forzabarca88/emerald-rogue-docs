@@ -1,6 +1,6 @@
 /*
- * nav.js — replaces the shells' static no-JS header/footer markup (brand
- * + nav links + footer only — the search trigger and version toggle are
+ * nav.js: replaces the shells' static no-JS header/footer markup (brand
+ * + nav links + footer only: the search trigger and version toggle are
  * JS-only, so they are omitted from the static shells) with the full
  * header (brand, nav links, the icon-only search trigger, version toggle)
  * and footer, entirely from data/site.json. It is the single source of
@@ -12,16 +12,16 @@
  *
  * The search trigger (#site-search-trigger, .site-search-trigger) is emitted
  * between the nav and the version toggle (the toggle stays last/rightmost).
- * nav.js only emits it — search.js binds the click and owns the overlay.
+ * nav.js only emits it: search.js binds the click and owns the overlay.
  * Its aria-label comes from the data/site.json `search` block's `label`
  * field (defensive fallback to "Search the site" when it is absent).
  *
  * After the header is replaced, nav.js also publishes the header's
  * measured rendered height on <html> as --site-header-h (at load + on
- * resize) — the sticky .section-nav strips' top offset (components.css)
+ * resize): the sticky .section-nav strips' top offset (components.css)
  * and the base of the adopting pages' anchor scroll-margins (pages.css);
- * the header's height is width-dependent (two rows at every width —
- * issue #90 — with the ≤560px compact set), so it is measured, never
+ * the header's height is width-dependent (two rows at every width:
+ * issue #90: with the ≤560px compact set), so it is measured, never
  * hardcoded.
  */
 (function () {
@@ -80,7 +80,7 @@
         );
       })
       .join('');
-    /* The brand links the HOME page — data/site.json nav[0] (`index`), the
+    /* The brand links the HOME page: data/site.json nav[0] (`index`), the
      * page the root directory index serves (issue #175 D-A/D-B). No id
      * literal here: scripts/build.mjs rejects a nav that is empty or names a
      * page with no `pages` entry, so nav[0] is always defined in a built
@@ -93,7 +93,7 @@
     var searchBlock = site.search && typeof site.search === 'object' ? site.search : {};
     var searchLabel = typeof searchBlock.label === 'string' && searchBlock.label !== '' ? searchBlock.label : 'Search the site';
 
-    /* icon-only magnifier (stroke: currentColor) — the overlay itself is
+    /* icon-only magnifier (stroke: currentColor): the overlay itself is
      * owned by search.js; the trigger sits BETWEEN the nav and the toggle */
     var searchTrigger =
       '<button type="button" class="site-search-trigger" id="site-search-trigger" ' +
@@ -133,12 +133,12 @@
   }
 
   /** Publish the sticky header's rendered height on <html> as
-   *  --site-header-h — the .section-nav strips' sticky top offset
+   *  --site-header-h: the .section-nav strips' sticky top offset
    *  (components.css) and the base of the pages' anchor
    *  scroll-margins. The header is two rows at EVERY width (issue
    *  #90) and its height is width-dependent only at ≤560px (the
-   *  compact search-trigger/toggle set), so it is measured live —
-   *  never hardcoded — and re-measured on resize. The search.js
+   *  compact search-trigger/toggle set), so it is measured live:
+   *  never hardcoded, and re-measured on resize. The search.js
    *  setPaletteTop pattern (measure on load, re-measure on resize),
    *  with this file's own element + variable name. */
   function measureHeaderHeight() {

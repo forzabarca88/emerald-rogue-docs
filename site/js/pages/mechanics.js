@@ -1,8 +1,8 @@
 /*
- * pages/mechanics.js — the six mechanic systems, one section each, in
+ * pages/mechanics.js: the six mechanic systems, one section each, in
  * this order:
  *
- *   1. Charms & Curses — the system's three prose blocks (the
+ *   1. Charms & Curses: the system's three prose blocks (the
  *      netting example and the stacking/cap chart sit under the first
  *      two), then the records as two card columns (17 charms | 26 curses)
  *   2. Overworld Followmons
@@ -10,7 +10,7 @@
  *   4. Time of Day & Seasons (the EX-only seasonal-species record is
  *      filtered out of the Vanilla view)
  *   5. Unique mons (the lab)
- *   6. Legacy Campaigns — the hidden-phrase unlock record plus all seven
+ *   6. Legacy Campaigns: the hidden-phrase unlock record plus all seven
  *      campaign-mode records
  *
  * Every card carries its version badge, a per-version "differs in" note
@@ -46,7 +46,7 @@
     }
 
     /** Plain record card: name, badge, description, diff note, source.
-     *  `stem` is the data file's id — the card's deep-link id prefix
+     *  `stem` is the data file's id: the card's deep-link id prefix
      *  (issue #45). */
     function card(record, stem) {
       var html = '<article class="card mech-card" id="' + ROGUE.esc(ROGUE.recId(stem, record.id)) + '">';
@@ -75,7 +75,7 @@
      * One prose block of the charms section: subhead + text, an
      * optional `list` (the where-they-come-from sources), an optional
      * `trailing` paragraph, then `extra` (the diagrams that replace the
-     * block's former structure — issue #31).
+     * block's former structure: issue #31).
      */
     function charmProse(d, id, extra) {
       var block = ROGUE.proseById(d, id);
@@ -103,8 +103,8 @@
     }
 
     /**
-     * The netting example (issue #31): two bars — one of each Catching
-     * item — above the `.equation` netting math. Values from the two
+     * The netting example (issue #31): two bars: one of each Catching
+     * item: above the `.equation` netting math. Values from the two
      * records' `stack.per` (their sources cite the CalcValueInternal
      * EFFECT_CATCH_RATE line: count × 200 / count × 40). The caption is
      * labelled Catching-specific: only the netted pairs use this
@@ -158,7 +158,7 @@
         '<span class="equation__result">' +
         netText +
         '</span>' +
-        '<p class="equation__note">Catching-specific netting: the smaller total is subtracted from the larger on a 100% base — equal per-item values cancel item-for-item.</p>' +
+        '<p class="equation__note">Catching-specific netting: the smaller total is subtracted from the larger on a 100% base. Equal per-item values cancel item-for-item.</p>' +
         '</div>' +
         '</div>'
       );
@@ -185,7 +185,7 @@
     /**
      * One stack-chart row (issue #31): a column of bars, one per item
      * held, rising to the cap line. Bar values = min(count × per, cap)
-     * — the CalcValueInternal lines each record's source cites. Grace
+     *: the CalcValueInternal lines each record's source cites. Grace
      * rows plot BOTH version caps on a fixed 150 track (emerald 90 /
      * gold 150), the active version's line solid; the row's bars use
      * the active version's cap, so a version toggle re-renders them.
@@ -242,7 +242,7 @@
 
     /**
      * The stacking/cap chart (issue #31): one row per capped chance
-     * effect — the records carrying a `stack` field with a cap (10:
+     * effect: the records carrying a `stack` field with a cap (10:
      * five charms, five curses). Decorative (aria-hidden); the caption
      * and the cited cards below carry the meaning.
      */
@@ -258,13 +258,13 @@
         '<div class="stacks__grid" aria-hidden="true">' +
         rows.join('') +
         '</div>' +
-        '<p class="stacks__caption">Each column is one more item held — columns stop at the cap, where holding more adds nothing. Chance rows plot the capped chance (cap line at 90%); the Grace rows plot the stacked bonus itself (a move’s secondary-effect odds × (100 + bonus) / 100) with both version caps — Vanilla 90 (emerald) and EX 150 (gold), the active version’s line solid.</p>' +
+        '<p class="stacks__caption">Each column is one more item held. Columns stop at the cap, where holding more adds nothing. Chance rows plot the capped chance (cap line at 90%); the Grace rows plot the stacked bonus itself (a move’s secondary-effect odds × (100 + bonus) / 100) with both version caps: Vanilla 90 (emerald) and EX 150 (gold), the active version’s line solid.</p>' +
         '</div>'
       );
     }
 
     /** Version-scoped card grid. `stem` is the data file's id (the cards'
-     *  deep-link id prefix — issue #45). */
+     *  deep-link id prefix: issue #45). */
     function grid(records, stem) {
       return (
         '<div class="grid mech-grid">' +
@@ -345,7 +345,7 @@
 
       /* One section per remaining system: prose blocks + record grid.
          The 4th column is the data file's id (the cards' deep-link id
-         prefix — issue #45); it differs from the section id for the
+         prefix: issue #45); it differs from the section id for the
          unique-mons file ('unique-mons' vs 'mech-uniquemons'). */
       [
         ['mech-followmons', 'Followmons', files.followmons, 'followmons'],
