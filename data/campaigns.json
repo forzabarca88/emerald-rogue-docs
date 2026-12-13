@@ -2,18 +2,18 @@
   "meta": {
     "id": "campaigns",
     "title": "Legacy Campaigns",
-    "description": "The run's legacy campaign modes — seven challenge runs unlocked with hidden Easy Chat phrases, each with its own twist (weakest-Pokémon runs, one-hit trainer battles, auto-battle and more) and a low-is-better score tracked on your pause screen. They predate the modern quest-driven progression and live on in the hub's Config Room; the mechanics are identical between Vanilla and EX apart from the generation cap of the BST Cup, its in-battle form-change recheck (wired in Vanilla, never called in EX), and a mega-evolution score hook that neither build ever calls."
+    "description": "The run's legacy campaign modes: seven challenge runs unlocked with hidden Easy Chat phrases, each with its own twist (weakest-Pokémon runs, one-hit trainer battles, auto-battle and more) and a low-is-better score tracked on your pause screen. They predate the modern quest-driven progression and live on in the hub's Config Room. The mechanics are identical between Vanilla and EX apart from the BST Cup's generation cap, its in-battle form-change recheck (wired in Vanilla, never called in EX), and a mega-evolution score hook that neither build ever calls."
   },
   "prose": [
     {
       "id": "what-campaigns-are",
       "heading": "Challenge runs, the old way",
-      "text": "Campaigns are self-contained challenge modes for a run: one twist, one goal, one score. Unlike the modern quests, they are unlocked the old-school way — by saying a hidden two-word phrase to the assistant in your Config Room. Say the right thing and the campaign unlocks, and the next run you start plays under its rules. Seven phrases, seven campaigns; none of them combine with each other, and most work in any adventure type."
+      "text": "Campaigns are self-contained challenge modes for a run: one twist, one goal, one score. Unlike the modern quests, they unlock the old-school way: say a hidden two-word phrase to the assistant in your Config Room and the campaign unlocks. Your next run then plays under its rules. Seven phrases, seven campaigns. None of them combine with each other, and most work in any adventure type."
     },
     {
       "id": "how-scores-work",
       "heading": "Scores and best runs",
-      "text": "Five of the seven campaigns are scored, and in every case lower is better. Four count how many of your Pokémon faint over the whole run; the BST Cup instead scores the highest Base Stat Total of the Pokémon in your party at the moments its score is checked — see the BST Cup card for exactly when those checks fire. Your live score shows in the pause screen (the status menu grows a score line while a campaign is active), and once a campaign run completes the boss ladder, your best score is saved and shown next to the campaign when you talk to the assistant again. Completing a campaign run also marks it as done for your hall of fame."
+      "text": "Five of the seven campaigns are scored, and in every case lower is better. Four count how many of your Pokémon faint over the whole run. The BST Cup is the odd one out: it scores the highest Base Stat Total of the Pokémon in your party at the moments its score is checked (the BST Cup card lists exactly when those checks fire). Your live score shows in the pause screen, which grows a score line while a campaign is active. Once a campaign run completes the boss ladder, your best score is saved, and it waits next to the campaign when you talk to the assistant again. Completing a campaign run also marks it as done for your hall of fame."
     }
   ],
   "records": [
@@ -30,7 +30,7 @@
       "name": "How a campaign activates",
       "category": "campaign-overview",
       "versions": ["vanilla", "ex"],
-      "description": "When a run starts with an unlocked desired campaign, it is activated (unless you started the run by skipping straight to a difficulty, which disables campaigns) — but no announcement is ever shown: the 'Campaign Active!' and 'Aim for Low Score!' popup strings exist in the code, yet no code path ever pushes them, so the announcement the Config Room dialogue promises ('it'll be announced to you at the start of the Adventure') was never implemented. The BST Cup is the exception to 'works anywhere': it is cancelled if the run is in Gauntlet mode. Completing the boss ladder records your best score and marks the campaign complete.",
+      "description": "When a run starts with an unlocked desired campaign, it is activated (unless you started the run by skipping straight to a difficulty, which disables campaigns), but no announcement is ever shown: the 'Campaign Active!' and 'Aim for Low Score!' popup strings exist in the code, yet no code path ever pushes them, so the announcement the Config Room dialogue promises ('it'll be announced to you at the start of the Adventure') was never implemented. The BST Cup is the exception to 'works anywhere': it is cancelled if the run is in Gauntlet mode. Completing the boss ladder records your best score and marks the campaign complete.",
       "source": "src/rogue_campaign.c @vanilla L121-173 (activation: skip-to-difficulty disables, Gauntlet cancels BST Cup, per-campaign setup), L226-241 (completion at difficulty ≥ 14, best score saved) (identical @origin/expansion); src/rogue_popup.c @vanilla L328, L330 ('Campaign Active!' / 'Aim for Low Score!' strings — defined but never pushed, no call sites) (identical @origin/expansion)"
     },
     {
@@ -38,7 +38,7 @@
       "name": "BST Cup (Low BST)",
       "category": "campaign-mode",
       "versions": ["vanilla", "ex"],
-      "description": "Finish a full run with the weakest Pokémon you can: your score is the highest Base Stat Total among the Pokémon in your party when a score check runs — and only those moments matter. Checks fire at run activation (the initial sample, right after your party is replaced by the level 15 Sunkern), at the start of every trainer and wild battle, and — in Vanilla builds — when a Pokémon changes form in battle (the campaign code also carries a matching mega-evolution ratchet that neither build ever calls). The recorded maximum is a ratchet: it samples your current party, keeps the highest Base Stat Total seen so far, and never moves down. So a capture only matters if it is present before the next check, and releasing a strong Pokémon afterwards cannot unrecord it. The 'before a check' vs. 'after a check' difference: at the start of battle 4 your party holds a Bulbasaur (BST 318), so the check records 318; capture something during that battle, release the Bulbasaur before battle 5, and the battle-5 check sees only your weak team — but your recorded maximum stays 318. Had you released the Bulbasaur before battle 4, the check would never have seen it and the maximum would have stayed lower. This is the timing the Config Room's in-game note is pointing at: 'the score will update when starting a battle, to give you a chance to catch and release mons'. Setup restrictions (separate from the scoring above): the run forces a fresh start — your config resets (Pokédex generation cap 3 in Vanilla, 8 in EX), your party is wiped to a single level 15 Sunkern, you start with an Everstone Curse and a Species Clause Curse, 50 Link Cables and 8 Rare Candies, and TM06 (Toxic) is banned; Standard Battle Adventures only — the code cancels the campaign for a Gauntlet run (the in-game note also warns off Rainbow mode, but that check is commented out in the code), and starting a run by skipping to a difficulty disables it entirely.",
+      "description": "Finish a full run with the weakest Pokémon you can: your score is the highest Base Stat Total among the Pokémon in your party when a score check runs, and only those moments matter. Checks fire at run activation (the initial sample, right after your party is replaced by the level 15 Sunkern), at the start of every trainer and wild battle, and, in Vanilla builds only, when a Pokémon changes form in battle (the campaign code also carries a matching mega-evolution ratchet that neither build ever calls). The recorded maximum is a ratchet: it samples your current party, keeps the highest Base Stat Total seen so far, and never moves down. So a capture only matters if it is present before the next check, and releasing a strong Pokémon afterwards cannot unrecord it. The 'before a check' vs. 'after a check' difference: at the start of battle 4 your party holds a Bulbasaur (BST 318), so the check records 318; capture something during that battle, release the Bulbasaur before battle 5, and the battle-5 check sees only your weak team, but your recorded maximum stays 318. Had you released the Bulbasaur before battle 4, the check would never have seen it and the maximum would have stayed lower. This is the timing the Config Room's in-game note is pointing at: 'the score will update when starting a battle, to give you a chance to catch and release mons'. Setup restrictions (separate from the scoring above): the run forces a fresh start. Your config resets (Pokédex generation cap 3 in Vanilla, 8 in EX), your party is wiped to a single level 15 Sunkern, you start with an Everstone Curse and a Species Clause Curse, 50 Link Cables and 8 Rare Candies, and TM06 (Toxic) is banned. Standard Battle Adventures only: the code cancels the campaign for a Gauntlet run (the in-game note also warns off Rainbow mode, but that check is commented out in the code), and starting a run by skipping to a difficulty disables it entirely.",
       "differences": {
         "vanilla": "The forced Pokédex generation cap is Gen 1–3, and the in-battle form-change recheck is wired into the player battle controller.",
         "ex": "The forced Pokédex generation cap is Gen 1–8, deliberately leaving Gen 9 species out of the pool. The form-change recheck exists in the code but no EX call site invokes it, and the mega-evolution ratchet (a Mega Evolution would raise the recorded maximum) is likewise never called by either build."
@@ -58,7 +58,7 @@
       "name": "Battle Addict (Miniboss Battler)",
       "category": "campaign-mode",
       "versions": ["vanilla", "ex"],
-      "description": "The trainer-fight campaign: the Config Room description promises a run with no route encounters, only Strong Trainer (miniboss) battles, and your score is the number of your Pokémon that faint over the run — lower is better. The faint-count scoring is live; the 'no routes, only minibosses' path change is part of the legacy behaviour set (the path generator no longer special-cases this campaign), so in practice you get the score challenge on an otherwise normal path.",
+      "description": "The trainer-fight campaign: the Config Room description promises a run with no route encounters, only Strong Trainer (miniboss) battles, and your score is the number of your Pokémon that faint over the run; lower is better. The faint-count scoring is live; the 'no routes, only minibosses' path change is part of the legacy behaviour set (the path generator no longer special-cases this campaign), so in practice you get the score challenge on an otherwise normal path.",
       "source": "src/rogue_campaign.c @vanilla L175-224 (post-activation: score init), L290-305 (faint-count scoring), L243-271 (scored, low-is-better) (identical @origin/expansion); data/maps/Rogue_Hub_Interior_ConfigRoom/scripts.pory @vanilla L142-144 / @origin/expansion L142-144 (in-game description); src/rogue_adventurepaths.c @vanilla (no campaign special-casing in room selection) (identical @origin/expansion)"
     },
     {
@@ -66,7 +66,7 @@
       "name": "Auto Battler",
       "category": "campaign-mode",
       "versions": ["vanilla", "ex"],
-      "description": "Both you and your opponents pick moves at random in every battle — the same auto-move behaviour as the Auto Move Curse, applied for the whole run. Score is the faint count of your party over the run; lower is better. Works in any adventure type.",
+      "description": "Both you and your opponents pick moves at random in every battle: the same auto-move behaviour as the Auto Move Curse, applied for the whole run. Score is the faint count of your party over the run; lower is better. Works in any adventure type.",
       "source": "src/battle_controller_player.c @vanilla L3024-3026 (player moves auto-selected while the campaign is active), src/rogue_baked.c @vanilla L941, L955 (auto-pick in baked battle flows) (identical @origin/expansion); src/rogue_campaign.c @vanilla L290-305 (faint-count scoring) (identical @origin/expansion); data/maps/Rogue_Hub_Interior_ConfigRoom/scripts.pory @vanilla L146-147 / @origin/expansion L146-147 (in-game description)"
     },
     {
@@ -74,7 +74,7 @@
       "name": "LaterManner Mode",
       "category": "campaign-mode",
       "versions": ["vanilla", "ex"],
-      "description": "A campaign 'made for the streamer himself': the run forces a fresh start with a single level 15 Farfetch'd, wild encounters are allowed to repeat species back-to-back (the usual anti-repeat filter is disabled), and your score is the faint count of your party — lower is better. The in-game description is deliberately vague: 'You'll figure out the rest.'",
+      "description": "A campaign 'made for the streamer himself': the run forces a fresh start with a single level 15 Farfetch'd, wild encounters are allowed to repeat species back-to-back (the usual anti-repeat filter is disabled), and your score is the faint count of your party; lower is better. The in-game description is deliberately vague: 'You'll figure out the rest.'",
       "source": "src/rogue_campaign.c @vanilla L121-173 (pre-activation: config reset), L200-212 (post-activation: Farfetch'd Lv15) (identical @origin/expansion); src/rogue_controller.c @vanilla L8345-8352 / @origin/expansion L8336-8343 (anti-repeat wild-encounter filter disabled while active); data/maps/Rogue_Hub_Interior_ConfigRoom/scripts.pory @vanilla L150-152 / @origin/expansion L150-152 (in-game description)"
     },
     {
@@ -82,7 +82,7 @@
       "name": "Limited Capture (Pokeball Limit)",
       "category": "campaign-mode",
       "versions": ["vanilla", "ex"],
-      "description": "The no-catching challenge: every ball in your bag is banned for the run (all ball items, from Poké Balls up), and on activation five Poké Balls are removed and five Ultra Balls added for flavour. The goal is simply to complete the adventure without catching anything — Pokémon that are simply given to you (like the Lab's take-back) can still arrive. Unscored — it's about finishing, not scoring. Works in any adventure type.",
+      "description": "The no-catching challenge: every ball in your bag is banned for the run (all ball items, from Poké Balls up), and on activation five Poké Balls are removed and five Ultra Balls added for flavour. The goal is simply to complete the adventure without catching anything. Pokémon that are simply given to you (like the Lab's take-back) can still arrive. Unscored: it's about finishing, not scoring. Works in any adventure type.",
       "source": "src/rogue_campaign.c @vanilla L175-224 (post-activation: -5 Poké Balls, +5 Ultra Balls), L300-315 (all ball items banned while active) (identical @origin/expansion); data/maps/Rogue_Hub_Interior_ConfigRoom/scripts.pory @vanilla L155-156 / @origin/expansion L155-156 (in-game description)"
     },
     {
@@ -90,7 +90,7 @@
       "name": "One Hit Mode (One HP)",
       "category": "campaign-mode",
       "versions": ["vanilla", "ex"],
-      "description": "Every hit a trainer's Pokémon lands on your party faints you — in Trainer Battles, damage against your side is overridden to far exceed your max HP. Wild battles play normally, and damage-over-time and status effects work as usual, so the challenge is managing PP, status and which mon faces which trainer. Score is the faint count of your party over the run; lower is better. Works in any adventure type.",
+      "description": "Every hit a trainer's Pokémon lands on your party faints you. In Trainer Battles, damage against your side is overridden to far exceed your max HP. Wild battles play normally, and damage-over-time and status effects work as usual, so the challenge is managing PP, status and which mon faces which trainer. Score is the faint count of your party over the run; lower is better. Works in any adventure type.",
       "source": "src/battle_script_commands.c @vanilla L1327-1333 / @origin/expansion L2088-2094 (trainer-battle damage vs the player side forced to maxHP × 4 while active); src/rogue_campaign.c @vanilla L290-305 (faint-count scoring) (identical @origin/expansion); data/maps/Rogue_Hub_Interior_ConfigRoom/scripts.pory @vanilla L159-160 / @origin/expansion L159-160 (in-game description)"
     },
     {
@@ -98,7 +98,7 @@
       "name": "Campaign scores",
       "category": "campaign-overview",
       "versions": ["vanilla", "ex"],
-      "description": "Five campaigns are scored — BST Cup, Battle Addict, Auto Battler, LaterManner and One Hit — and in all of them lower is better. While a scored campaign is active, the run's status screen grows a score line. Best scores are saved when the run completes the boss ladder, and are shown next to the campaign name in the Config Room and on the hall of fame.",
+      "description": "Five campaigns are scored: BST Cup, Battle Addict, Auto Battler, LaterManner and One Hit, and in all of them lower is better. While a scored campaign is active, the run's status screen grows a score line. Best scores are saved when the run completes the boss ladder, and are shown next to the campaign name in the Config Room and on the hall of fame.",
       "source": "src/rogue_campaign.c @vanilla L226-271 (completion + best score, scored-campaign list, low-is-better), L273-282 (score value: highest party BST for the Cup, faint count otherwise) (identical @origin/expansion); src/rogue_controller.c @vanilla L2967-2973 / @origin/expansion L2954-2960 (score line added to the run status screen for scored campaigns); src/rogue_script.c @vanilla L861-890 (best score + campaign name buffering for the Config Room) (identical @origin/expansion); src/hall_of_fame.c @vanilla L1486-1497 / @origin/expansion L1490-1499 (campaign title + run score on the hall of fame)"
     }
   ]

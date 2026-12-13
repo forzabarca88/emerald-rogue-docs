@@ -2,18 +2,18 @@
   "meta": {
     "id": "game-modes",
     "title": "Game Modes",
-    "description": "The three selectable rule sets — Classic, Gauntlet and Fast Path — with their full rule tables, the dedicated adventure generators, and the cross-cutting interactions applied when a run's rules are generated. Identical between the Vanilla and EX versions."
+    "description": "The three selectable rule sets: Classic, Gauntlet and Fast Path, each with its full rule table, the dedicated adventure generators, and the cross-cutting interactions applied when a run's rules are generated. Identical between the Vanilla and EX versions."
   },
   "prose": [
     {
       "id": "overview",
       "heading": "Choosing a rule set",
-      "text": "The Game Modes menu (in the settings screen, opened from the hub's Config Room) offers three rule sets for your runs: Classic, the standard adventure; Gauntlet, a pre-built team versus back-to-back endgame trainers; and Fast Path, a speed-focused variant with richer rewards. A run's rules are generated from the selected mode when the run begins, and changing the mode in the settings screen updates the stored rules immediately. The settings screen can only be edited while no run is active, so the mode is locked for the duration of a run. All three modes exist identically in the Vanilla and EX versions."
+      "text": "The Game Modes menu sits in the settings screen (opened from the hub's Config Room) and offers three rule sets for your runs: Classic, the standard adventure; Gauntlet, a pre-built team against back-to-back endgame trainers; and Fast Path, a speed-focused variant with richer rewards. A run's rules are generated from the selected mode when the run begins, and changing the mode in the settings screen updates the stored rules immediately. You can only edit settings while no run is active, so the mode stays locked for the duration of a run. All three modes exist identically in the Vanilla and EX versions."
     },
     {
       "id": "rule-application",
       "heading": "Which runs disable quest progress",
-      "text": "When a run starts, the game copies the selected mode's rule table, adds your chosen Trainer Order, and stores the result as the run's rules. Quest progress can then be switched off in two ways: conditions fixed when the run starts — the game announces these with its 'Quests Inactive' popups as the run begins — and live checks that are re-evaluated every time the game tries to activate a quest.",
+      "text": "When a run starts, the game copies the selected mode's rule table, adds your chosen Trainer Order, and stores the result as the run's rules. Quest progress can then be switched off in two ways: conditions fixed when the run starts, which the game announces with its 'Quests Inactive' popups as the run begins, and live checks that are re-evaluated every time the game tries to activate a quest.",
       "eligibility": {
         "fixed": [
           {
@@ -22,7 +22,7 @@
           },
           {
             "label": "Replaying a remembered adventure",
-            "detail": "Both main and challenge quests are off, and the run even restores that adventure's saved settings before it starts — both 'Quests Inactive' popups appear."
+            "detail": "Both main and challenge quests are off, and the run even restores that adventure's saved settings before it starts, so both 'Quests Inactive' popups appear."
           }
         ],
         "live": [
@@ -36,7 +36,7 @@
           }
         ]
       },
-      "trailing": "Quests that are disabled still keep their unlocked status — nothing is lost if the disabling condition goes away later (charm removed). The Quests page groups main quests and challenges separately.",
+      "trailing": "Quests that are disabled still keep their unlocked status: nothing is lost if the disabling condition goes away later (charm removed). The Quests page groups main quests and challenges separately.",
       "source": "src/rogue_settings.c @vanilla L280-317 (rule generation: mode table copy, Official order bakes in disableChallengeQuests, charm branch), L319-329 (main-quest disable: baked flag or active replay), L332-349 (challenge-quest disable: baked flag, active replay, or any charm active) (identical @origin/expansion); src/rogue_quest.c @vanilla L205-240 (both checks gate quest activation) (identical @origin/expansion); src/rogue_controller.c @vanilla L4661-4663 (rules generated before the run becomes active), L4676-4699 (replay restores the remembered adventure's settings), L4817-4825 (the run-start 'Quests Inactive' popups) / @origin/expansion L4652-4654, L4675-4690, L4808-4816; src/rogue_popup.c @vanilla L381-383, L2099-2115 (popup title/subtitle strings) (identical @origin/expansion); src/rogue_charms.c @vanilla L245-266, L283-288 (charm values only exist while a run is active) / @origin/expansion L245-266, L283-288"
     }
   ],
@@ -64,7 +64,7 @@
       "code": "ROGUE_GAME_MODE_GAUNTLET",
       "category": "game-mode",
       "versions": ["vanilla", "ex"],
-      "description": "Prepare your team and then fight Mighty Trainers back to back without a chance to catch any Pokémon. (Disables Challenges) — the in-game wording; the one exception is the badge-0 prep board, where some routes can roll into catchable wild dens and a Catching Contest can rarely appear (see below), and from badge 1 on there is no catching loop at all.",
+      "description": "Prepare your team and then fight Mighty Trainers back to back without a chance to catch any Pokémon. (Disables Challenges) is the in-game wording, with one exception: the badge-0 prep board, where some routes can roll into catchable wild dens and a Catching Contest can rarely appear (see below). From badge 1 on there is no catching loop at all.",
       "source": "src/rogue_settings.c @vanilla L47-63 (identical @origin/expansion); src/rogue_settings_ui.c @vanilla L117, L342-347",
       "rules": [
         {
@@ -88,13 +88,13 @@
         {
           "id": "gauntlet-mighty-trainers",
           "label": "Back-to-back Mighty Trainers",
-          "detail": "All trainer teams — including the bosses — are generated at final champion difficulty (the highest difficulty tier), and the per-badge level caps are removed so trainer levels scale to the maximum.",
+          "detail": "All trainer teams, including the bosses, are generated at final champion difficulty (the highest difficulty tier), and the per-badge level caps are removed so trainer levels scale to the maximum.",
           "source": "src/rogue_settings.c @vanilla L54-55 (identical @origin/expansion); src/rogue_trainers.c @vanilla L1598-1601, L327 (identical @origin/expansion)"
         },
         {
           "id": "gauntlet-boss-rhythm",
           "label": "Short runs between bosses",
-          "detail": "A dedicated adventure generator opens the run with a prep board (badge 0) built as a seven-column path — five route columns, the empty pre-boss split, and the final boss column — rolled at difficulty 7 (the last gym stage, just below the Elite Four), so the board is survivable prep rather than endgame gauntlet; the route column closest to the boss is always converted into a Full Rest Stop, giving one guaranteed heal right before the split. Every subsequent board is only two columns long — the pre-boss split and the boss column — so the Mighty Trainer battles come back to back. A shrine is always offered, and honey trees, mysterious signs, battle sims, labs and game shows are excluded from the paths.",
+          "detail": "A dedicated adventure generator opens the run with a prep board (badge 0) built as a seven-column path: five route columns, the empty pre-boss split and the final boss column. It is rolled at difficulty 7 (the last gym stage, just below the Elite Four), so the board is survivable prep rather than endgame gauntlet, and the route column closest to the boss is always converted into a Full Rest Stop, giving one guaranteed heal right before the split. Every subsequent board is only two columns long (the pre-boss split and the boss column), so the Mighty Trainer battles come back to back. A shrine is always offered, and honey trees, mysterious signs, battle sims, labs and game shows are excluded from the paths.",
           "source": "src/rogue_settings.c @vanilla L62 (identical @origin/expansion); src/rogue_adventurepaths.c @vanilla L136-144 (badge-0 board rolled at difficulty 7), L665-676 (gauntlet: the route column closest to the boss becomes a rest stop), L1012-1016 (gauntlet rest stops are always Full), L1173-1193 (totalLength: 7 on badge 0, then 2), L739-741 (shrine always offered), L786-791 (labs and game shows off, dark deal always allowed) (identical @origin/expansion)"
         },
         {
@@ -136,7 +136,7 @@
         {
           "id": "gauntlet-catching-note",
           "label": "No real catching opportunities",
-          "detail": "The in-game text says there is no chance to catch any Pokémon: honey trees, mysterious signs and battle sims are excluded from Gauntlet paths and every trainer fights with final-champion-tier teams, so there is no real catching loop. Wild dens are the exception — the first (prep) path still applies the generic wild-dens conversion, so some of its routes can become dens — and a catching-contest room can rarely appear, but neither is part of the intended loop.",
+          "detail": "The in-game text says there is no chance to catch any Pokémon: honey trees, mysterious signs and battle sims are excluded from Gauntlet paths and every trainer fights with final-champion-tier teams, so there is no real catching loop. Wild dens are the exception: the first (prep) path still applies the generic wild-dens conversion, so some of its routes can become dens. A catching-contest room can rarely appear too, but neither is part of the intended loop.",
           "source": "src/rogue_settings_ui.c @vanilla L342-347 (identical @origin/expansion); src/rogue_adventurepaths.c @vanilla L727-779 (honey tree, sign and battle sim excluded from Gauntlet; catching contest at 33% is not), L869-935 (wild-dens phase: the generic per-difficulty conversion applies to Gauntlet's first path) (identical @origin/expansion)"
         }
       ]
@@ -171,7 +171,7 @@
         {
           "id": "fast-path-generator",
           "label": "Dedicated fast-path adventure generator",
-          "detail": "A dedicated generator produces shorter, faster runs: on odd-numbered difficulty steps the path shrinks to four columns and every route is replaced — the generator first places the qualified special encounters (repeatable rest stops, weight 100/20/5/1, plus one-off honey trees, mysterious signs, shrines, catching contests and dark deals/labs/game shows where applicable), with only the leftover routes falling through to wild dens; even steps keep the routes (six columns). On the champion ladder (final two boss tiers) the full five-column path is used.",
+          "detail": "A dedicated generator produces shorter, faster runs: on odd-numbered difficulty steps the path shrinks to four columns and every route is replaced. The generator first places the qualified special encounters (repeatable rest stops at weight 100/20/5/1, plus one-off honey trees, mysterious signs, shrines, catching contests and dark deals/labs/game shows where applicable), with only the leftover routes falling through to wild dens. Even steps keep the routes (six columns). On the champion ladder (final two boss tiers) the full five-column path is used.",
           "source": "src/rogue_settings.c @vanilla L69 (identical @origin/expansion); src/rogue_adventurepaths.c @vanilla L631-637 (odd/even route hiding), L829-866 (replace every route on hidden steps via weighted special encounters), L352-466 (rest-stop 100/20/5/1 weights, one-off encounters zero once placed), L486-490 (wild-den fallback), L870-880 (leftover routes become wild dens), L1183-1188 (totalLengths) (identical @origin/expansion)"
         }
       ]
