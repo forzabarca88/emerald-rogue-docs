@@ -53,8 +53,11 @@
  *    and descriptions, and the single base URL `site.url`. Both files are
  *    written into the temp dir BEFORE the rename, so they are part of the
  *    atomic publish. The build also fails (naming site.json) when `site.url`
- *    is missing or not an absolute http(s) URL, or when a nav entry has no
- *    `pages` entry with a non-empty title + description.
+ *    is missing or not an absolute http(s) URL, when a nav entry has no
+ *    `pages` entry with a non-empty title + description, or when a nav id
+ *    is off-shape: nav ids share the `meta.id` convention (NAV_ID) because
+ *    they become dist file names, sitemap URLs and canonical hrefs, so an
+ *    off-shape id must never reach `path.join` or the generated markup.
  * 5. Injects one `<link rel="canonical" href="<base>/<id>">` into each nav
  *    page's copied shell in the temp dir, anchored after its static
  *    `og:url` meta line (issue #191): GitHub Pages serves both `/<id>` and
@@ -98,6 +101,14 @@ const tmpDir = path.join(root, `dist.tmp-${process.pid}`);
  * below only ever fires for hyphenated ids.
  */
 const BUNDLE_ID = /^[a-z][a-z0-9-]*$/;
+
+/** data/site.json nav ids share the meta.id shape (BUNDLE_ID above): each
+ * nav id becomes a dist file name (`<id>.html`), a sitemap `<loc>` URL and
+ * a canonical `<link>` href, so seoConfigFrom validates nav entries against
+ * the same convention and fails the build by name on anything off-shape —
+ * a malformed id can never reach `path.join` (path traversal) or the
+ * generated markup. */
+const NAV_ID = BUNDLE_ID;
 /** Files under site/ that are never published to dist/ (repo-internal docs). */
 const DIST_EXCLUDE = new Set(['css/DESIGN.md']);
 /** Fixed file names the build itself emits into dist/data/ — a lazy data
@@ -305,7 +316,9 @@ function xmlEscape(value) {
  * (`<base>/<id>` — the clean form issue #175 D-D declares, matching the
  * shells' `og:url`, the injected canonical <link> and the sitemap `<loc>`).
  * Adds a named error instead of returning when the config is missing or
- * incomplete.
+ * incomplete; every nav id is shape-validated against the id convention
+ * (NAV_ID) before it is used, because the ids become file names and URLs
+ * downstream.
  */
 function seoConfigFrom(siteData) {
   const ctx = 'data/site.json:';
@@ -340,6 +353,15 @@ function seoConfigFrom(siteData) {
   }
   const out = [];
   for (const id of nav) {
+    // shape-validate before the id flows into `pages[id]`, the sitemap URL
+    // and injectCanonicalLinks' path.join(tmpDir, `${id}.html`)
+    if (!NAV_ID.test(id)) {
+      fail(
+        `${ctx} nav entry ${JSON.stringify(id)} must match ${NAV_ID} (the repo's id convention,` +
+          ` shared with data meta.id): nav ids become dist file names, sitemap URLs and canonical hrefs`,
+      );
+      continue;
+    }
     const page = pages[id];
     if (typeof page !== 'object' || page === null || Array.isArray(page)) {
       fail(`${ctx} nav entry ${JSON.stringify(id)} has no matching "pages.${id}" object`);
