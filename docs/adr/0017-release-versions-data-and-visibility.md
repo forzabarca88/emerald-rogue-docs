@@ -4,7 +4,7 @@
 > `documented` pointer), locked to `scripts/verify/baseline.json`, rendered as a dedicated footer
 > line on all 12 pages, and gated by the build. Future releases are data changes, not code changes.
 
-- **Status:** Accepted
+- **Status:** Accepted (placement and selector-deferral decisions superseded in part by ADR-0018; data-model, lockstep and build-gate decisions remain Accepted)
 - **Date range:** 2026-12-14
 - **Category:** data-model / ux
 - **Sources:**
