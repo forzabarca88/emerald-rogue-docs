@@ -23,6 +23,8 @@ This is a mandatory requirement.
 
 ### Writing style
 
+The following style guidance applies ONLY to end-user facing written content, such as the writing on the website and the repository `README.md`.
+
 - Don't use em-dashes as most humans would dislike them for the purposes of this project.
 - For prose, use a writing style which would be suitable for a video gaming magazine/guide/article.
 - **Don't** use heavy formal language, or a robotic flat tone. **Do** use a light, enthusiastic tone that is engaging to the reader.
