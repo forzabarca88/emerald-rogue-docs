@@ -34,7 +34,7 @@
     }
   },
   "releases": {
-    "_comment": "The documented game releases the site renders (issue #211). 'documented' names the entry in 'list' the site shows; each entry's 'versions' must equal scripts/verify/baseline.json's per-branch version fields, so bump this block and baseline.json together (test/baseline.test.mjs enforces the lockstep). Future releases are new 'list' entries. See ADR-0017.",
+    "_comment": "The documented game releases the site renders (issue #211). 'list' is newest-first and 'documented' must name list[0]: the release the site's records are extracted from, kept in lockstep with scripts/verify/baseline.json (bump both together; test/baseline.test.mjs enforces it). Historical entries record older releases, citing their version-bump commits with full @<40-hex-sha> source refs. scripts/build.mjs validateReleases enforces the shape: unique strictly-descending dates, SAVE_VER_ID-style saveVersion markers, and versions keyed exactly by versions.order for the documented entry, a non-empty subset for historical ones. See ADR-0017.",
     "documented": "2.2.1",
     "list": [
       {
@@ -44,7 +44,31 @@
           "vanilla": "v2.2.1a",
           "ex": "EX v2.2.1"
         },
-        "source": "src/data/rogue_strings.h @vanilla L6 (gText_RogueVersion = v2.2.1a) / @origin/expansion L6 (gText_RogueVersion = v2.2.1), L9 (gText_RogueVersionPrefix = EX)"
+        "date": "2026-09-07",
+        "saveVersion": "SAVE_VER_ID_2_2_1",
+        "source": "src/data/rogue_strings.h @vanilla L6 (gText_RogueVersion = v2.2.1a) / @origin/expansion L6 (gText_RogueVersion = v2.2.1), L9 (gText_RogueVersionPrefix = EX); include/rogue_save.h @vanilla L20 (SAVE_VER_ID_2_2_1)"
+      },
+      {
+        "id": "2.2.0",
+        "name": "v2.2.0",
+        "versions": {
+          "vanilla": "v2.2.0",
+          "ex": "EX v2.2.0"
+        },
+        "date": "2026-08-29",
+        "saveVersion": "SAVE_VER_ID_2_2_0",
+        "source": "src/data/rogue_strings.h @92d5db40f96370b750475d4f2edb8e61980ffa73 L6 (gText_RogueVersion = v2.2.0), L8-12 (EX/Vanilla prefix gate); include/rogue_save.h @92d5db40f96370b750475d4f2edb8e61980ffa73 L19 (SAVE_VER_ID_2_2_0), L21 (SAVE_VER_ID_LATEST)"
+      },
+      {
+        "id": "2.1.2",
+        "name": "v2.1.2",
+        "versions": {
+          "vanilla": "v2.1.2",
+          "ex": "EX v2.1.2"
+        },
+        "date": "2026-05-20",
+        "saveVersion": "SAVE_VER_ID_2_1_2",
+        "source": "src/data/rogue_strings.h @2befb5b7d08da5a28fcee35b06a707dbb2fec25b L6 (gText_RogueVersion = v2.1.2), L8-12 (EX/Vanilla prefix gate); include/rogue_save.h @2befb5b7d08da5a28fcee35b06a707dbb2fec25b L21 (SAVE_VER_ID_2_1_2), L23 (SAVE_VER_ID_LATEST)"
       }
     ]
   },
