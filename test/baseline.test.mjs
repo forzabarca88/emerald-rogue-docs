@@ -260,7 +260,7 @@ test('releases data matches the verify baseline (the documented release) and the
     seenDates.add(date);
     if (index > 0) {
       assert.ok(
-        new Date(date) > new Date(dates[index - 1]),
+        new Date(date) < new Date(dates[index - 1]),
         `data/site.json releases.list[${index}].date (${JSON.stringify(date)}) must be older than releases.list[${index - 1}].date (${JSON.stringify(dates[index - 1])}): the list is newest-first`
       );
     }

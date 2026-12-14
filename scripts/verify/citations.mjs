@@ -15,13 +15,18 @@
  *
  * Every object with a string `source` property in data/*.json is a citation
  * record (record label = nearest id, else label, else name, else JSON
- * pointer). A citation is a `path @vanilla` / `path @origin/expansion`
- * match; the line refs for a citation are all `L<start>[-<end>]` from that
- * match to the next. Classifications (never a parse failure):
+ * pointer). A citation is a `path @vanilla` / `path @origin/expansion` /
+ * `path @<40-hex-sha>` match (the third form is commit-pinned: a historical
+ * release with no tag cites its bump commit; keep this grammar in sync with
+ * site/js/render.js citeHtml); the line refs for a citation are all
+ * `L<start>[-<end>]` from that match to the next. Classifications (never a
+ * parse failure):
  *   - claim         — `identical`/`lines` @origin/expansion: the preceding
  *     valid citation's file must be byte-identical between branches (git
  *     blob SHA of the vanilla working-tree file == blob SHA of
- *     origin/expansion:<path>, one long-lived `git cat-file --batch`)
+ *     origin/expansion:<path>, one long-lived `git cat-file --batch`).
+ *     Claims never attach to a commit-pinned citation: a historical blob
+ *     has no other branch to compare against)
  *   - continuation  — a path token with no extension / not Makefile (the
  *     bare `/` of `… / @origin/expansion L…`): attaches (ref, line refs) to
  *     the most recent valid citation in the same string
@@ -32,14 +37,18 @@
  *     skipped, and the record is listed as zero-citation
  *
  * Checks: file existence per ref (vanilla = working tree, expansion = blob
- * present) + every line ref well-formed (no zero-start, no reversed
+ * present, commit-pinned = blob present at the cited commit, fetched in the
+ * same long-lived `git cat-file --batch`; every cited SHA must already be
+ * in the repo, checked with `git cat-file -e`, or the run fails naming the
+ * fetch command) + every line ref well-formed (no zero-start, no reversed
  * range) and in bounds (line count = \n count + 1 if the file lacks a
  * trailing newline; each distinct file read once per branch). Dual
  * cites use different line numbers per branch — never parity-assumed.
  *
  * Verify mode exits 0 with "ALL CITATIONS VERIFIED: …" or 1 with
  * "FAILURES: <n>" after printing every FAIL line. Impact mode always exits 0
- * (it reports, it does not gate).
+ * (it reports, it does not gate) and skips commit-pinned units: historical
+ * blobs are immutable, so indexing them would report false "affected" hits.
  */
 
 import { execFileSync, spawnSync } from 'node:child_process';
@@ -54,7 +63,9 @@ const DATA_DIR = path.join(PROJECT_ROOT, 'data');
 const BASELINE_PATH = path.join(PROJECT_ROOT, 'scripts', 'verify', 'baseline.json');
 const DEFAULT_REPO = 'references/pokeemerald-rogue';
 
-const CITATION_RE = /([A-Za-z0-9_\-./<>]+)\s+@(vanilla|origin\/expansion)/g;
+// keep in sync with site/js/render.js citeHtml (third ref form:
+// commit-pinned, a full 40-hex lowercase SHA, e.g. a pre-tag release's bump commit)
+const CITATION_RE = /([A-Za-z0-9_\-./<>]+)\s+@(vanilla|origin\/expansion|[0-9a-f]{40})/g;
 const LINE_REF_RE = /L(\d+)(?:-(\d+))?/g;
 const CLAIM_TOKENS = new Set(['identical', 'lines']);
 const SHA_RE = /^[0-9a-f]{40}$/;
@@ -226,7 +237,7 @@ function parseSource(source) {
   const units = [];
   const claims = [];
   let unattached = 0;
-  let lastValid = null; // { file, isGlob } — the most recent valid citation
+  let lastValid = null; // { file, isGlob, ref }: the most recent valid citation
   matches.forEach((match, i) => {
     // Line refs for this match: everything from the end of the match to the
     // next match (annotation L-refs and sub-range lists included; a "/"
@@ -236,8 +247,10 @@ function parseSource(source) {
     const kind = classifyToken(match.token);
     if (kind === 'claim') {
       // Attach the byte-identical claim to the preceding valid citation's file.
-      // A claim with nothing to attach to (or a @vanilla claim) is unverifiable.
-      if (lastValid && match.ref === 'origin/expansion') {
+      // A claim with nothing to attach to (or a @vanilla claim) is
+      // unverifiable, and so is one following a commit-pinned citation: a
+      // historical blob has no other branch to compare against.
+      if (lastValid && match.ref === 'origin/expansion' && !SHA_RE.test(lastValid.ref)) {
         claims.push({ file: lastValid.file, isGlob: lastValid.isGlob, word: match.token });
       } else {
         unattached += 1;
@@ -257,7 +270,7 @@ function parseSource(source) {
       return;
     }
     units.push({ file: match.token, isGlob: kind === 'glob', ref: match.ref, lineRefs, continued: false });
-    lastValid = { file: match.token, isGlob: kind === 'glob' };
+    lastValid = { file: match.token, isGlob: kind === 'glob', ref: match.ref };
   });
   return { units, claims, unattached };
 }
@@ -282,33 +295,36 @@ function blobSha(buffer) {
 }
 
 /**
- * One long-lived `git cat-file --batch` process for ALL expansion files:
+ * One long-lived `git cat-file --batch` process for ALL blob requests:
  * every requested object comes back as `<sha> <type> <size>\n<bytes>\n` (or
- * `<40 zeros> missing\n`).
+ * `<40 zeros> missing\n`). `specifiers` are full `<ref>:<path>` strings:
+ * `origin/expansion:<path>` for branch files and `<40-hex-sha>:<path>` for
+ * commit-pinned citations. The returned cache is keyed by the full
+ * specifier.
  */
-function fetchExpansionFiles(repo, files) {
-  const unique = [...new Set(files)];
+function fetchBlobs(repo, specifiers) {
+  const unique = [...new Set(specifiers)];
   const cache = new Map();
   if (unique.length === 0) return cache;
-  const out = gitBuffer(repo, ['cat-file', '--batch'], unique.map((f) => `origin/expansion:${f}\n`).join(''));
+  const out = gitBuffer(repo, ['cat-file', '--batch'], unique.map((s) => `${s}\n`).join(''));
   let offset = 0;
-  for (const file of unique) {
+  for (const specifier of unique) {
     const headerEnd = out.indexOf(0x0a, offset);
-    if (headerEnd === -1) fail(`git cat-file --batch output ended early (no header for ${file})`);
+    if (headerEnd === -1) fail(`git cat-file --batch output ended early (no header for ${specifier})`);
     const header = out.subarray(offset, headerEnd).toString('utf8');
     offset = headerEnd + 1;
     const [sha, type, sizeStr] = header.split(' ');
     if (sha === '0'.repeat(40) || type === 'missing') {
-      cache.set(file, { exists: false, sha: null, lineCount: 0 });
+      cache.set(specifier, { exists: false, sha: null, lineCount: 0 });
       continue;
     }
     const size = Number(sizeStr);
     if (!Number.isInteger(size) || size < 0 || offset + size + 1 > out.length) {
-      fail(`git cat-file --batch output is malformed for ${file} (header: ${JSON.stringify(header)})`);
+      fail(`git cat-file --batch output is malformed for ${specifier} (header: ${JSON.stringify(header)})`);
     }
     const bytes = out.subarray(offset, offset + size);
     offset += size + 1; // object bytes + the trailing newline git emits
-    cache.set(file, { exists: true, sha, lineCount: lineCount(bytes) });
+    cache.set(specifier, { exists: true, sha, lineCount: lineCount(bytes) });
   }
   return cache;
 }
@@ -318,6 +334,7 @@ class RepoFiles {
     this.repo = repo;
     this.vanillaCache = new Map();
     this.expansionCache = new Map();
+    this.shaCache = new Map(); // "<40-hex-sha>:<path>" -> { exists, sha, lineCount }, pre-fetched via fetchBlobs
     this.lsVanilla = null;
     this.lsExpansion = null;
   }
@@ -353,10 +370,17 @@ class RepoFiles {
       : { exists: false, lineCount: 0, sha: null };
   }
 
-  /** Expansion file info (must be pre-fetched via fetchExpansionFiles). */
+  /** Expansion file info (must be pre-fetched via fetchBlobs). */
   expansionInfo(file) {
     const info = this.expansionCache.get(file);
     if (info === undefined) fail(`internal: expansion file ${file} was not pre-fetched`);
+    return info;
+  }
+
+  /** Commit-pinned blob info (must be pre-fetched via fetchBlobs). */
+  shaInfo(ref, file) {
+    const info = this.shaCache.get(`${ref}:${file}`);
+    if (info === undefined) fail(`internal: commit-pinned blob ${ref}:${file} was not pre-fetched`);
     return info;
   }
 
@@ -386,13 +410,24 @@ function failLine(record, file, ref, problem) {
 function checkUnit(record, unit, files) {
   const failures = [];
   if (unit.isGlob) {
+    if (SHA_RE.test(unit.ref)) {
+      // A commit-pinned cite has no tree to expand: a glob path cannot be
+      // resolved at one commit (fail loudly, never silently skip).
+      failures.push(failLine(record, unit.file, unit.ref, 'glob paths cannot be cited at a pinned commit'));
+      return failures;
+    }
     // Glob: >=1 matching file on the branch; line-range checks are skipped.
     if (files.expandGlob(unit.file, unit.ref).length === 0) {
       failures.push(failLine(record, unit.file, unit.ref, `missing on ${unit.ref}`));
     }
     return failures;
   }
-  const info = unit.ref === 'vanilla' ? files.vanillaInfo(unit.file) : files.expansionInfo(unit.file);
+  const info =
+    unit.ref === 'vanilla'
+      ? files.vanillaInfo(unit.file)
+      : SHA_RE.test(unit.ref)
+        ? files.shaInfo(unit.ref, unit.file)
+        : files.expansionInfo(unit.file);
   if (!info.exists) {
     failures.push(failLine(record, unit.file, unit.ref, `missing on ${unit.ref}`));
     return failures;
@@ -443,25 +478,44 @@ function verifyMode(repo) {
   // Raw mention stats over the 528 source fields (sanity self-check).
   let mentionVanilla = 0;
   let mentionExpansion = 0;
+  let mentionSha = 0;
   let lineRefsRaw = 0;
   let fileLevelFields = 0;
   let multiCiteFields = 0;
   for (const record of records) {
     mentionVanilla += (record.source.match(/@vanilla/g) ?? []).length;
     mentionExpansion += (record.source.match(/@origin\/expansion/g) ?? []).length;
+    mentionSha += (record.source.match(/@[0-9a-f]{40}/g) ?? []).length;
     const refs = (record.source.match(/L\d+(?:-\d+)?/g) ?? []).length;
     lineRefsRaw += refs;
     if (refs === 0) fileLevelFields += 1;
     if (record.source.includes(';') && [...record.source.matchAll(CITATION_RE)].length > 0) multiCiteFields += 1;
   }
 
-  // Gather every expansion file the checks will need, then fetch them all in
-  // one long-lived `git cat-file --batch` process.
+  // Commit-pinned cites (@<40-hex>) read immutable blobs at the pinned
+  // commit. Every cited SHA must be in the repo before any checking: fail
+  // loudly with the fetch command (never silently skip a record).
+  const citedShas = [...new Set(parsed.flatMap(({ parse }) => parse.units.filter((u) => SHA_RE.test(u.ref)).map((u) => u.ref)))].sort();
+  for (const sha of citedShas) {
+    if (!shaInRepo(repo, sha)) {
+      fail(
+        `Cited commit ${sha} is not in the repo: fetch it first with "git -C ${repo} fetch --depth 1 origin ${sha}", then re-run`,
+      );
+    }
+  }
+
+  // Gather every blob the checks will need: expansion-tree files (named
+  // @origin/expansion cites and byte-identity claims) and commit-pinned
+  // blobs (<sha>:<path>), then fetch them all in one long-lived
+  // `git cat-file --batch` process.
   const files = new RepoFiles(repo);
   const expansionNeeded = new Set();
+  const shaNeeded = new Set();
   for (const { parse } of parsed) {
     for (const unit of parse.units) {
-      if (unit.ref === 'origin/expansion' && !unit.isGlob) expansionNeeded.add(unit.file);
+      if (unit.isGlob) continue;
+      if (unit.ref === 'origin/expansion') expansionNeeded.add(unit.file);
+      else if (SHA_RE.test(unit.ref)) shaNeeded.add(`${unit.ref}:${unit.file}`);
     }
     for (const claim of parse.claims) {
       if (claim.isGlob) {
@@ -471,7 +525,9 @@ function verifyMode(repo) {
       }
     }
   }
-  files.expansionCache = fetchExpansionFiles(repo, [...expansionNeeded]);
+  const blobs = fetchBlobs(repo, [...[...expansionNeeded].map((f) => `origin/expansion:${f}`), ...shaNeeded]);
+  files.expansionCache = new Map([...expansionNeeded].map((f) => [f, blobs.get(`origin/expansion:${f}`)]));
+  files.shaCache = new Map([...shaNeeded].map((s) => [s, blobs.get(s)]));
 
   // Run every check, collecting ALL failures.
   const failures = [];
@@ -499,12 +555,14 @@ function verifyMode(repo) {
   let directUnits = 0;
   let continuedUnits = 0;
   let globUnits = 0;
+  let shaUnits = 0;
   let claimCount = 0;
   let unattached = 0;
   for (const { parse } of parsed) {
     directUnits += parse.units.filter((u) => !u.continued).length;
     continuedUnits += parse.units.filter((u) => u.continued).length;
     globUnits += parse.units.filter((u) => u.isGlob).length + parse.claims.filter((c) => c.isGlob).length;
+    shaUnits += parse.units.filter((u) => SHA_RE.test(u.ref)).length;
     claimCount += parse.claims.length;
     unattached += parse.unattached;
   }
@@ -515,6 +573,9 @@ function verifyMode(repo) {
   console.log(`verifying citations — ${path.relative(PROJECT_ROOT, repo) || repo}`);
   console.log(`  vanilla:   working tree (branch vanilla) @ ${headSha}`);
   console.log(`  expansion: origin/expansion @ ${expansionSha}`);
+  if (citedShas.length > 0) {
+    console.log(`  commit-pinned: ${shaUnits} unit(s) at ${citedShas.length} commit(s) (immutable blobs at the cited commits)`);
+  }
   if (failures.length > 0) {
     console.log('');
     for (const line of failures) console.log(line);
@@ -531,9 +592,9 @@ function verifyMode(repo) {
     .map((f) => `${f.replace(/\.json$/, '')} ${perFile.get(f).ok + perFile.get(f).failed + perFile.get(f).skipped}`)
     .join(', ');
   console.log(`  source fields: ${records.length} total (${perFileCounts})`);
-  console.log(`  raw mentions: ${mentionVanilla} @vanilla, ${mentionExpansion} @origin/expansion`);
+  console.log(`  raw mentions: ${mentionVanilla} @vanilla, ${mentionExpansion} @origin/expansion, ${mentionSha} @<sha>`);
   console.log(`  line refs: ${lineRefsRaw} L-refs (raw); ${fileLevelFields} file-level (no L) fields; ${multiCiteFields} ; multi-cite fields`);
-  console.log(`  parsed: ${directUnits} direct citations + ${continuedUnits} continuations (${globUnits} glob), ${claimCount} byte-identical claims, ${unattached} unattached`);
+  console.log(`  parsed: ${directUnits} direct citations + ${continuedUnits} continuations (${globUnits} glob, ${shaUnits} commit-pinned), ${claimCount} byte-identical claims, ${unattached} unattached`);
   console.log(`  records: ${[...perFile.values()].reduce((n, c) => n + c.ok, 0)} ok, ${[...perFile.values()].reduce((n, c) => n + c.failed, 0)} failed, ${[...perFile.values()].reduce((n, c) => n + c.skipped, 0)} skipped (no verifiable citations)`);
   if (zeroCitation.length > 0) {
     console.log('');
@@ -592,6 +653,10 @@ function impactMode(repo) {
   for (const { record, parse } of parsed) {
     const add = (file, ref) => addIndex(file, record.file, record.label, ref);
     for (const unit of parse.units) {
+      // Commit-pinned units stay out of the index: their blobs are immutable
+      // historical snapshots, and indexing them would report false "affected"
+      // hits whenever a current-branch file with the same path changes.
+      if (SHA_RE.test(unit.ref)) continue;
       if (unit.isGlob) {
         for (const f of files.expandGlob(unit.file, unit.ref)) add(f, unit.ref);
       } else {

@@ -445,8 +445,11 @@
    * baseline (data/site.json `citations`: repo URL + per-branch SHAs).
    *
    * Parses with the SAME grammar as scripts/verify/citations.mjs (keep in
-   * sync): a citation is a `path @vanilla` / `path @origin/expansion` match;
-   * its line refs are all `L<a>[-<b>]` from that match up to the next one;
+   * sync): a citation is a `path @vanilla` / `path @origin/expansion` /
+   * `path @<40-hex-sha>` match (the third form is commit-pinned: a
+   * historical release with no tag cites its bump commit, and the ref
+   * itself is the permalink SHA); its line refs are all `L<a>[-<b>]` from
+   * that match up to the next one;
    * `identical`/`lines` are byte-identity claims (never linked); a
    * bare extension-less token (the `/` of `… / @origin/expansion L…`) is a
    * continuation of the previous citation's file on the other branch; `<…>`
@@ -458,7 +461,7 @@
    */
   ROGUE.citeHtml = function (source) {
     var text = String(source === null || source === undefined ? '' : source);
-    var CITATION_RE = /([A-Za-z0-9_\-./<>]+)\s+@(vanilla|origin\/expansion)/g; // keep in sync with scripts/verify/citations.mjs
+    var CITATION_RE = /([A-Za-z0-9_\-./<>]+)\s+@(vanilla|origin\/expansion|[0-9a-f]{40})/g; // keep in sync with scripts/verify/citations.mjs (third ref form: commit-pinned 40-hex SHA)
     var LINE_REF_RE = /L(\d+)(?:-(\d+))?/g; // keep in sync with scripts/verify/citations.mjs
     var CLAIM_TOKENS = ['identical', 'lines']; // keep in sync with scripts/verify/citations.mjs
     var citations = siteOrEmpty().citations;
@@ -467,6 +470,9 @@
     if (!repo || !refShas.vanilla || !refShas.expansion) return ROGUE.esc(text);
 
     var shaFor = function (ref) {
+      // Commit-pinned cite: the ref IS the pinned commit SHA (mirror of the
+      // SHA_RE check in scripts/verify/citations.mjs, keep in sync).
+      if (/^[0-9a-f]{40}$/.test(ref)) return ref;
       return ref === 'vanilla' ? refShas.vanilla : refShas.expansion;
     };
     // Token classification mirrors classifyToken() in scripts/verify/citations.mjs (order matters: claims first).

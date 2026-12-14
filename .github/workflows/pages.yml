@@ -69,7 +69,10 @@ jobs:
     # Merge gate for citation accuracy (issue #55): the verifier
     # (scripts/verify/citations.mjs) reads the vendored game repo, which is
     # gitignored and never committed — this job builds it at run time at the
-    # two baseline SHAs from scripts/verify/baseline.json. A depth-1 clone
+    # two baseline SHAs from scripts/verify/baseline.json, plus every
+    # commit-pinned SHA cited in data/site.json releases[].source (issue
+    # #211 r2: historical releases with no tag cite their bump commit). A
+    # depth-1 clone
     # (the game repo's default branch is vanilla = the vanilla baseline)
     # plus a depth-1 fetch of both baseline SHAs: the verifier reads full
     # file contents from the vanilla working tree and from origin/expansion
@@ -105,6 +108,26 @@ jobs:
           git -C references/pokeemerald-rogue update-ref refs/remotes/origin/expansion "$EXPANSION_SHA"
           echo "vanilla:   $(git -C references/pokeemerald-rogue rev-parse HEAD)"
           echo "expansion: $(git -C references/pokeemerald-rogue rev-parse origin/expansion)"
+      - name: Fetch commit-pinned release SHAs
+        # Historical releases in data/site.json releases[].source cite their
+        # bump commits with @<40-hex-sha> refs (a pre-tag release has no tag
+        # to fetch): fetch every cited SHA at depth 1 so the verifier can
+        # read their blobs. Deduped; a no-op when no release cites a commit.
+        run: |
+          set -euo pipefail
+          # Every 40-hex lowercase SHA cited in releases[].source, deduped
+          # (the lookahead pins "exactly 40": a longer hex run is not a SHA).
+          RELEASE_SHAS="$(node -p '
+            const site = JSON.parse(require("fs").readFileSync("data/site.json", "utf8"));
+            const shas = new Set();
+            for (const entry of (site.releases && site.releases.list) || []) {
+              for (const m of String(entry.source || "").matchAll(/@[0-9a-f]{40}(?![0-9a-f])/g)) shas.add(m[0].slice(1));
+            }
+            [...shas].join(" ")
+          ')"
+          for sha in $RELEASE_SHAS; do
+            git -C references/pokeemerald-rogue fetch --depth 1 origin "$sha"
+          done
       - run: npm run verify:citations
 
   build:
