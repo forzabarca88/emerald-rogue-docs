@@ -6,6 +6,8 @@
  * ROGUE.paragraphs(text), ROGUE.cards(records[, fileStem]),
  * ROGUE.simpleCard(record[, id]), ROGUE.recId(fileStem, recordId),
  * ROGUE.formKey(recordId, formName), ROGUE.pageHref(pageId),
+ * ROGUE.documentedRelease(site), ROGUE.releaseParts(site, entry),
+ * ROGUE.releaseSentence(site, entry),
  * ROGUE.table(records, columns), ROGUE.proseSections(prose),
  * ROGUE.section(id, eyebrow, heading, intro, body), ROGUE.chip(text),
  * ROGUE.typeChip(type),
@@ -129,6 +131,70 @@
    */
   ROGUE.pageHref = function (pageId) {
     return './' + pageId;
+  };
+
+  /**
+   * The DOCUMENTED game release entry (issue #211): the `releases.list`
+   * entry `releases.documented` names, or null when the releases block is
+   * absent or unresolvable. THE single lookup every release surface shares:
+   * the footer line (nav.js releaseParagraph), the home hero's above-the-fold
+   * release line (pages/home.js) and the Versions page #releases selector
+   * (pages/versions.js + js/release.js) all derive from the data/site.json
+   * `releases` block, so a future release is a data change only.
+   */
+  ROGUE.documentedRelease = function (site) {
+    var releases = site && site.releases;
+    if (!releases || typeof releases !== 'object') return null;
+    var list = Array.isArray(releases.list) ? releases.list : [];
+    for (var i = 0; i < list.length; i++) {
+      if (list[i] && list[i].id === releases.documented) return list[i];
+    }
+    return null;
+  };
+
+  /**
+   * The per-branch version clauses of a `releases.list` entry (issue #211):
+   * one "Label version" string per branch of `versions.order` that the
+   * entry's `versions` actually carries, in versions.order order. A
+   * historical entry may lack a branch (scripts/build.mjs validateReleases
+   * accepts a non-empty subset for non-documented entries), and a lacking
+   * branch is SKIPPED, never rendered as a bare label. A version string
+   * that already carries its branch label as a whole-word prefix is kept
+   * as-is (the expansion's "EX v…" does), so a naive label join never
+   * doubles it; a bare indexOf prefix check would silently drop the label
+   * for a version that merely starts with its letters, e.g. "EX" vs a
+   * future "EXclusive v1".
+   */
+  ROGUE.releaseParts = function (site, entry) {
+    var vs = (site && site.versions) || {};
+    var order = Array.isArray(vs.order) ? vs.order : [];
+    var labels = vs.labels || {};
+    var versions = (entry && entry.versions) || {};
+    var parts = [];
+    order.forEach(function (id) {
+      var version = versions[id];
+      if (typeof version !== 'string' || version === '') return;
+      var label = labels[id] || id;
+      parts.push(version === label || version.indexOf(label + ' ') === 0 ? version : label + ' ' + version);
+    });
+    return parts;
+  };
+
+  /**
+   * The shared documented-release SENTENCE (issue #211): "These docs are
+   * based on game release <name>: <per-branch clauses>." The ONE copy of
+   * the factual line the footer carries (nav.js releaseParagraph) and the
+   * home hero repeats above the fold (pages/home.js), built entirely from
+   * data/site.json: no release name or version string is hardcoded by any
+   * caller. Null when the entry is unresolvable, carries no name, or has
+   * no version clauses, so callers omit the line (the same defensive
+   * pattern the footer's text/source lines use).
+   */
+  ROGUE.releaseSentence = function (site, entry) {
+    if (!entry || typeof entry.name !== 'string' || entry.name === '') return null;
+    var parts = ROGUE.releaseParts(site, entry);
+    if (!parts.length) return null;
+    return 'These docs are based on game release ' + entry.name + ': ' + parts.join(', ') + '.';
   };
 
   /** Version badge CSS class for a record: badge--both | badge--ex | badge--vanilla. */

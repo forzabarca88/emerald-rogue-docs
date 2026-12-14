@@ -15,6 +15,15 @@
  * cell anchor-scrolls to the first row of its category (that row's
  * #rec-versions-<id> deep-link id: issue #45). The visible caption
  * carries the strip's meaning.
+ *
+ * BEFORE the prose sits the documented releases selector (issue #211,
+ * round 2): the #releases section, one chip per data/site.json
+ * `releases.list` entry, with the selected release's detail (name, date,
+ * per-branch versions, save-version marker, source citation) and an
+ * honesty note whenever the selection is not the documented release. The
+ * state lives in js/release.js (the ?release= > localStorage >
+ * documented precedence); the section is entirely data-driven through the
+ * shared render.js release composers: no release literal in this file.
  */
 (function () {
   'use strict';
@@ -166,7 +175,132 @@
       );
     }
 
+    /* --- the documented releases selector (issue #211, round 2) --------
+     * #releases: the first content block after the h1. One chip per
+     * data/site.json `releases.list` entry (the list's own newest-first
+     * order); selecting one switches the detail through ROGUE.setRelease /
+     * ROGUE.onReleaseChange (js/release.js owns the ?release= >
+     * localStorage > documented precedence and the URL rewrite). A
+     * non-documented selection also shows the honesty note: the guide's
+     * records are extracted from the documented release only, so an older
+     * entry is a historical snapshot, never a re-extraction. Everything
+     * renders through the shared render.js composers (documentedRelease /
+     * releaseParts / releaseSentence is the footer's and hero's copy too).
+     * The whole section is omitted when the releases data or the release
+     * axis is absent, so the page degrades to its Vanilla-vs-EX
+     * comparison untouched. */
+    var releasesBlock = site.releases && typeof site.releases === 'object' ? site.releases : null;
+    var releasesList = releasesBlock && Array.isArray(releasesBlock.list) ? releasesBlock.list : [];
+    var documentedEntry = ROGUE.documentedRelease(site);
+    var releaseAxisReady =
+      typeof ROGUE.setRelease === 'function' && typeof ROGUE.onReleaseChange === 'function';
+
+    /** The releases.list entry an id names, or null. */
+    function releaseById(id) {
+      for (var i = 0; i < releasesList.length; i++) {
+        if (releasesList[i] && releasesList[i].id === id) return releasesList[i];
+      }
+      return null;
+    }
+
+    /** The chip row: one button.chip per list entry (the list's own
+     * newest-first order), aria-pressed on the current selection (the
+     * pressed ring is page-scoped CSS, the dex-match/items filter chip
+     * precedent). */
+    function releaseChipsHtml(current) {
+      return (
+        '<div class="chip-row releases__chips" role="group" aria-label="Game release">' +
+        releasesList
+          .map(function (entry) {
+            if (!entry || typeof entry.id !== 'string') return '';
+            var pressed = entry.id === current;
+            var name = typeof entry.name === 'string' && entry.name !== '' ? entry.name : entry.id;
+            return (
+              '<button type="button" class="chip releases__chip" data-release="' +
+              ROGUE.esc(entry.id) +
+              '" aria-pressed="' +
+              String(pressed) +
+              '">' +
+              ROGUE.esc(name) +
+              '</button>'
+            );
+          })
+          .join('') +
+        '</div>'
+      );
+    }
+
+    /** The selected release's detail: name, date and save-version marker,
+     * the per-branch version chips (branches the entry lacks are skipped by
+     * the shared composer), and the entry's source citation (the
+     * commit-pinned refs become permalinks through ROGUE.citeHtml). */
+    function releaseDetailHtml(entry) {
+      if (!entry) return '';
+      var meta = [];
+      if (typeof entry.date === 'string' && entry.date !== '') {
+        meta.push('<span>Released ' + ROGUE.esc(entry.date) + '</span>');
+      }
+      if (typeof entry.saveVersion === 'string' && entry.saveVersion !== '') {
+        meta.push('<span>Save compatibility: ' + ROGUE.esc(entry.saveVersion) + '</span>');
+      }
+      var versionChips = ROGUE.releaseParts(site, entry)
+        .map(function (part) {
+          return '<span class="chip">' + ROGUE.esc(part) + '</span>';
+        })
+        .join('');
+      return (
+        '<div class="releases__detail">' +
+        '<h3 class="releases__name">' + ROGUE.esc(entry.name) + '</h3>' +
+        (meta.length ? '<p class="releases__meta">' + meta.join('') + '</p>' : '') +
+        (versionChips ? '<div class="chip-row releases__versions">' + versionChips + '</div>' : '') +
+        (entry.source ? '<p class="card__source">' + ROGUE.citeHtml(entry.source) + '</p>' : '') +
+        '</div>'
+      );
+    }
+
+    /** The honesty note (issue #211): shown only when the selection is NOT
+     * the documented release. Synthesized from the documented entry's NAME
+     * only: the note must never carry the documented release's date or
+     * saveVersion while another release is on display (the test pins
+     * exactly that), and it never claims a re-extraction: the records are
+     * the documented baseline's, the entry is a historical snapshot. */
+    function releasesHonestyHtml(current) {
+      if (!documentedEntry || current === documentedEntry.id) return '';
+      return (
+        '<p class="releases-honesty">The guide\'s records are extracted from the ' +
+        ROGUE.esc(documentedEntry.name) +
+        ' baseline. This entry documents an older release, shown here as a historical snapshot: the comparison rows below still describe the documented release.</p>'
+      );
+    }
+
+    /** The #releases body: chip row + selected detail + honesty note
+     * (re-rendered on every release change; the section head is static). */
+    function releasesBodyHtml() {
+      var current = ROGUE.release;
+      return releaseChipsHtml(current) + releaseDetailHtml(releaseById(current)) + releasesHonestyHtml(current);
+    }
+
+    var releasesHtml = '';
+    if (releaseAxisReady && documentedEntry && releasesList.length) {
+      releasesHtml =
+        '<section class="section" id="releases">' +
+        '<div class="section__head">' +
+        '<p class="eyebrow">Documented releases</p>' +
+        '<h2>Pick the release you are playing</h2>' +
+        '<p>The guide\'s records are extracted from the documented release. Older entries are historical snapshots, shown for reference.</p>' +
+        '</div>' +
+        '<div class="section__body" id="releases-body">' +
+        releasesBodyHtml() +
+        '</div>' +
+        '</section>';
+    }
+
     var html = '<h1>' + ROGUE.esc(((site.pages || {}).versions || {}).title || 'Versions') + '</h1>';
+
+    /* The documented releases selector (issue #211): the first content
+     * block after the h1 (its #releases anchor is the home hero release
+     * line's link target). */
+    html += releasesHtml;
 
     /* Intro prose (data/versions.json). */
     html += ROGUE.proseSections(data.prose);
@@ -212,5 +346,24 @@
     }
     syncDiffs();
     ROGUE.onChange(syncDiffs);
+
+    /* The release selector's wiring (issue #211): ONE delegated click
+     * listener on the section (the items.js strip pattern: a click on the
+     * chip resolves to its button, and the listener survives the body's
+     * innerHTML re-swaps), calling ROGUE.setRelease, which validates,
+     * persists, rewrites the URL and notifies; the body re-renders on
+     * every change. */
+    var releasesEl = document.getElementById('releases');
+    var releasesBodyEl = document.getElementById('releases-body');
+    if (releasesEl && releasesBodyEl) {
+      releasesEl.addEventListener('click', function (ev) {
+        var chip = ev.target && ev.target.closest ? ev.target.closest('button[data-release]') : null;
+        if (!chip || !releasesEl.contains(chip)) return;
+        ROGUE.setRelease(chip.getAttribute('data-release'));
+      });
+      ROGUE.onReleaseChange(function () {
+        releasesBodyEl.innerHTML = releasesBodyHtml();
+      });
+    }
   });
 })();
