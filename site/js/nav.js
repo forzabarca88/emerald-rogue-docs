@@ -159,8 +159,11 @@
       /* a branch's version string may already carry the branch label as
        * its prefix (the expansion's does), so a naive label + version
        * join would double it; keep the version as-is when it already
-       * starts with its label */
-      return version.indexOf(label) === 0 ? version : label + ' ' + version;
+       * starts with its label as a whole word (label + a space, or the
+       * label alone). A bare indexOf prefix check would silently drop
+       * the label for a version that merely starts with its letters,
+       * e.g. "EX" vs a future "EXclusive v1" */
+      return version === label || version.indexOf(label + ' ') === 0 ? version : label + ' ' + version;
     });
     var text = 'These docs are based on game release ' + entry.name + ': ' + parts.join(', ') + '.';
     return '<p class="site-footer__release">' + ROGUE.esc(text) + '</p>';
