@@ -6,7 +6,7 @@ Project maintenance notes extracted from `AGENTS.md`.
 
 Navigation only — the game repo (`references/pokeemerald-rogue`) and the cited data files own the detail.
 
-**Baseline.** The site documents the in-game version **2.2.1** (Vanilla `v2.2.1a`, EX `v2.2.1`), not a GitHub release (git tags stop at v2.1). Version string: `src/data/rogue_strings.h` L6; save-compat marker `SAVE_VER_ID_*` in `include/rogue_save.h`. Authoritative branch SHAs: `scripts/verify/baseline.json` (bump only after the docs are refreshed and `verify:citations` passes). The `CHANGELOG.md` on `origin/expansion` is the stale upstream (Pokeemerald-Expansion 1.6/1.7-era) changelog — do not use it as release notes.
+**Baseline.** The site documents the in-game version **2.2.1** (Vanilla `v2.2.1a`, EX `v2.2.1`), not a GitHub release (git tags stop at v2.1). Version string: `src/data/rogue_strings.h` L6; save-compat marker `SAVE_VER_ID_*` in `include/rogue_save.h`. Authoritative branch SHAs: `scripts/verify/baseline.json` (bump only after the docs are refreshed and `verify:citations` passes). The user-facing release line renders from `data/site.json` `releases`, so a baseline bump must update `baseline.json` and `site.json` (`citations.ref` + `releases`) together; `test/baseline.test.mjs` enforces the lockstep. The `CHANGELOG.md` on `origin/expansion` is the stale upstream (Pokeemerald-Expansion 1.6/1.7-era) changelog — do not use it as release notes.
 
 **Repo access.** Working tree = Vanilla (clean, branch `vanilla`); EX is read-only via `git show origin/expansion:<path>`; never check out branches in the game repo; `git fetch origin` before reading (SPEC.md).
 
@@ -28,7 +28,7 @@ Navigation only — the game repo (`references/pokeemerald-rogue`) and the cited
 - `timeofday.json` → `src/rogue_timeofday.c`; `src/rogue_controller.c` (clock); `data/maps/Rogue_Area_Home/scripts.pory` (bed presets)
 - `unique-mons.json` → `src/rogue_gifts.c` (lab slots/rarity/ability pools); `src/data/rogue/custom_mons.json`
 - `versions.json` → one record per divergence, each citing its own implementing file (`Makefile` L4 EXPANSION flag, `include/constants/rogue.h` pokedex variants, `rogue_gifts.c`, `rogue_charms.c` Grace cap, …)
-- `site.json` → footer source line only
+- `site.json` → `src/data/rogue_strings.h` (the `releases` block's version strings, issue #211); otherwise config only (the footer source line is the guide's own prose)
 
 **Drift hotspots.** Most-cited: `src/data/rogue/quests/default_masteries.json` (104) · `data/scripts/Rogue/Strings/Rogue_Strings_Items.pory` (95) · `src/data/rogue_hub.h` (60) · `include/constants/rogue.h` (53) · `src/rogue_controller.c` (51 — 6000+ lines, also one of the 14 divergent files). The 14 rogue files differing between branches (74 ins/74 del): `src/rogue_assistant.c`, `rogue_assistantbox.c`, `rogue_charms.c`, `rogue_controller.c`, `rogue_gameshow.c`, `rogue_gifts.c`, `rogue_hub.c`, `rogue_player_customisation.c`, `rogue_safari.c`, `rogue_voltorbflip.c`, `rogue_worldmap.c`, `include/rogue.h`, `include/constants/rogue.h`, `include/constants/rogue_pokedex.h` — changes to these need both the Vanilla and EX cite re-checked.
 

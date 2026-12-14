@@ -10,6 +10,16 @@
  * lockstep — if only one moves, every source link silently re-points to
  * the wrong game revision. Nothing else compares them, so these tests do.
  *
+ * The documented game release is the third lockstep pair (issue #211):
+ * data/site.json `releases` (a `documented` pointer into a `list` of
+ * releases) must name an entry whose per-branch versions equal the
+ * baseline.json version fields, so the release line the site renders can
+ * never drift from the baseline the verify scripts diff from. Because that
+ * release line is user-facing, all 12 static shells must also carry it in
+ * their static no-JS footer (an element with class `site-footer__release`
+ * holding both version strings), pinned to the same 12-shell set
+ * test/disclosure.test.mjs guards.
+ *
  * The hero stats (data/site.json `hero.stats`) are asserted the same way:
  * each stat is derived from the authoritative content data file, so the
  * homepage can't silently go stale when a data file changes:
@@ -25,7 +35,7 @@
  */
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { readFileSync } from 'node:fs';
+import { readFileSync, readdirSync } from 'node:fs';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
 
@@ -61,6 +71,133 @@ test('citations.ref matches the verify baseline (both branches)', () => {
       base,
       `data/site.json citations.ref.${branch} (${ref}) != scripts/verify/baseline.json ${branch}.sha (${base}) — bump both files together`
     );
+  }
+});
+
+test('releases data matches the verify baseline (the documented release, both branches)', () => {
+  // ARRANGE: the two files that must stay in lockstep: site.json's releases
+  // block is what the site renders as the documented game release (issue
+  // #211), while baseline.json owns the per-branch versions the verify
+  // scripts diff from
+  const site = readJson('data/site.json');
+  const baseline = readJson('scripts/verify/baseline.json');
+
+  // ASSERT: the releases block exists with the documented pointer + list shape
+  const releases = site.releases;
+  assert.ok(
+    typeof releases === 'object' && releases !== null && !Array.isArray(releases),
+    'data/site.json is missing the "releases" object (the documented game release the site renders)'
+  );
+  assert.equal(
+    typeof releases.documented,
+    'string',
+    `data/site.json releases.documented must be a string, got ${JSON.stringify(releases.documented)}`
+  );
+  assert.ok(
+    Array.isArray(releases.list),
+    `data/site.json releases.list must be an array, got ${JSON.stringify(releases.list)}`
+  );
+  assert.ok(releases.list.length >= 1, 'data/site.json releases.list must hold at least one release');
+
+  // ACT: resolve the documented pointer into its list entry
+  const documented = releases.list.find((entry) => entry && entry.id === releases.documented);
+
+  // ASSERT: the pointer names a real entry
+  assert.ok(
+    documented,
+    `data/site.json releases.documented (${JSON.stringify(releases.documented)}) does not name an entry in releases.list`
+  );
+
+  // That entry's per-branch versions must equal the baseline's. Sanity
+  // first: the baseline side must be a non-empty string, so a blanked pair
+  // cannot pass vacuously (same spirit as the SHA sanity in the test above)
+  for (const branch of ['vanilla', 'expansion']) {
+    const version = baseline[branch] && baseline[branch].version;
+    assert.equal(typeof version, 'string', `baseline.json ${branch}.version is not a string: ${JSON.stringify(version)}`);
+    assert.ok(version.trim().length > 0, `baseline.json ${branch}.version is blank`);
+  }
+  const vanilla = documented.versions && documented.versions.vanilla;
+  const ex = documented.versions && documented.versions.ex;
+  assert.equal(
+    vanilla,
+    baseline.vanilla.version,
+    `data/site.json releases.list "${releases.documented}" versions.vanilla (${vanilla}) != scripts/verify/baseline.json vanilla.version (${baseline.vanilla.version}); bump both files together`
+  );
+  assert.equal(
+    ex,
+    baseline.expansion.version,
+    `data/site.json releases.list "${releases.documented}" versions.ex (${ex}) != scripts/verify/baseline.json expansion.version (${baseline.expansion.version}); bump both files together`
+  );
+});
+
+/**
+ * The 12 static page shells (the same set test/disclosure.test.mjs pins),
+ * each with its own static no-JS footer that must carry the documented
+ * release line (issue #211).
+ */
+const SHELLS = [
+  'index',
+  'gameplay',
+  'versions',
+  'quests',
+  'config',
+  'hub',
+  'safari',
+  'routes',
+  'pokedex',
+  'items',
+  'mechanics',
+  '404',
+];
+
+test('all 12 static shells carry the documented release versions in their static footer', () => {
+  // ARRANGE: the version strings are derived from the committed baseline
+  // data at load (never hardcoded here): scripts/verify/baseline.json owns
+  // them, and the releases lockstep test above keeps site.json's documented
+  // release equal to it, so the release line the shells mirror cannot drift
+  // from the baseline without this suite reddening
+  const baseline = readJson('scripts/verify/baseline.json');
+  const versions = [baseline.vanilla.version, baseline.expansion.version];
+  for (const version of versions) {
+    assert.ok(
+      typeof version === 'string' && version.trim().length > 0,
+      `baseline.json must carry non-empty version strings, got ${JSON.stringify(versions)}`
+    );
+  }
+
+  // Non-vacuity guard: the shells on disk must be exactly the list checked,
+  // so a renamed/added/removed shell cannot slip through untested (the same
+  // pin test/disclosure.test.mjs keeps)
+  const onDisk = readdirSync(path.join(root, 'site'))
+    .filter((name) => name.endsWith('.html'))
+    .map((name) => name.replace(/\.html$/, ''))
+    .sort();
+  assert.deepEqual(
+    onDisk,
+    [...SHELLS].sort(),
+    'the site/*.html shell set drifted from the expected 12 shells'
+  );
+
+  for (const stem of SHELLS) {
+    const html = readFileSync(path.join(root, 'site', `${stem}.html`), 'utf8');
+
+    // ACT: extract the static footer block, then the element carrying the
+    // site-footer__release class from inside it
+    const footer = html.match(/<footer id="site-footer">[\s\S]*?<\/footer>/);
+    assert.ok(footer, `${stem}.html: no static <footer id="site-footer"> block found`);
+    const release = footer[0].match(/<(\w+)[^>]*class="[^"]*\bsite-footer__release\b[^"]*"[^>]*>([\s\S]*?)<\/\1>/);
+
+    // ASSERT: the release element exists and carries both version strings
+    assert.ok(
+      release,
+      `${stem}.html: the static footer must carry an element with class "site-footer__release" (the documented game release line, issue #211)`
+    );
+    for (const version of versions) {
+      assert.ok(
+        release[2].includes(version),
+        `${stem}.html: the site-footer__release element must contain the version "${version}" (derived from scripts/verify/baseline.json), got: ${release[2].trim()}`
+      );
+    }
   }
 });
 

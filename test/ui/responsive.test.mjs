@@ -48,7 +48,8 @@
  *      content pages (index included) — is visible, and the static no-JS
  *      header/footer renders: brand linking home, exactly the eleven nav
  *      links (href + label) from data/site.json, the page's own link
- *      marked current, both footer paragraphs, and NO JS-only controls
+ *      marked current, all three footer paragraphs (site text, source
+ *      line, documented release line), and NO JS-only controls
  *      (the search trigger / version toggle are omitted from the static
  *      shells rather than rendered inert); the layout does not overflow
  *      at 360px.
@@ -598,12 +599,13 @@ for (const spec of PAGES) {
         0,
         `${spec.file} (no-JS): the JS-only search trigger / version toggle must not appear in the static header (they are omitted, not rendered inert)`
       );
-      // the static footer mirrors nav.js output from data/site.json
-      // site.footer: both paragraphs (site text + source line)
+      // the static footer mirrors nav.js output from data/site.json:
+      // all three paragraphs (site text + source line + the documented
+      // release line from site.releases, issue #211)
       assert.equal(
         f.footerParas,
-        2,
-        `${spec.file} (no-JS): the static footer must carry both paragraphs (site text + source line), got ${f.footerParas}`
+        3,
+        `${spec.file} (no-JS): the static footer must carry all three paragraphs (site text + source line + documented release line), got ${f.footerParas}`
       );
       assert.ok(f.footerSourceVisible, `${spec.file} (no-JS): the static footer source line must be visible`);
       await assertNoOverflow(page, `${spec.file} (no-JS) at 360×640`);

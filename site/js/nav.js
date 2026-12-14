@@ -10,6 +10,14 @@
  * version.js + data.js; uses ROGUE.esc from render.js at run time (all
  * scripts are parsed before ready() fires).
  *
+ * The footer also renders the documented game release line (issue #211)
+ * after the source line: releaseParagraph composes it from the site.json
+ * `releases` block (the entry `releases.documented` names in `releases.list`)
+ * with `versions.order`/`versions.labels` for the branch display names, so
+ * a future release is a data change only. The static shells mirror the
+ * rendered line verbatim, the same static/JS parity contract the footer
+ * text and source lines keep.
+ *
  * The search trigger (#site-search-trigger, .site-search-trigger) is emitted
  * between the nav and the version toggle (the toggle stays last/rightmost).
  * nav.js only emits it: search.js binds the click and owns the overlay.
@@ -121,6 +129,43 @@
     });
   }
 
+  /* The documented game release line (issue #211), built entirely from
+   * data/site.json: the entry `releases.documented` names in
+   * `releases.list`, with `versions.order`/`versions.labels` supplying the
+   * branch display names. No release name or version string is hardcoded
+   * here, so a future release is a data change only. The static shells
+   * mirror the rendered line verbatim. Returns '' when the releases block
+   * is absent or unresolvable, so the footer simply omits the paragraph
+   * (the same defensive pattern as the f.text / f.source lines). */
+  function releaseParagraph(site) {
+    var releases = site.releases;
+    if (!releases || typeof releases !== 'object') return '';
+    var list = Array.isArray(releases.list) ? releases.list : [];
+    var entry = null;
+    for (var i = 0; i < list.length; i++) {
+      if (list[i] && list[i].id === releases.documented) {
+        entry = list[i];
+        break;
+      }
+    }
+    if (!entry || typeof entry.name !== 'string' || entry.name === '') return '';
+    var vs = site.versions || {};
+    var order = Array.isArray(vs.order) ? vs.order : [];
+    var labels = vs.labels || {};
+    var versions = entry.versions || {};
+    var parts = order.map(function (id) {
+      var label = labels[id] || id;
+      var version = versions[id] || '';
+      /* a branch's version string may already carry the branch label as
+       * its prefix (the expansion's does), so a naive label + version
+       * join would double it; keep the version as-is when it already
+       * starts with its label */
+      return version.indexOf(label) === 0 ? version : label + ' ' + version;
+    });
+    var text = 'These docs are based on game release ' + entry.name + ': ' + parts.join(', ') + '.';
+    return '<p class="site-footer__release">' + ROGUE.esc(text) + '</p>';
+  }
+
   function buildFooter(site) {
     var footer = document.getElementById('site-footer');
     if (!footer) return;
@@ -129,6 +174,7 @@
       '<div class="container site-footer__inner">' +
         (f.text ? '<p>' + ROGUE.esc(f.text) + '</p>' : '') +
         (f.source ? '<p class="site-footer__source">' + ROGUE.esc(f.source) + '</p>' : '') +
+        releaseParagraph(site) +
       '</div>';
   }
 

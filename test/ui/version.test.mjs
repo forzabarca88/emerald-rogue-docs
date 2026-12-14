@@ -62,6 +62,11 @@
  *                   .dex-ability block carrying its in-game description
  *                   from the top-level catalog, and the Level Up move
  *                   table's Ember row (mono `Lv 1` tag + Pow 40).
+ *   index.html   the footer line nav.js builds from the data/site.json
+ *                   `releases` block (#site-footer .site-footer__release):
+ *                   present with JS on and carrying both per-branch
+ *                   version strings of the documented release, derived
+ *                   from data/site.json at load (never hardcoded here).
  *
  * Waiting is always on a version-specific DOM state (the re-render itself,
  * or the URL rewrite) — no arbitrary sleeps.
@@ -75,6 +80,14 @@ import { startServer, openPage, closeAll, resolvePlaywright, skipIfNoPlaywright 
 
 const root = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..', '..');
 const site = JSON.parse(readFileSync(path.join(root, 'data', 'site.json'), 'utf8'));
+
+/* issue #211: the documented game release the footer renders. The
+   expected version strings are derived from data/site.json at load (the
+   releases block nav.js builds the footer line from, ordered by
+   versions.order): never hardcoded here, so a future release is a data
+   change only. */
+const documentedRelease = site.releases.list.find((entry) => entry && entry.id === site.releases.documented);
+const RELEASE_VERSIONS = site.versions.order.map((id) => documentedRelease.versions[id]);
 
 /* issue #174 — the pokedex count line counts ENTRIES: each
    version-scoped record yields its base entry + one entry per form
@@ -918,6 +931,30 @@ test('safari.html: a version-identical page re-renders on toggle with stable con
     assert.equal(v.cells, 60, 'the slot diagram is version-identical');
     assert.equal(v.steps, 8, 'the Legends Cave flow is version-identical');
     assert.deepEqual(v.caveLabels, ['Differs in EX'], 'safari.html (Vanilla): the roster note flips to "Differs in EX"');
+  } finally {
+    await close();
+  }
+});
+
+test('index.html: the JS-built footer carries the documented game release line from data/site.json (issue #211)', async (t) => {
+  if (skipIfNoPlaywright(t)) return;
+  const { page, errors, close } = await openPage({ path: 'index.html' });
+  try {
+    assert.deepEqual(errors, [], `unexpected page errors: ${errors.join('; ')}`);
+    const releaseText = await page.evaluate(() => {
+      const el = document.querySelector('#site-footer .site-footer__release');
+      return el ? el.textContent.trim() : null;
+    });
+    assert.ok(
+      releaseText,
+      'index.html: nav.js buildFooter must render a #site-footer .site-footer__release paragraph (the documented game release line, issue #211)'
+    );
+    for (const version of RELEASE_VERSIONS) {
+      assert.ok(
+        releaseText.includes(version),
+        `index.html: the footer release line must contain the version "${version}" (data/site.json releases.list "${site.releases.documented}"), got: ${JSON.stringify(releaseText)}`
+      );
+    }
   } finally {
     await close();
   }
