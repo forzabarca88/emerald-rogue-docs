@@ -17,8 +17,11 @@
  * never drift from the baseline the verify scripts diff from. Because that
  * release line is user-facing, all 12 static shells must also carry it in
  * their static no-JS footer (an element with class `site-footer__release`
- * holding both version strings), pinned to the same 12-shell set
- * test/disclosure.test.mjs guards.
+ * holding the release name, every branch label and every branch version,
+ * all derived from data/site.json at load), pinned to the same 12-shell set
+ * test/disclosure.test.mjs guards. The lockstep test also ties the entry's
+ * name/id to its own versions, so a self-contradictory release (e.g.
+ * name "v9.9.9" over versions v2.2.1a / EX v2.2.1) fails the suite.
  *
  * The hero stats (data/site.json `hero.stats`) are asserted the same way:
  * each stat is derived from the authoritative content data file, so the
@@ -128,6 +131,24 @@ test('releases data matches the verify baseline (the documented release, both br
     baseline.expansion.version,
     `data/site.json releases.list "${releases.documented}" versions.ex (${ex}) != scripts/verify/baseline.json expansion.version (${baseline.expansion.version}); bump both files together`
   );
+
+  // ASSERT: the entry's name/id ties to its own versions — a self-
+  // contradictory entry (e.g. name "v9.9.9" over versions v2.2.1a /
+  // EX v2.2.1) must fail here instead of passing every shape check while
+  // rendering a release line that contradicts itself. The name must
+  // prefix at least one version string, OR the id must occur within at
+  // least one version string (the current data satisfies both: "v2.2.1"
+  // prefixes "v2.2.1a"; "2.2.1" occurs in both version strings)
+  const versionStrings = Object.values(documented.versions || {}).filter((v) => typeof v === 'string');
+  const nameTiesToVersions =
+    typeof documented.name === 'string' &&
+    documented.name !== '' &&
+    versionStrings.some((v) => v.startsWith(documented.name));
+  const idTiesToVersions = versionStrings.some((v) => v.includes(documented.id));
+  assert.ok(
+    nameTiesToVersions || idTiesToVersions,
+    `data/site.json releases.list "${releases.documented}" name (${JSON.stringify(documented.name)}) and id (${JSON.stringify(documented.id)}) do not tie to its versions (${JSON.stringify(documented.versions)}): the name must prefix at least one version or the id must occur within one; bump the release name/id together with its versions`
+  );
 });
 
 /**
@@ -151,11 +172,11 @@ const SHELLS = [
 ];
 
 test('all 12 static shells carry the documented release versions in their static footer', () => {
-  // ARRANGE: the version strings are derived from the committed baseline
-  // data at load (never hardcoded here): scripts/verify/baseline.json owns
-  // them, and the releases lockstep test above keeps site.json's documented
-  // release equal to it, so the release line the shells mirror cannot drift
-  // from the baseline without this suite reddening
+  // ARRANGE: the required fragments are derived from the committed data at
+  // load (never hardcoded here). scripts/verify/baseline.json owns the
+  // version strings, and the releases lockstep test above keeps site.json's
+  // documented release equal to it, so the release line the shells mirror
+  // cannot drift from the baseline without this suite reddening
   const baseline = readJson('scripts/verify/baseline.json');
   const versions = [baseline.vanilla.version, baseline.expansion.version];
   for (const version of versions) {
@@ -163,6 +184,45 @@ test('all 12 static shells carry the documented release versions in their static
       typeof version === 'string' && version.trim().length > 0,
       `baseline.json must carry non-empty version strings, got ${JSON.stringify(versions)}`
     );
+  }
+
+  // The line site/js/nav.js releaseParagraph() renders into the live footer
+  // is built from data/site.json: the entry `releases.documented` names in
+  // `releases.list` (its name + per-branch versions), with the branch
+  // labels supplied by `versions.order`/`versions.labels`. The static shells
+  // must carry every one of those fragments, so they cannot drift from the
+  // rendered line (wording, release name or labels) without reddening here
+  const site = readJson('data/site.json');
+  const releases = site.releases || {};
+  const documentedEntry =
+    Array.isArray(releases.list) && typeof releases.documented === 'string'
+      ? releases.list.find((entry) => entry && entry.id === releases.documented)
+      : undefined;
+  assert.ok(
+    documentedEntry,
+    `data/site.json releases.documented (${JSON.stringify(releases.documented)}) does not name an entry in releases.list, so the expected release line cannot be derived`
+  );
+  assert.ok(
+    typeof documentedEntry.name === 'string' && documentedEntry.name.trim().length > 0,
+    `data/site.json releases.list "${releases.documented}" must carry a non-empty name for the shells to mirror, got ${JSON.stringify(documentedEntry.name)}`
+  );
+  const order = (site.versions && site.versions.order) || [];
+  const labels = (site.versions && site.versions.labels) || {};
+  const entryVersions = documentedEntry.versions || {};
+  assert.ok(order.length > 0, 'data/site.json versions.order must not be empty (the release line is built from it)');
+  const expected = [documentedEntry.name];
+  for (const id of order) {
+    const label = labels[id];
+    assert.ok(
+      typeof label === 'string' && label.trim().length > 0,
+      `data/site.json versions.labels.${id} must be a non-empty string (the release line's branch label), got ${JSON.stringify(label)}`
+    );
+    const version = entryVersions[id];
+    assert.ok(
+      typeof version === 'string' && version.trim().length > 0,
+      `data/site.json releases.list "${releases.documented}" versions.${id} must be a non-empty string (the release line's branch version), got ${JSON.stringify(version)}`
+    );
+    expected.push(label, version);
   }
 
   // Non-vacuity guard: the shells on disk must be exactly the list checked,
@@ -187,7 +247,11 @@ test('all 12 static shells carry the documented release versions in their static
     assert.ok(footer, `${stem}.html: no static <footer id="site-footer"> block found`);
     const release = footer[0].match(/<(\w+)[^>]*class="[^"]*\bsite-footer__release\b[^"]*"[^>]*>([\s\S]*?)<\/\1>/);
 
-    // ASSERT: the release element exists and carries both version strings
+    // ASSERT: the release element exists and carries every derived piece of
+    // the release line — both baseline-owned version strings, then the
+    // release name, each branch label and each branch version from
+    // data/site.json — so the static footer pins the full line nav.js
+    // renders, not just two version substrings
     assert.ok(
       release,
       `${stem}.html: the static footer must carry an element with class "site-footer__release" (the documented game release line, issue #211)`
@@ -196,6 +260,12 @@ test('all 12 static shells carry the documented release versions in their static
       assert.ok(
         release[2].includes(version),
         `${stem}.html: the site-footer__release element must contain the version "${version}" (derived from scripts/verify/baseline.json), got: ${release[2].trim()}`
+      );
+    }
+    for (const fragment of expected) {
+      assert.ok(
+        release[2].includes(fragment),
+        `${stem}.html: the site-footer__release element must contain "${fragment}" (derived from data/site.json's documented release), got: ${release[2].trim()}; update the shell together with data/site.json`
       );
     }
   }
