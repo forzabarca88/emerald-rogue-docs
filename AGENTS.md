@@ -44,3 +44,4 @@ This is a mandatory requirement.
 ### Decision Records
 
 - [docs/adr/README.md](docs/adr/README.md) — the ADR index: why the codebase is the way it is; each record is one consequential decision.
+- To assist with long term maintenance, all **important** architectural decision you make about the codebase must have a corresponding ADR record created.
