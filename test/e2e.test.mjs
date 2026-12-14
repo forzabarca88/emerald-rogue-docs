@@ -51,7 +51,11 @@
  *     of emitting injectable JavaScript into bundle.js — and a second
  *     poisoned build in which a meta.lazy data file's stem collides with a
  *     fixed build output (bundle) must fail the build (naming the file)
- *     instead of clobbering dist/data/bundle.js.
+ *     instead of clobbering dist/data/bundle.js. A third poisoned build
+ *     poisons site.json's `releases` block so `documented` names an id
+ *     absent from `list`: it must fail the build (naming data/site.json and
+ *     the releases contract) instead of publishing a release the data does
+ *     not back (issue #211).
  */
 import { test, after } from 'node:test';
 import assert from 'node:assert/strict';
@@ -1173,6 +1177,57 @@ test('a lazy data file whose stem collides with a fixed build output (bundle) fa
     assert.ok(
       result.stderr.includes('reserved stem'),
       `error must explain the reserved-stem collision:\n${result.stderr}`,
+    );
+    assert.ok(!existsSync(path.join(tmpRoot, 'dist')), 'a failing build must not publish a dist/');
+  } finally {
+    rmSync(tmpRoot, { recursive: true, force: true });
+  }
+});
+
+test('releases data whose documented id is absent from the list fails the build (issue #211)', () => {
+  // ARRANGE: a temp copy of the repo's build inputs (site/, scripts/, data/)
+  // with a poisoned site.json releases block: `documented` names an id that
+  // no list entry carries, so the build has no documented release to render.
+  // The filler entry's versions are derived from the committed baseline data
+  // at load (never hardcoded), so the poison stays plausible across baseline
+  // bumps and only the dangling pointer is defective.
+  const tmpRoot = mkdtempSync(path.join(os.tmpdir(), 'build-releases-'));
+  try {
+    cpSync(path.join(root, 'site'), path.join(tmpRoot, 'site'), { recursive: true });
+    cpSync(path.join(root, 'scripts'), path.join(tmpRoot, 'scripts'), { recursive: true });
+    cpSync(path.join(root, 'data'), path.join(tmpRoot, 'data'), { recursive: true });
+    const baseline = JSON.parse(readFileSync(path.join(root, 'scripts', 'verify', 'baseline.json'), 'utf8'));
+    const sitePath = path.join(tmpRoot, 'data', 'site.json');
+    const site = JSON.parse(readFileSync(sitePath, 'utf8'));
+    site.releases = {
+      documented: '9.9.9',
+      list: [
+        {
+          id: '2.2.1',
+          name: 'v2.2.1',
+          versions: { vanilla: baseline.vanilla.version, ex: baseline.expansion.version },
+          source: 'src/data/rogue_strings.h @vanilla L6 (gText_RogueVersion)',
+        },
+      ],
+    };
+    writeFileSync(sitePath, JSON.stringify(site));
+
+    // ACT: run the real build against the poisoned data dir
+    const result = spawnSync(process.execPath, ['scripts/build.mjs'], {
+      cwd: tmpRoot,
+      encoding: 'utf8',
+    });
+
+    // ASSERT: the build fails naming data/site.json and the releases
+    // contract, and never publishes a dist/
+    assert.equal(result.status, 1, `poisoned releases build unexpectedly succeeded:\n${result.stdout}`);
+    assert.ok(
+      result.stderr.includes('data/site.json'),
+      `error must name the offending file:\n${result.stderr}`,
+    );
+    assert.ok(
+      /releases/i.test(result.stderr),
+      `error must explain the releases contract violation:\n${result.stderr}`,
     );
     assert.ok(!existsSync(path.join(tmpRoot, 'dist')), 'a failing build must not publish a dist/');
   } finally {
