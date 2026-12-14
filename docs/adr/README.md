@@ -10,7 +10,7 @@ Each record states plainly what is recorded evidence and what is inference (see 
 These are decisions, not changelogs: a new change cites or supersedes an old record rather than
 editing it. Every record follows the same template — metadata (`Status` / `Date range` /
 `Category` / `Sources` / `Related`), then Context, Decision, Alternatives considered,
-Consequences, Where it lives today and Caveats — so the sixteen read as one book.
+Consequences, Where it lives today and Caveats — so the seventeen read as one book.
 
 ## The records
 
@@ -32,6 +32,7 @@ Consequences, Where it lives today and Caveats — so the sixteen read as one bo
 | [0014](0014-shared-measured-section-nav.md) | Sticky section navigation is a shared, JS-measured component, and in-detail navigation never writes the hash | 2026-11-13 → 2026-11-15 | ux |
 | [0015](0015-agents-md-minimal-linked-docs.md) | Keep `AGENTS.md` to the rules needed every time; extract reference docs into linked files | 2026-11-16 → 2026-11-16 | governance |
 | [0016](0016-functional-forms-first-class-entries.md) | Make functional forms first-class Pokédex entries, addressed by name-slug entry keys | 2026-11-27 → 2026-12-10 | ux / data-model |
+| [0017](0017-release-versions-data-and-visibility.md) | Treat documented game releases as site data, locked to the baseline and rendered in the footer | 2026-12-14 | data-model / ux |
 
 ## Reading order
 
