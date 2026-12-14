@@ -197,10 +197,13 @@ export async function closeAll() {
 /**
  * Opens a served site page in a fresh context (one shared browser launch per
  * test file — see module header). `version` appends ?version=<version> when
- * set. Waits for readiness (see module header). Returns { page, context,
- * errors, close }; close() closes the context (and its page).
+ * set. `query` merges additional search params into the page URL (e.g.
+ * { release: '2.1.2' } for the release axis, issue #211); a key set in
+ * `query` wins over the `version` shorthand when both name it. Waits for
+ * readiness (see module header). Returns { page, context, errors, close };
+ * close() closes the context (and its page).
  */
-export async function openPage({ path: pagePath = 'index.html', version, width = 1280, height = 800, js = true } = {}) {
+export async function openPage({ path: pagePath = 'index.html', version, query, width = 1280, height = 800, js = true } = {}) {
   if (!baseUrl) throw new Error('openPage() called before startServer() (see the harness header for the file shape)');
   const browser = await sharedBrowser();
   const context = await browser.newContext({
@@ -219,6 +222,11 @@ export async function openPage({ path: pagePath = 'index.html', version, width =
 
   const url = new URL(pagePath, baseUrl);
   if (version) url.searchParams.set('version', version);
+  if (query && typeof query === 'object') {
+    for (const [key, value] of Object.entries(query)) {
+      url.searchParams.set(key, String(value));
+    }
+  }
   await page.goto(url.href, { waitUntil: 'domcontentloaded' });
   if (js) {
     await page.waitForFunction(

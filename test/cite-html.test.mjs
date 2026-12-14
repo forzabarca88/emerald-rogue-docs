@@ -203,6 +203,38 @@ test('missing citations config degrades to escaped plain text (graceful no-op)',
   assert.ok(!html.includes('<a'), `missing config must yield no anchors:\n${html}`);
 });
 
+test('commit-pinned cite (path @<40-hex-sha>) links the file at that commit (issue #211 round 2)', () => {
+  // ARRANGE: a historical release's citation. v2.1.2 has no git tag, so
+  // its bump commit SHA is the only honest handle (the releases list cites
+  // pre-tag releases this way). The repo URL comes from data/site.json
+  // citations at load (never hardcoded here); the SHA is the cite's own
+  // pinned ref.
+  const siteConfig = JSON.parse(readFileSync(path.join(root, 'data', 'site.json'), 'utf8'));
+  const repo = siteConfig.citations.repo;
+  const sha = '2befb5b7d08da5a28fcee35b06a707dbb2fec25b';
+  const rogue = loadRogue({ citations: siteConfig.citations });
+  const source = `src/data/rogue_strings.h @${sha} L6 (note)`;
+
+  // ACT
+  const html = rogue.citeHtml(source);
+
+  // ASSERT: the file links at the pinned commit, the line ref anchors
+  // against the same blob, and the annotation stays plain
+  assert.ok(
+    html.includes(
+      `<a href="${repo}/blob/${sha}/src/data/rogue_strings.h" target="_blank" rel="noopener">src/data/rogue_strings.h @${sha}</a>`
+    ),
+    `missing commit permalink anchor:\n${html}`
+  );
+  assert.ok(
+    html.includes(
+      `<a href="${repo}/blob/${sha}/src/data/rogue_strings.h#L6" target="_blank" rel="noopener">L6</a>`
+    ),
+    `missing line anchor at the pinned commit:\n${html}`
+  );
+  assert.ok(html.endsWith(' (note)'), `annotation should stay plain text:\n${html}`);
+});
+
 test('real multi-cite source (adventure.json boss-final) links every unit correctly', () => {
   // ARRANGE — the verbatim source of the boss-final record (concrete cites,
   // a continuation, four byte-identity claims and a glob)

@@ -19,9 +19,18 @@
  * their static no-JS footer (an element with class `site-footer__release`
  * holding the release name, every branch label and every branch version,
  * all derived from data/site.json at load), pinned to the same 12-shell set
- * test/disclosure.test.mjs guards. The lockstep test also ties the entry's
- * name/id to its own versions, so a self-contradictory release (e.g.
- * name "v9.9.9" over versions v2.2.1a / EX v2.2.1) fails the suite.
+ * test/disclosure.test.mjs guards. The lockstep test also ties every
+ * entry's name/id to its own versions, so a self-contradictory release
+ * (e.g. name "v9.9.9" over versions v2.2.1a / EX v2.2.1) fails the suite.
+ *
+ * The list around the documented entry carries the multi-release contract
+ * too (issue #211, round 2): every entry is a real calendar-dated release
+ * with a save-version marker and a source citation; the dates are unique
+ * and strictly descending (the list is newest-first); `documented` names
+ * the FIRST entry; and a non-documented entry may key only a non-empty
+ * subset of versions.order (a historical release records just the
+ * branches its evidence supports), while the documented entry keeps the
+ * exact versions.order key set the baseline lockstep pins.
  *
  * The hero stats (data/site.json `hero.stats`) are asserted the same way:
  * each stat is derived from the authoritative content data file, so the
@@ -77,7 +86,7 @@ test('citations.ref matches the verify baseline (both branches)', () => {
   }
 });
 
-test('releases data matches the verify baseline (the documented release, both branches)', () => {
+test('releases data matches the verify baseline (the documented release) and the multi-entry contract (issue #211)', () => {
   // ARRANGE: the two files that must stay in lockstep: site.json's releases
   // block is what the site renders as the documented game release (issue
   // #211), while baseline.json owns the per-branch versions the verify
@@ -132,23 +141,130 @@ test('releases data matches the verify baseline (the documented release, both br
     `data/site.json releases.list "${releases.documented}" versions.ex (${ex}) != scripts/verify/baseline.json expansion.version (${baseline.expansion.version}); bump both files together`
   );
 
-  // ASSERT: the entry's name/id ties to its own versions — a self-
-  // contradictory entry (e.g. name "v9.9.9" over versions v2.2.1a /
-  // EX v2.2.1) must fail here instead of passing every shape check while
-  // rendering a release line that contradicts itself. The name must
-  // prefix at least one version string, OR the id must occur within at
-  // least one version string (the current data satisfies both: "v2.2.1"
-  // prefixes "v2.2.1a"; "2.2.1" occurs in both version strings)
-  const versionStrings = Object.values(documented.versions || {}).filter((v) => typeof v === 'string');
-  const nameTiesToVersions =
-    typeof documented.name === 'string' &&
-    documented.name !== '' &&
-    versionStrings.some((v) => v.startsWith(documented.name));
-  const idTiesToVersions = versionStrings.some((v) => v.includes(documented.id));
-  assert.ok(
-    nameTiesToVersions || idTiesToVersions,
-    `data/site.json releases.list "${releases.documented}" name (${JSON.stringify(documented.name)}) and id (${JSON.stringify(documented.id)}) do not tie to its versions (${JSON.stringify(documented.versions)}): the name must prefix at least one version or the id must occur within one; bump the release name/id together with its versions`
+  // ASSERT: the documented pointer names the FIRST entry: the list is
+  // newest-first and the documented release (the one the site's content
+  // is based on, and the one the baseline lockstep above pins) leads it,
+  // so a newer release can only enter the list together with the
+  // baseline bump (bump both files together)
+  assert.equal(
+    releases.list[0] && releases.list[0].id,
+    releases.documented,
+    `data/site.json releases.documented (${JSON.stringify(releases.documented)}) must name releases.list[0] (currently ${JSON.stringify(releases.list[0] && releases.list[0].id)}): the list is newest-first and the documented release leads it`
   );
+
+  // ASSERT: the multi-entry contract (issue #211, round 2). Every entry
+  // carries a real release date (YYYY-MM-DD), a save-version marker and a
+  // non-empty source citation: the fields the releases selector renders
+  // and the gates that order the list. A non-documented entry may key a
+  // non-empty SUBSET of versions.order (historical releases record only
+  // the branches their evidence supports); the documented entry keeps the
+  // exact key set. Every entry's name/id ties to its own versions
+  // (generalized from the documented entry): the name must prefix at
+  // least one version string, OR the id must occur within at least one
+  // version string, so a self-contradictory entry can never pass every
+  // shape check while rendering a release line that contradicts itself
+  const order = site.versions && Array.isArray(site.versions.order) ? site.versions.order : [];
+  assert.ok(
+    order.length > 0,
+    `data/site.json versions.order must be a non-empty array (the releases entries are keyed against it), got ${JSON.stringify(site.versions && site.versions.order)}`
+  );
+  for (const [index, entry] of releases.list.entries()) {
+    const where = `data/site.json releases.list[${index}]`;
+    assert.ok(
+      entry && typeof entry === 'object' && !Array.isArray(entry),
+      `${where} must be an object, got ${JSON.stringify(entry)}`
+    );
+
+    // date: strict YYYY-MM-DD shape AND a real calendar date
+    assert.equal(
+      typeof entry.date,
+      'string',
+      `${where}.date must be a string (the cited release date, YYYY-MM-DD), got ${JSON.stringify(entry.date)}`
+    );
+    assert.match(
+      entry.date,
+      /^\d{4}-\d{2}-\d{2}$/,
+      `${where}.date (${JSON.stringify(entry.date)}) must be a YYYY-MM-DD date`
+    );
+    const [year, month, day] = String(entry.date).split('-').map(Number);
+    const parsed = new Date(Date.UTC(year, month - 1, day));
+    assert.ok(
+      parsed.getUTCFullYear() === year && parsed.getUTCMonth() === month - 1 && parsed.getUTCDate() === day,
+      `${where}.date (${JSON.stringify(entry.date)}) is not a real calendar date`
+    );
+
+    // saveVersion: the game's SAVE_VER_ID_* marker for this release
+    assert.equal(
+      typeof entry.saveVersion,
+      'string',
+      `${where}.saveVersion must be a string (the SAVE_VER_ID_* marker at the cited commit), got ${JSON.stringify(entry.saveVersion)}`
+    );
+    assert.match(
+      entry.saveVersion,
+      /^[A-Z][A-Z0-9_]*$/,
+      `${where}.saveVersion (${JSON.stringify(entry.saveVersion)}) must be a SAVE_VER_ID-style marker (uppercase, digits and underscores only)`
+    );
+
+    // source: the game-repo citation for the release's versions
+    assert.ok(
+      typeof entry.source === 'string' && entry.source.trim().length > 0,
+      `${where}.source must be a non-empty string (the game-repo citation for the release), got ${JSON.stringify(entry.source)}`
+    );
+
+    // versions keys: exact versions.order for the documented entry (the
+    // baseline lockstep above pins it), a non-empty subset otherwise
+    const keys = Object.keys(entry.versions || {});
+    if (entry.id === releases.documented) {
+      assert.deepEqual(
+        [...keys].sort(),
+        [...order].sort(),
+        `${where}.versions keys (${JSON.stringify(keys)}) must be exactly the versions.order ids (${JSON.stringify(order)}) for the documented release; bump them together with versions.order`
+      );
+    } else {
+      assert.ok(
+        keys.length > 0,
+        `${where}.versions must hold at least one branch key for a non-documented release, got ${JSON.stringify(entry.versions)}`
+      );
+      for (const key of keys) {
+        assert.ok(
+          order.includes(key),
+          `${where}.versions key "${key}" is not one of the versions.order ids (${JSON.stringify(order)}); a non-documented entry carries a subset of them`
+        );
+      }
+    }
+
+    // name/id tie to the entry's own versions (the current data ties both
+    // ways: "v2.2.1" prefixes "v2.2.1a"; "2.2.1" occurs in both version
+    // strings)
+    const versionStrings = Object.values(entry.versions || {}).filter((v) => typeof v === 'string');
+    const nameTiesToVersions =
+      typeof entry.name === 'string' &&
+      entry.name !== '' &&
+      versionStrings.some((v) => v.startsWith(entry.name));
+    const idTiesToVersions = versionStrings.some((v) => v.includes(entry.id));
+    assert.ok(
+      nameTiesToVersions || idTiesToVersions,
+      `data/site.json releases.list "${entry.id}" name (${JSON.stringify(entry.name)}) and id (${JSON.stringify(entry.id)}) do not tie to its versions (${JSON.stringify(entry.versions)}): the name must prefix at least one version or the id must occur within one; bump the release name/id together with its versions`
+    );
+  }
+
+  // ASSERT: the dates are unique and strictly descending: the list is
+  // newest-first, so "older release" is data, not luck
+  const dates = releases.list.map((entry) => entry.date);
+  const seenDates = new Set();
+  for (const [index, date] of dates.entries()) {
+    assert.ok(
+      !seenDates.has(date),
+      `data/site.json releases.list[${index}].date (${JSON.stringify(date)}) is duplicated; every release carries a distinct date`
+    );
+    seenDates.add(date);
+    if (index > 0) {
+      assert.ok(
+        new Date(date) > new Date(dates[index - 1]),
+        `data/site.json releases.list[${index}].date (${JSON.stringify(date)}) must be older than releases.list[${index - 1}].date (${JSON.stringify(dates[index - 1])}): the list is newest-first`
+      );
+    }
+  }
 });
 
 /**
