@@ -58,6 +58,14 @@
  *    is off-shape: nav ids share the `meta.id` convention (NAV_ID) because
  *    they become dist file names, sitemap URLs and canonical hrefs, so an
  *    off-shape id must never reach `path.join` or the generated markup.
+ *    The same gate validates the `releases` block (the documented game
+ *    release the site renders, issue #211): `list` must be a non-empty
+ *    array whose entries carry a non-empty unique `id`, a non-empty
+ *    `name`, a `versions` object keyed exactly by the `versions.order`
+ *    ids with non-empty string values, and a non-empty `source`, and
+ *    `documented` must name exactly one list id. Release ids are plain
+ *    strings (not BUNDLE_ID-shaped): "2.2.1" legitimately starts with a
+ *    digit, and release ids never become file names, globals or URLs.
  * 5. Injects one `<link rel="canonical" href="<base>/<id>">` into each nav
  *    page's copied shell in the temp dir, anchored after its static
  *    `og:url` meta line (issue #191): GitHub Pages serves both `/<id>` and
@@ -375,6 +383,77 @@ function seoConfigFrom(siteData) {
   return { base, pages: out };
 }
 
+/**
+ * Validate the site.json `releases` block (the documented game release the
+ * site renders, issue #211): `list` must be a non-empty array whose entries
+ * each carry a non-empty unique string `id`, a non-empty `name`, a
+ * `versions` object keyed exactly by the `versions.order` ids with non-empty
+ * string values, and a non-empty `source` (the game-repo citation the
+ * release line is backed by); `documented` must name exactly one `list` id.
+ * Release ids are plain strings, NOT the BUNDLE_ID convention: "2.2.1"
+ * legitimately starts with a digit, and release ids never become file names,
+ * bundle globals or URLs. Fails loudly naming data/site.json (ADR-0002:
+ * the build never publishes a release the data does not back).
+ */
+function validateReleases(siteData) {
+  const ctx = 'data/site.json:';
+  const releases = siteData && siteData.releases;
+  if (typeof releases !== 'object' || releases === null || Array.isArray(releases)) {
+    fail(`${ctx} missing the "releases" object (the documented game release the site renders; bump it together with scripts/verify/baseline.json)`);
+    return;
+  }
+  const order = siteData.versions && siteData.versions.order;
+  if (!Array.isArray(order) || order.length === 0 || !order.every((id) => isNonEmptyString(id))) {
+    fail(`${ctx} "versions.order" must be a non-empty array of version ids (the releases entries are keyed against it)`);
+    return;
+  }
+  const list = releases.list;
+  if (!Array.isArray(list) || list.length === 0) {
+    fail(`${ctx} "releases.list" must be a non-empty array of release entries`);
+    return;
+  }
+  const seenIds = new Set();
+  list.forEach((entry, i) => {
+    const where = `releases.list[${i}]`;
+    if (typeof entry !== 'object' || entry === null || Array.isArray(entry)) {
+      fail(`${ctx} ${where} must be an object`);
+      return;
+    }
+    if (!isNonEmptyString(entry.id)) {
+      fail(`${ctx} ${where}.id must be a non-empty string`);
+    } else if (seenIds.has(entry.id)) {
+      fail(`${ctx} ${where}.id (${JSON.stringify(entry.id)}) is duplicated (release ids must be unique)`);
+    } else {
+      seenIds.add(entry.id);
+    }
+    if (!isNonEmptyString(entry.name)) fail(`${ctx} ${where}.name must be a non-empty string`);
+    const versions = entry.versions;
+    if (typeof versions !== 'object' || versions === null || Array.isArray(versions)) {
+      fail(`${ctx} ${where}.versions must be an object keyed by the "versions.order" ids (${order.join(', ')})`);
+    } else {
+      const keys = Object.keys(versions);
+      if (keys.length !== order.length || !order.every((id) => keys.includes(id))) {
+        fail(`${ctx} ${where}.versions keys must be exactly the "versions.order" ids (${order.join(', ')})`);
+      }
+      for (const [id, value] of Object.entries(versions)) {
+        if (!isNonEmptyString(value)) fail(`${ctx} ${where}.versions.${id} must be a non-empty string`);
+      }
+    }
+    if (!isNonEmptyString(entry.source)) {
+      fail(`${ctx} ${where}.source must be a non-empty string (the game-repo citation for the release versions)`);
+    }
+  });
+  const documented = releases.documented;
+  if (!isNonEmptyString(documented)) {
+    fail(`${ctx} "releases.documented" must be a non-empty string naming a "releases.list" id`);
+  } else {
+    const matches = list.filter((entry) => entry && typeof entry === 'object' && entry.id === documented);
+    if (matches.length !== 1) {
+      fail(`${ctx} "releases.documented" (${JSON.stringify(documented)}) must name exactly one "releases.list" entry (found ${matches.length})`);
+    }
+  }
+}
+
 /** sitemap.xml: one `<url>` per nav page (404.html is a fallback, not a page —
  * never listed), each with the build time as `<lastmod>`. */
 function sitemapXml(pages, lastmod) {
@@ -572,6 +651,10 @@ function main() {
   // base URL site.url) and must be complete before the atomic publish.
   const seo = seoConfigFrom(siteData);
   if (!seo) return report();
+  // The documented game release the site renders must be backed by the data
+  // (issue #211): validate the releases contract before anything publishes.
+  validateReleases(siteData);
+  if (errors.length) return report();
 
   // Assemble the complete build in the temp dir, then publish it in place
   // (below). Readers of dist/ only ever see complete files — never a

@@ -33,6 +33,21 @@
       "both": "Both"
     }
   },
+  "releases": {
+    "_comment": "The documented game releases the site renders (issue #211). 'documented' names the entry in 'list' the site shows; each entry's 'versions' must equal scripts/verify/baseline.json's per-branch version fields, so bump this block and baseline.json together (test/baseline.test.mjs enforces the lockstep). Future releases are new 'list' entries. See ADR-0017.",
+    "documented": "2.2.1",
+    "list": [
+      {
+        "id": "2.2.1",
+        "name": "v2.2.1",
+        "versions": {
+          "vanilla": "v2.2.1a",
+          "ex": "EX v2.2.1"
+        },
+        "source": "src/data/rogue_strings.h @vanilla L6 (gText_RogueVersion = v2.2.1a) / @origin/expansion L6 (gText_RogueVersion = v2.2.1), L9 (gText_RogueVersionPrefix = EX)"
+      }
+    ]
+  },
   "nav": [
     "index",
     "gameplay",
