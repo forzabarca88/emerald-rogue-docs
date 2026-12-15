@@ -16,7 +16,7 @@
 
 ### AI Use Disclosure
 
-All content intended for users (such as `README.md`, as well as the footer for every page of the website) **must** contain the following note in an appropriate section:
+All content intended for end-users (such as `README.md`, as well as the footer for every page of the website) **must** contain the following note in an appropriate section:
 `This project was primarily implemented with generative AI. Please review all code/content accordingly before use.`
 
 This is a mandatory requirement.
