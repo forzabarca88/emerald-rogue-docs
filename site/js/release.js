@@ -30,7 +30,9 @@
   var STORAGE_KEY = 'emerald-rogue-release';
   var listeners = [];
 
-  /** The bundled site.json `releases` block, or null when absent/malformed. */
+  /** The bundled site.json `releases` block, or null when absent/malformed.
+   * Defensive-only: no live page lacks the releases block, so this null path
+   * has no test by design (do not go hunting for one). */
   function releasesBlock() {
     try {
       var r = (window.ROGUE_DATA_SITE || {}).releases;
@@ -88,7 +90,10 @@
     }
   }
 
-  // ?release= is an intentional one-time override: it takes precedence for this load only and is never persisted to localStorage: an EXPLICIT chip click is what persists the choice (the issue #124 semantics version.js documents for ?version=).
+  // ?release= is an intentional one-time override: it takes precedence for
+  // this load only and is never persisted to localStorage: an EXPLICIT chip
+  // click is what persists the choice (the issue #124 semantics version.js
+  // documents for ?version=).
   var state = paramRelease() || storedRelease() || siteDefault();
 
   Object.defineProperty(ROGUE, 'release', {

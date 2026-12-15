@@ -123,7 +123,10 @@ jobs:
         run: |
           set -euo pipefail
           # Every 40-hex lowercase SHA cited in releases[].source, deduped
-          # (the lookahead pins "exactly 40": a longer hex run is not a SHA).
+          # (the lookahead pins "exactly 40": a longer hex run is not a SHA;
+          # the verifier/render grammar deliberately omits the lookahead, so
+          # a 41+ hex typo fails loudly at the verifier's existence gate and
+          # CI never fetches a garbage prefix).
           RELEASE_SHAS="$(node -p '
             const site = JSON.parse(require("fs").readFileSync("data/site.json", "utf8"));
             const shas = new Set();

@@ -451,6 +451,58 @@ test('versions.html: a ?release= param wins over the stored choice and is a one-
   }
 });
 
+test('versions.html: an unknown ?release= value falls back to the documented release (issue #211)', async (t) => {
+  if (skipIfNoPlaywright(t)) return;
+  // ARRANGE: an id guaranteed absent from the committed releases data, so
+  // the param can only validate to nothing
+  assertDocumentedEntry();
+  const unknown = '9.9.9';
+  assert.ok(
+    !releasesList.some((entry) => entry && entry.id === unknown),
+    `data/site.json releases.list must not carry "${unknown}" for the unknown-?release= fallback test to be meaningful`
+  );
+
+  const { page, errors, close } = await openPage({ path: 'versions.html', query: { release: unknown } });
+  try {
+    assert.deepEqual(errors, [], `unexpected page errors: ${errors.join('; ')}`);
+
+    // ACT: settle on the fallback selection: the documented chip pressed
+    await waitForChipPressed(page, releases.documented, 'true');
+
+    // ASSERT: the unknown param was validated against releases.list and
+    // discarded, so the default selection (the documented release) drives
+    // the render
+    const facts = await page.evaluate(chipState);
+    assert.ok(facts, 'the #releases section must exist on the unknown-?release= load');
+    assert.equal(
+      facts.chips.find((c) => c.id === releases.documented)?.pressed,
+      'true',
+      `an unknown ?release=${unknown} must fall back to the documented release "${releases.documented}" (the param whitelist rejects it)`
+    );
+    for (const chip of facts.chips) {
+      if (chip.id !== releases.documented) {
+        assert.equal(
+          chip.pressed,
+          'false',
+          `the "${chip.id}" chip must not be pressed on the unknown-?release= fallback`
+        );
+      }
+    }
+    assert.ok(
+      facts.text.includes(documented.saveVersion),
+      'the fallback detail must show the documented release facts'
+    );
+    assert.ok(!facts.honesty, 'the documented release selected: no honesty note (the note flags a non-documented selection only)');
+    assert.equal(
+      await page.evaluate((key) => window.localStorage.getItem(key), STORAGE_KEY),
+      null,
+      'the discarded unknown param must not be stored (the one-time-override contract)'
+    );
+  } finally {
+    await close();
+  }
+});
+
 test('versions.html: an explicit chip click persists the choice across a reload (issue #211)', async (t) => {
   if (skipIfNoPlaywright(t)) return;
   // ARRANGE

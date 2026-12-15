@@ -65,6 +65,10 @@ const DEFAULT_REPO = 'references/pokeemerald-rogue';
 
 // keep in sync with site/js/render.js citeHtml (third ref form:
 // commit-pinned, a full 40-hex lowercase SHA, e.g. a pre-tag release's bump commit)
+// Deliberate asymmetry: no trailing (?![0-9a-f]) lookahead here (the CI SHA
+// fetch in .github/workflows/pages.yml pins exactly 40), so a 41+ hex typo
+// parses its first 40 chars and fails loudly at the SHA existence check
+// (git cat-file -e) instead of being silently skipped.
 const CITATION_RE = /([A-Za-z0-9_\-./<>]+)\s+@(vanilla|origin\/expansion|[0-9a-f]{40})/g;
 const LINE_REF_RE = /L(\d+)(?:-(\d+))?/g;
 const CLAIM_TOKENS = new Set(['identical', 'lines']);

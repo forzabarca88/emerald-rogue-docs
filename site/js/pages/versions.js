@@ -266,6 +266,10 @@
      * the documented baseline's, the entry is a historical snapshot. */
     function releasesHonestyHtml(current) {
       if (!documentedEntry || current === documentedEntry.id) return '';
+      // "an older release" below is data-backed, not luck: the build gate
+      // (dates strictly descending + documented === list[0]) and the
+      // releases lockstep test (test/baseline.test.mjs) guarantee every
+      // non-documented entry is older than the documented release.
       return (
         '<p class="releases-honesty">The guide\'s records are extracted from the ' +
         ROGUE.esc(documentedEntry.name) +

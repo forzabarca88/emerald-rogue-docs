@@ -527,7 +527,13 @@
    */
   ROGUE.citeHtml = function (source) {
     var text = String(source === null || source === undefined ? '' : source);
-    var CITATION_RE = /([A-Za-z0-9_\-./<>]+)\s+@(vanilla|origin\/expansion|[0-9a-f]{40})/g; // keep in sync with scripts/verify/citations.mjs (third ref form: commit-pinned 40-hex SHA)
+    // keep in sync with scripts/verify/citations.mjs (third ref form:
+    // commit-pinned 40-hex SHA). Deliberate asymmetry: no trailing
+    // (?![0-9a-f]) lookahead (the CI SHA fetch in .github/workflows/pages.yml
+    // pins exactly 40), so a 41+ hex typo links its first 40 chars while the
+    // verifier fails it loudly at its SHA existence gate: never a silent
+    // skip, and CI never fetches a garbage prefix.
+    var CITATION_RE = /([A-Za-z0-9_\-./<>]+)\s+@(vanilla|origin\/expansion|[0-9a-f]{40})/g;
     var LINE_REF_RE = /L(\d+)(?:-(\d+))?/g; // keep in sync with scripts/verify/citations.mjs
     var CLAIM_TOKENS = ['identical', 'lines']; // keep in sync with scripts/verify/citations.mjs
     var citations = siteOrEmpty().citations;
