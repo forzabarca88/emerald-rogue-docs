@@ -23,10 +23,11 @@
   <header id="site-header">
     <!-- Static no-JS header: brand + primary nav as plain links, mirroring
          what js/nav.js builds from data/site.json (the same eleven-page nav
-         set). The icon-only search trigger and the Vanilla/EX version
-         toggle are JS-only controls (they open the search overlay /
-         switch the build), so they are deliberately omitted here rather
-         than rendered inert. With JS on, js/nav.js replaces this markup
+         set). The icon-only search trigger, the Vanilla/EX version
+         toggle and the game release toggle are JS-only controls (they
+         open the search overlay / switch the build / pick the documented
+         release), so they are deliberately omitted here rather than
+         rendered inert. With JS on, js/nav.js replaces this markup
          wholesale: it stays the single source of the header. -->
     <div class="container site-header__inner">
       <a class="site-brand" href="./index">Emerald Rogue Docs</a>
@@ -66,6 +67,7 @@
   </footer>
   <script src="./data/bundle.js"></script>
   <script src="./js/version.js"></script>
+  <script src="./js/release.js"></script>
   <script src="./js/data.js"></script>
   <script src="./js/nav.js"></script>
   <script src="./js/render.js"></script>

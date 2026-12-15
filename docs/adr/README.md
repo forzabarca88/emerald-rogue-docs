@@ -10,7 +10,7 @@ Each record states plainly what is recorded evidence and what is inference (see 
 These are decisions, not changelogs: a new change cites or supersedes an old record rather than
 editing it. Every record follows the same template — metadata (`Status` / `Date range` /
 `Category` / `Sources` / `Related`, plus `Supersedes` when a record supersedes an earlier one),
-then Context, Decision, Alternatives considered, Consequences, Where it lives today and Caveats — so the eighteen read as one book.
+then Context, Decision, Alternatives considered, Consequences, Where it lives today and Caveats — so the nineteen read as one book.
 
 ## The records
 
@@ -33,7 +33,8 @@ then Context, Decision, Alternatives considered, Consequences, Where it lives to
 | [0015](0015-agents-md-minimal-linked-docs.md) | Keep `AGENTS.md` to the rules needed every time; extract reference docs into linked files | 2026-11-16 → 2026-11-16 | governance |
 | [0016](0016-functional-forms-first-class-entries.md) | Make functional forms first-class Pokédex entries, addressed by name-slug entry keys | 2026-11-27 → 2026-12-10 | ux / data-model |
 | [0017](0017-release-versions-data-and-visibility.md) | Treat documented game releases as site data, locked to the baseline and rendered in the footer (placement and selector-deferral decisions superseded in part by [0018](0018-release-above-the-fold-and-toggle.md)) | 2026-12-14 | data-model / ux |
-| [0018](0018-release-above-the-fold-and-toggle.md) | Put the documented game release above the fold and make the releases toggleable | 2026-12-14 | ux / data-model |
+| [0018](0018-release-above-the-fold-and-toggle.md) | Put the documented game release above the fold and make the releases toggleable (header-chip rejection and Versions-only selector trade-off superseded in part by [0019](0019-release-toggle-in-the-header.md)) | 2026-12-14 | ux / data-model |
+| [0019](0019-release-toggle-in-the-header.md) | Put the game-release toggle in the global header on every page | 2026-12-15 | ux / design |
 
 ## Reading order
 

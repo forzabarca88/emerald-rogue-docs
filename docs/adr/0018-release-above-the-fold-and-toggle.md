@@ -6,7 +6,7 @@
 > commits with the new commit-pinned citation form, and the footer line stays on as the secondary
 > echo. Supersedes ADR-0017's footer-only placement and deferred-selector judgements in part.
 
-- **Status:** Accepted
+- **Status:** Accepted (the header-chip rejection and the Versions-only selector trade-off superseded in part by ADR-0019; the remainder remains Accepted)
 - **Supersedes (in part):** ADR-0017 (the footer-only placement judgement and the deferred-selector
   judgement; its data-model, lockstep and build-gate decisions remain Accepted)
 - **Date range:** 2026-12-14
