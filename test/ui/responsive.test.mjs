@@ -596,9 +596,9 @@ for (const spec of PAGES) {
           currentHrefs: current.map((a) => a.getAttribute('href')),
           footerParas: footerInner ? footerInner.querySelectorAll('p').length : 0,
           footerSourceVisible: visible(document.querySelector('#site-footer .site-footer__source')),
-          // the search trigger and version toggle are JS-only controls —
-          // they must not appear (inert) in the no-JS header
-          jsOnlyControls: document.querySelectorAll('#site-header .site-search-trigger, #site-header .version-toggle').length,
+          // the search trigger, version toggle and release toggle are
+          // JS-only controls — they must not appear (inert) in the no-JS header
+          jsOnlyControls: document.querySelectorAll('#site-header .site-search-trigger, #site-header .version-toggle, #site-header .release-toggle').length,
         };
       }, spec.fallback);
       assert.equal(
@@ -635,7 +635,7 @@ for (const spec of PAGES) {
       assert.equal(
         f.jsOnlyControls,
         0,
-        `${spec.file} (no-JS): the JS-only search trigger / version toggle must not appear in the static header (they are omitted, not rendered inert)`
+        `${spec.file} (no-JS): the JS-only search trigger / version toggle / release toggle must not appear in the static header (they are omitted, not rendered inert)`
       );
       // the static footer mirrors nav.js output from data/site.json:
       // all three paragraphs (site text + source line + the documented

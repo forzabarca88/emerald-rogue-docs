@@ -179,8 +179,10 @@ img {
    margin-left: auto right-aligns the pair), row 2 = the full nav at full
    content width. The release toggle (issue #211 r3, the owner's
    reachability ask / ADR-0019) WRAPS to its own row between the two where
-   row 1 runs out of room (the ≤560px compact row always wraps it), so the
-   header is three rows at 360px: flex lines never backfill, which is why
+   row 1 runs out of room (in the ≤560px compact band it wraps from 360px
+   through most of the range; measured exception: a ~2px inline sliver at
+   559–560px where it just fits, DESIGN.md §4/§5.4), so the header is
+   three rows at 360px: flex lines never backfill, which is why
    js/nav.js emits the control LAST (a control placed earlier in the DOM
    would drag the version toggle down with it when the row wraps).
    .site-nav's flex order + 100% basis puts it on the last row even though
@@ -534,10 +536,12 @@ img {
 
   /* row 1 now carries brand + search trigger + toggle: tighten gaps, the
      trigger and the toggle options so all three fit at 360px (DESIGN.md
-     §9). The release toggle (issue #211 r3) cannot fit row 1 here (the
-     ~25px of headroom fits no real control), so it wraps to its own row
-     between row 1 and the nav; these compact paddings keep it inside the
-     328px wrapped row. */
+     §9). The release toggle (issue #211 r3) cannot fit row 1 here (at
+     360px the ~25px of headroom, ~17px counting every flex gap, fits no
+     ~207px control, so it wraps to its own row between row 1 and the
+     nav; a measured ~2px inline sliver at 559–560px is the exception,
+     DESIGN.md §4/§5.4); these compact paddings keep it inside the 328px
+     wrapped row. */
   .site-header__inner {
     gap: 8px;
   }
