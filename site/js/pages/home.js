@@ -1,12 +1,15 @@
 /*
  * pages/home.js: home page. The hero is built around the run-path
  * signature element (DESIGN.md §5.1): eyebrow, title and subtitle from
- * data/site.json, the run-path stage: the pure-CSS path as the no-JS /
- * no-WebGL fallback layer, with the 3D canvas (the site's second 3D
- * placement, issue #79, on the shared js/three-scene.js foundation)
- * mounted over it when WebGL is available, and the stat blocks. Below
- * the hero: quick-link cards for every other nav page, then the "About
- * these docs" prose. All content comes from data/site.json.
+ * data/site.json, the documented game release line between the title and
+ * the subtitle (issue #211: the above-the-fold echo of the footer's
+ * sentence, with a link to the Versions page #releases selector), the
+ * run-path stage: the pure-CSS
+ * path as the no-JS / no-WebGL fallback layer, with the 3D canvas (the
+ * site's second 3D placement, issue #79, on the shared js/three-scene.js
+ * foundation) mounted over it when WebGL is available, and the stat
+ * blocks. Below the hero: quick-link cards for every other nav page, then
+ * the "About these docs" prose. All content comes from data/site.json.
  *
  * The hero re-renders on version toggle (ROGUE.onChange) like the other
  * data pages: the re-render disposes the live 3D mount and re-mounts it
@@ -296,13 +299,38 @@
     });
   }
 
+  /* The above-the-fold documented release line (issue #211, round 2): the
+   * SAME factual sentence the footer carries (the shared render.js
+   * releaseSentence composer over the documented entry), plus a link to
+   * the Versions page's #releases selector. Composed at runtime from
+   * data/site.json: no release literal here, and a future release is a
+   * data change only. Omitted defensively when the releases block is
+   * absent or unresolvable (the same pattern as nav.js's releaseParagraph
+   * and the hero.subtitle line above). */
+  function heroReleaseHtml() {
+    var sentence = ROGUE.releaseSentence(site, ROGUE.documentedRelease(site));
+    if (!sentence) return '';
+    return (
+      '<p class="hero__release">' +
+      ROGUE.esc(sentence) +
+      ' <a href="' +
+      ROGUE.esc(ROGUE.pageHref('versions')) +
+      '#releases">Browse the documented releases</a>' +
+      '</p>'
+    );
+  }
+
   function render() {
-    /* Hero: eyebrow / title / subtitle → run-path stage → stat blocks. */
+    /* Hero: eyebrow / title / release line / subtitle → run-path stage →
+     * stat blocks. The release line sits BETWEEN the h1 and the subtitle:
+     * at 360x640 the subtitle is ~300px tall, so a line after it falls
+     * below the fold (the plan's placement gate, issue #211 r2). */
     var hero = site.hero || {};
     var html = '<section class="section hero">';
     html += '<div class="section__head">';
     if (hero.eyebrow) html += '<p class="eyebrow">' + ROGUE.esc(hero.eyebrow) + '</p>';
     html += '<h1>' + ROGUE.esc(hero.title || '') + '</h1>';
+    html += heroReleaseHtml();
     if (hero.subtitle) html += '<p class="hero__subtitle">' + ROGUE.esc(hero.subtitle) + '</p>';
     html += '</div>';
     /* The fixed-height stage: the binding pure-CSS path (the no-JS /

@@ -58,14 +58,19 @@
  *    is off-shape: nav ids share the `meta.id` convention (NAV_ID) because
  *    they become dist file names, sitemap URLs and canonical hrefs, so an
  *    off-shape id must never reach `path.join` or the generated markup.
- *    The same gate validates the `releases` block (the documented game
- *    release the site renders, issue #211): `list` must be a non-empty
- *    array whose entries carry a non-empty unique `id`, a non-empty
- *    `name`, a `versions` object keyed exactly by the `versions.order`
- *    ids with non-empty string values, and a non-empty `source`, and
- *    `documented` must name exactly one list id. Release ids are plain
- *    strings (not BUNDLE_ID-shaped): "2.2.1" legitimately starts with a
- *    digit, and release ids never become file names, globals or URLs.
+ *    The same gate validates the `releases` block (the game releases the
+ *    site renders, issue #211): `list` must be a non-empty array,
+ *    newest-first, whose entries carry a non-empty unique `id`, a
+ *    non-empty `name`, a real calendar `date` (YYYY-MM-DD, unique and
+ *    strictly descending across the list), a `saveVersion`
+ *    SAVE_VER_ID-style marker (format only; the build never reads
+ *    references/), a `versions` object with non-empty string values
+ *    keyed exactly by the `versions.order` ids for the documented entry
+ *    (a non-empty subset for historical entries), and a non-empty
+ *    `source`; `documented` must name exactly one list id and that
+ *    entry must be `list[0]`. Release ids are plain strings (not
+ *    BUNDLE_ID-shaped): "2.2.1" legitimately starts with a digit, and
+ *    release ids never become file names, globals or URLs.
  * 5. Injects one `<link rel="canonical" href="<base>/<id>">` into each nav
  *    page's copied shell in the temp dir, anchored after its static
  *    `og:url` meta line (issue #191): GitHub Pages serves both `/<id>` and
@@ -384,16 +389,25 @@ function seoConfigFrom(siteData) {
 }
 
 /**
- * Validate the site.json `releases` block (the documented game release the
- * site renders, issue #211): `list` must be a non-empty array whose entries
- * each carry a non-empty unique string `id`, a non-empty `name`, a
- * `versions` object keyed exactly by the `versions.order` ids with non-empty
- * string values, and a non-empty `source` (the game-repo citation the
- * release line is backed by); `documented` must name exactly one `list` id.
- * Release ids are plain strings, NOT the BUNDLE_ID convention: "2.2.1"
- * legitimately starts with a digit, and release ids never become file names,
- * bundle globals or URLs. Fails loudly naming data/site.json (ADR-0002:
- * the build never publishes a release the data does not back).
+ * Validate the site.json `releases` block (the game releases the site
+ * renders, issue #211): `list` must be a non-empty array, newest-first,
+ * whose entries each carry a non-empty unique string `id`, a non-empty
+ * `name`, a real calendar `date` (YYYY-MM-DD shape, unique across the
+ * list and strictly descending so "older release" is data, not luck), a
+ * `saveVersion` SAVE_VER_ID-style marker (format only: the build never
+ * reads references/), a non-empty `source` (the game-repo citation the
+ * release line is backed by), and a `versions` object with non-empty
+ * string values keyed exactly by the `versions.order` ids for the
+ * documented entry (the baseline lockstep) or by a non-empty subset of
+ * them for historical entries (their evidence may cover fewer branches).
+ * `documented` must name exactly one `list` id and that entry must be
+ * `list[0]`: the documented release is the one the site's records are
+ * extracted from, so a newer release can only enter the list together
+ * with the baseline bump. Release ids are plain strings, NOT the
+ * BUNDLE_ID convention: "2.2.1" legitimately starts with a digit, and
+ * release ids never become file names, bundle globals or URLs. Fails
+ * loudly naming data/site.json (ADR-0002: the build never publishes a
+ * release the data does not back).
  */
 function validateReleases(siteData) {
   const ctx = 'data/site.json:';
@@ -412,7 +426,12 @@ function validateReleases(siteData) {
     fail(`${ctx} "releases.list" must be a non-empty array of release entries`);
     return;
   }
+  const documented = releases.documented;
   const seenIds = new Set();
+  const seenDates = new Set();
+  // The ordering anchor: the previous VALID date, so a malformed date
+  // reports its shape error only, never a bogus ordering complaint too
+  let prevDate = null;
   list.forEach((entry, i) => {
     const where = `releases.list[${i}]`;
     if (typeof entry !== 'object' || entry === null || Array.isArray(entry)) {
@@ -427,13 +446,51 @@ function validateReleases(siteData) {
       seenIds.add(entry.id);
     }
     if (!isNonEmptyString(entry.name)) fail(`${ctx} ${where}.name must be a non-empty string`);
+    // date: strict YYYY-MM-DD shape AND a real calendar date, unique and
+    // strictly descending across the list (newest-first is data, not luck)
+    const date = entry.date;
+    if (typeof date !== 'string' || !/^\d{4}-\d{2}-\d{2}$/.test(date)) {
+      fail(`${ctx} ${where}.date (${JSON.stringify(date)}) must be a YYYY-MM-DD release date`);
+    } else {
+      const [year, month, day] = date.split('-').map(Number);
+      const parsed = new Date(Date.UTC(year, month - 1, day));
+      if (parsed.getUTCFullYear() !== year || parsed.getUTCMonth() !== month - 1 || parsed.getUTCDate() !== day) {
+        fail(`${ctx} ${where}.date (${JSON.stringify(date)}) is not a real calendar date`);
+      } else {
+        const time = parsed.getTime();
+        if (seenDates.has(date)) {
+          fail(`${ctx} ${where}.date (${JSON.stringify(date)}) is duplicated; every release carries a distinct date`);
+        } else {
+          seenDates.add(date);
+        }
+        if (prevDate !== null && time >= prevDate.time) {
+          fail(`${ctx} ${where}.date (${JSON.stringify(date)}) must be older than releases.list[${prevDate.index}].date (${JSON.stringify(prevDate.date)}): the list is newest-first (strictly descending)`);
+        }
+        prevDate = { index: i, date, time };
+      }
+    }
+    // saveVersion: the game's SAVE_VER_ID_* marker for this release
+    // (format only; the build never reads references/, ADR-0003/0011)
+    if (typeof entry.saveVersion !== 'string' || !/^[A-Z][A-Z0-9_]*$/.test(entry.saveVersion)) {
+      fail(`${ctx} ${where}.saveVersion (${JSON.stringify(entry.saveVersion)}) must be a non-empty SAVE_VER_ID-style marker (uppercase letters, digits and underscores only)`);
+    }
     const versions = entry.versions;
     if (typeof versions !== 'object' || versions === null || Array.isArray(versions)) {
       fail(`${ctx} ${where}.versions must be an object keyed by the "versions.order" ids (${order.join(', ')})`);
     } else {
       const keys = Object.keys(versions);
-      if (keys.length !== order.length || !order.every((id) => keys.includes(id))) {
-        fail(`${ctx} ${where}.versions keys must be exactly the "versions.order" ids (${order.join(', ')})`);
+      if (entry.id === documented) {
+        // the documented entry pins the baseline: the exact key set
+        if (keys.length !== order.length || !order.every((id) => keys.includes(id))) {
+          fail(`${ctx} ${where}.versions keys must be exactly the "versions.order" ids (${order.join(', ')})`);
+        }
+      } else if (keys.length === 0) {
+        fail(`${ctx} ${where}.versions must hold at least one branch key: a non-documented entry carries a non-empty subset of the "versions.order" ids (${order.join(', ')})`);
+      } else {
+        const outside = keys.filter((id) => !order.includes(id));
+        if (outside.length > 0) {
+          fail(`${ctx} ${where}.versions keys must be a non-empty subset of the "versions.order" ids (${order.join(', ')}), but ${outside.map((id) => JSON.stringify(id)).join(', ')} ${outside.length === 1 ? 'is' : 'are'} outside it`);
+        }
       }
       for (const [id, value] of Object.entries(versions)) {
         if (!isNonEmptyString(value)) fail(`${ctx} ${where}.versions.${id} must be a non-empty string`);
@@ -443,13 +500,14 @@ function validateReleases(siteData) {
       fail(`${ctx} ${where}.source must be a non-empty string (the game-repo citation for the release versions)`);
     }
   });
-  const documented = releases.documented;
   if (!isNonEmptyString(documented)) {
     fail(`${ctx} "releases.documented" must be a non-empty string naming a "releases.list" id`);
   } else {
     const matches = list.filter((entry) => entry && typeof entry === 'object' && entry.id === documented);
     if (matches.length !== 1) {
       fail(`${ctx} "releases.documented" (${JSON.stringify(documented)}) must name exactly one "releases.list" entry (found ${matches.length})`);
+    } else if (!list[0] || typeof list[0] !== 'object' || list[0].id !== documented) {
+      fail(`${ctx} "releases.documented" (${JSON.stringify(documented)}) must name the first entry of "releases.list" (list[0] is ${JSON.stringify(list[0] && list[0].id)}): the list is newest-first and the documented release leads it`);
     }
   }
 }

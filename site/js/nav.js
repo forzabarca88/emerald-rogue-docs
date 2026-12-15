@@ -11,12 +11,13 @@
  * scripts are parsed before ready() fires).
  *
  * The footer also renders the documented game release line (issue #211)
- * after the source line: releaseParagraph composes it from the site.json
- * `releases` block (the entry `releases.documented` names in `releases.list`)
- * with `versions.order`/`versions.labels` for the branch display names, so
- * a future release is a data change only. The static shells mirror the
- * rendered line verbatim, the same static/JS parity contract the footer
- * text and source lines keep.
+ * after the source line: releaseParagraph delegates to the shared render.js
+ * release composers (ROGUE.documentedRelease + ROGUE.releaseSentence, built
+ * from the site.json `releases` block with `versions.order`/`versions.labels`
+ * for the branch display names), the same sentence the home hero carries
+ * above the fold, so a future release is a data change only. The static
+ * shells mirror the rendered line verbatim, the same static/JS parity
+ * contract the footer text and source lines keep.
  *
  * The search trigger (#site-search-trigger, .site-search-trigger) is emitted
  * between the nav and the version toggle (the toggle stays last/rightmost).
@@ -130,42 +131,17 @@
   }
 
   /* The documented game release line (issue #211), built entirely from
-   * data/site.json: the entry `releases.documented` names in
-   * `releases.list`, with `versions.order`/`versions.labels` supplying the
-   * branch display names. No release name or version string is hardcoded
-   * here, so a future release is a data change only. The static shells
-   * mirror the rendered line verbatim. Returns '' when the releases block
-   * is absent or unresolvable, so the footer simply omits the paragraph
-   * (the same defensive pattern as the f.text / f.source lines). */
+   * data/site.json through the shared render.js composers: the documented
+   * entry lookup (ROGUE.documentedRelease) + the one factual sentence
+   * (ROGUE.releaseSentence, the same copy the home hero carries above the
+   * fold). No release name or version string is hardcoded here, so a
+   * future release is a data change only. The static shells mirror the
+   * rendered line verbatim. Returns '' when the releases block is absent
+   * or unresolvable, so the footer simply omits the paragraph (the same
+   * defensive pattern as the f.text / f.source lines). */
   function releaseParagraph(site) {
-    var releases = site.releases;
-    if (!releases || typeof releases !== 'object') return '';
-    var list = Array.isArray(releases.list) ? releases.list : [];
-    var entry = null;
-    for (var i = 0; i < list.length; i++) {
-      if (list[i] && list[i].id === releases.documented) {
-        entry = list[i];
-        break;
-      }
-    }
-    if (!entry || typeof entry.name !== 'string' || entry.name === '') return '';
-    var vs = site.versions || {};
-    var order = Array.isArray(vs.order) ? vs.order : [];
-    var labels = vs.labels || {};
-    var versions = entry.versions || {};
-    var parts = order.map(function (id) {
-      var label = labels[id] || id;
-      var version = versions[id] || '';
-      /* a branch's version string may already carry the branch label as
-       * its prefix (the expansion's does), so a naive label + version
-       * join would double it; keep the version as-is when it already
-       * starts with its label as a whole word (label + a space, or the
-       * label alone). A bare indexOf prefix check would silently drop
-       * the label for a version that merely starts with its letters,
-       * e.g. "EX" vs a future "EXclusive v1" */
-      return version === label || version.indexOf(label + ' ') === 0 ? version : label + ' ' + version;
-    });
-    var text = 'These docs are based on game release ' + entry.name + ': ' + parts.join(', ') + '.';
+    var text = ROGUE.releaseSentence(site, ROGUE.documentedRelease(site));
+    if (!text) return '';
     return '<p class="site-footer__release">' + ROGUE.esc(text) + '</p>';
   }
 

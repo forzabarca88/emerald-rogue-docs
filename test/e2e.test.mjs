@@ -52,11 +52,15 @@
  *     poisoned build in which a meta.lazy data file's stem collides with a
  *     fixed build output (bundle) must fail the build (naming the file)
  *     instead of clobbering dist/data/bundle.js. A third poisoned build
- *     poisons site.json's `releases` block in three ways (a `documented`
- *     id absent from `list`, an entry whose `versions` keys miss a branch,
- *     and an empty `list`): each must fail the build (naming data/site.json
- *     and the violated releases contract) instead of publishing a release
- *     the data does not back (issue #211).
+ *     poisons site.json's `releases` block: three structural cases (a
+ *     `documented` id absent from `list`, an entry whose `versions` keys
+ *     miss a branch, and an empty `list`) plus six multi-release contract
+ *     cases (issue #211, round 2: a malformed `date`, duplicate dates,
+ *     an ascending (not newest-first) list, a missing `saveVersion`, a
+ *     `documented` pointer that is not `list[0]`, and a non-documented
+ *     entry keyed by a branch outside `versions.order`): each must fail
+ *     the build (naming data/site.json and the violated releases contract)
+ *     instead of publishing a release the data does not back.
  */
 import { test, after } from 'node:test';
 import assert from 'node:assert/strict';
@@ -1193,6 +1197,40 @@ test('releases data that breaks the releases contract fails the build (issue #21
   // at load (never hardcoded), so each poison stays plausible across
   // baseline bumps and only the targeted contract violation is defective.
   const baselineVersions = (baseline) => ({ vanilla: baseline.vanilla.version, ex: baseline.expansion.version });
+
+  /* The multi-release contract cases (issue #211, round 2) poison a
+   * SYNTHESIZED two-entry fixture rather than the committed block: the
+   * committed releases list carries a single entry without the
+   * date/saveVersion fields yet, so the fixture builds a plausible
+   * newest-first list instead. The documented entry's versions derive
+   * from the committed baseline (the lockstep the build enforces); the
+   * historical entry's version strings and dates are fixed fixture values
+   * (its name/id tie cleanly). Each fixture satisfies every other gate,
+   * so the build can only complain about the poisoned one. */
+  const multiReleaseSite = (site, baseline) => {
+    site.releases = {
+      documented: '2.2.1',
+      list: [
+        {
+          id: '2.2.1',
+          name: 'v2.2.1',
+          versions: baselineVersions(baseline),
+          date: '2026-09-07',
+          saveVersion: 'SAVE_VER_ID_2_2_1',
+          source: 'src/data/rogue_strings.h @vanilla L6 (gText_RogueVersion)',
+        },
+        {
+          id: '2.1.2',
+          name: 'v2.1.2',
+          versions: { vanilla: 'v2.1.2', ex: 'EX v2.1.2' },
+          date: '2026-05-20',
+          saveVersion: 'SAVE_VER_ID_2_1_2',
+          source: 'src/data/rogue_strings.h @2befb5b7d08da5a28fcee35b06a707dbb2fec25b L6 (gText_RogueVersion)',
+        },
+      ],
+    };
+  };
+
   const cases = [
     {
       what: 'documented id absent from the list',
@@ -1234,6 +1272,68 @@ test('releases data that breaks the releases contract fails the build (issue #21
         site.releases = { documented: '2.2.1', list: [] };
       },
       expect: /"releases\.list" must be a non-empty array/,
+    },
+    /* The Q5 multi-release contract gates (issue #211, round 2). Each
+     * fixture below is valid in every other respect, so the error must
+     * name the violated contract; the expect regexes pin each contract's
+     * distinctive token (the offending field path, or the rule's own word:
+     * uniqueness, newest-first order, list[0], subset). */
+    {
+      what: 'entry date is not a YYYY-MM-DD date',
+      poison: (site, baseline) => {
+        multiReleaseSite(site, baseline);
+        site.releases.list[1].date = 'not-a-date';
+      },
+      expect: /"date"|releases\.list\[1\]\.date/,
+    },
+    {
+      what: 'two entries share the same date',
+      poison: (site, baseline) => {
+        multiReleaseSite(site, baseline);
+        site.releases.list[1].date = site.releases.list[0].date;
+      },
+      expect: /duplicat|unique/i,
+    },
+    {
+      what: 'list is not newest-first (dates ascending)',
+      poison: (site, baseline) => {
+        multiReleaseSite(site, baseline);
+        site.releases.list[1].date = '2026-09-08';
+      },
+      expect: /newest-first|descending|older/i,
+    },
+    {
+      what: 'entry is missing saveVersion',
+      poison: (site, baseline) => {
+        multiReleaseSite(site, baseline);
+        delete site.releases.list[1].saveVersion;
+      },
+      expect: /"saveVersion"|releases\.list\[1\]\.saveVersion/,
+    },
+    {
+      what: 'documented names an entry that is not list[0]',
+      poison: (site, baseline) => {
+        multiReleaseSite(site, baseline);
+        // the pointer now names the SECOND entry while the list stays
+        // newest-first, so every other gate is still satisfied
+        site.releases.documented = '2.1.2';
+      },
+      expect: /list\[0\]|first entry/i,
+    },
+    {
+      what: 'non-documented entry keyed by a branch outside versions.order',
+      poison: (site, baseline) => {
+        multiReleaseSite(site, baseline);
+        // list[1] is not the documented entry: a branch key outside
+        // versions.order breaks the non-empty-subset rule. (The current
+        // exact-match gate rejects this input too, with the "must be
+        // exactly" wording; this case pins the SUBSET contract the
+        // multi-release gate must report, so it stays red until the gate
+        // distinguishes the documented entry (exact) from the rest
+        // (subset).)
+        site.releases.list[1].versions = { vanilla: 'v2.1.2', bogus: 'v9.9.9' };
+      },
+      expect: /subset/i,
     },
   ];
 
