@@ -100,13 +100,24 @@ offline. Type scale tokens: `--text-xs` 12 · `--text-sm` 14 · `--text-base`
 - Header is **sticky**, 2px bottom border: brand (pixel face + 9px emerald
   square) · `.site-nav` (active link = GBA menu-cursor `▶` + emerald
   underline) · `.site-search-trigger` (icon-only search button, opens the
-  `.search-palette` overlay) · `.version-toggle` (right). The header is
-  **two rows at every width** (issue #90: the eleven nav links must never
-  sit in an invisible horizontal scroll region): row 1 = brand + (JS-only)
-  search trigger + version toggle (the toggle's `margin-left: auto`
-  right-aligns it); row 2 = the full eleven-link nav at full content width
-  (`.site-nav` carries `order: 3; flex: 1 1 100%`, so it wraps to row 2
-  even though it precedes the trigger/toggle in the `js/nav.js` DOM). The
+  `.search-palette` overlay) · `.version-toggle` · `.release-toggle`
+  (the game-release sibling, §5.4). The header is **two rows at desktop
+  widths and three at narrow widths** (issue #90: the eleven nav links must
+  never sit in an invisible horizontal scroll region; issue #211 r3: the
+  release control is reachable from every page): row 1 = brand + (JS-only)
+  search trigger + version toggle + release toggle (the version toggle's
+  `margin-left: auto` right-aligns the toggle pair); the nav row = the full
+  eleven-link nav at full content width (`.site-nav` carries `order: 3;
+  flex: 1 1 100%`, so it wraps to the last row even though it precedes the
+  trigger/toggles in the `js/nav.js` DOM). The release toggle WRAPS to its
+  own row between row 1 and the nav wherever row 1 runs out of room
+  (measured crossover: inline from 680px up, plus a 559–560px sliver of the
+  compact band; wrapped at 360px and through 561–679px), so the header is
+  three rows there: at 360px the row-1 budget leaves ~25px of headroom and
+  the control measures ~207px, so the wrap is the design, not a break.
+  Flex lines never backfill, which is why `js/nav.js` emits the release
+  toggle LAST in row 1 (a control placed earlier in the DOM would drag the
+  version toggle down with it when the row wraps). The
   eleven links must **not** horizontally scroll at any width ≥ 821px:
   measured: the row's natural width is ≤ 852px ("Configuration" active),
   which the full content width (viewport − 2×gutter) reaches from 900px
@@ -114,12 +125,12 @@ offline. Type scale tokens: `--text-xs` 12 · `--text-sm` 14 · `--text-base`
   10px → 6px (the row is 764px: 9px of margin at 821) and the
   856–899px band 10px → 8px (the row is 808px) to close the gap (the
   bands were re-measured and widened when the 11th link (Items)
-  landed, issue #172); below 820px row 2 keeps the
+  landed, issue #172); below 820px the nav row keeps the
   scrollable-nav allowance (`overflow-x: auto`, scrollbar hidden: the
   360px safety net). The static no-JS header baked into the shells
-  carries only brand + nav (the search trigger and version toggle are
-  JS-only: omitted, never rendered inert) and lays out as brand row 1 +
-  nav row 2 under the same rules; `js/nav.js` replaces it wholesale when
+  carries only brand + nav (the search trigger, version toggle and release
+  toggle are JS-only: omitted, never rendered inert) and lays out as brand
+  row 1 + nav row 2 under the same rules; `js/nav.js` replaces it wholesale when
   JS runs. This must never break at 360px: verify with a screenshot at
   that width.
 - Sections: `.section` owns vertical rhythm (`--space-6` padding-block);
@@ -161,11 +172,16 @@ example path board, below):
   script), plus a link to the Versions page's `#releases` selector. It is
   JS-only like the search trigger and the version toggle (omitted, never
   rendered inert: no-JS readers keep the line in the static footer, whose
-  own contract is unchanged). A header release chip was considered and
-  rejected against §4's row-1 contract and the ≤560px compact header
-  contract, both UNCHANGED by this work: row 1 carries brand + search
-  trigger + version toggle so all three fit at 360px, and a fourth item
-  overflows it.
+  own contract is unchanged). HISTORY: round 2 (issue #211 r2, ADR-0018)
+  considered a header release chip and rejected it against §4's then
+  row-1 contract and the ≤560px compact header contract: row 1 carried
+  brand + search trigger + version toggle, all three measured to fit at
+  360px, and a fourth item would have overflowed it. The owner later
+  directed a global release control instead (issue #211 round 3, ADR-0019),
+  which supersedes that rejection: §4 now carries the wrap mechanics (the
+  header grows a third row where the control wraps) and the control is
+  documented in §5.4. The hero line itself is unchanged: the above-the-fold
+  fact stays above the fold whatever the header does.
 - **Gameplay example path board** (issue #119, `.path-board*`): ONE
   *example* Classic segment (badge 1 → Gym 2: “the board rolled right
   after the first badge”), not a run of 14 segments: a static inline SVG
@@ -224,6 +240,44 @@ Page content reacts to version changes via `ROGUE.filter()` /
 - Dashed rule above `.card__source` (the "cited fact").
 - Pixel-grid page texture (set on `body`, not per page).
 
+### 5.4 The release toggle
+
+The game-release sibling of the version toggle (issue #211 r3, ADR-0019):
+a segmented group in the sticky header (`.release-toggle` >
+`.release-toggle__option[data-release]` buttons, emitted by `js/nav.js` on
+every page), one option per `data/site.json` `releases.list` entry (the
+list's own newest-first order, the entry name as the label). Rules:
+
+- **Own classes, never reused:** `.release-toggle` /
+  `.release-toggle__option` are the release control's own class family;
+  the version toggle's `.version-toggle__option` classes are NEVER reused
+  for it (two independent components that share an idiom, not one
+  component).
+- **Dual-selector active styling:** the active option is styled from both
+  the `.release-toggle__option--active` modifier AND
+  `[aria-pressed="true"]`; keep both selectors in sync if you touch it
+  (the §5.2 keep-both rule, applied to the release axis).
+- **The `--historical` honesty cue:** a non-documented selection raises the
+  `.release-toggle--historical` modifier on the group: the active fill drops
+  from Emerald to Ink (the selected-but-distinct semantic) and the group
+  carries a `title` naming the documented release ("the guide's records are
+  extracted from the <name> baseline"). The control never reads as if the
+  records were re-extracted from the older release; the Versions page's
+  honesty note carries the same fact.
+- **Emission + state:** `js/nav.js` emits the group LAST in row 1 (flex
+  lines never backfill: an earlier control would drag the version toggle
+  down when the row wraps) and syncs it through `ROGUE.onReleaseChange`
+  (first paint included, so a `?release=` param or stored selection can
+  never land on an un-synced group). The state is `js/release.js`
+  (`ROGUE.release` / `ROGUE.setRelease` / `ROGUE.onReleaseChange`, the
+  `?release=` > localStorage > documented precedence), loaded on all 12
+  shells. The Versions page `#releases` chips remain the detail surface;
+  the header control drives the same state and the two stay in sync in
+  both directions.
+- **Wrap behaviour:** the control wraps to its own row wherever row 1 runs
+  out of room (measured: inline from 680px up and in the 559–560px compact
+  sliver; a three-row header at 360px and through 561–679px), per §4/§9.
+
 ## 6. Components
 
 All contract classes are styled in `components.css`; the header/footer/toggle
@@ -252,6 +306,7 @@ under your own `.page--<stem>`):
 | `.equation` / `.equation__term(-op)` / `.equation__result` / `.equation__note` | chip equation: mono chips joined by operator glyphs (from the data record's `op` fields), ending in an emerald result chip, with an optional muted note line inside the same panel; for compact score/formula breakdowns (safari priority score) |
 | `.step-strip` / `.step-strip__step` / `.step-strip__index` / `.step-strip__label` | compact wrapping numbered strip (mono index square + short label per step) for short TRUE sequences of 3–5 steps (safari eviction batch); longer true sequences keep a page-scoped numbered `<ol>` (boss ladder, Legends Cave steps) |
 | `.version-toggle` / `.version-toggle__option` | see §5.2 (styled in `base.css`) |
+| `.release-toggle` / `.release-toggle__option` (`--active`, group `--historical`) | see §5.4 (styled in `base.css`, the keep-both rule of §5.2) |
 | `.site-brand` `.site-nav` `.site-nav__link(-–active)` `.site-search-trigger` `.site-header__inner` `.site-footer__inner` `.site-footer__source` | emitted by `js/nav.js`: do not restyle (the trigger's overlay is `.search-palette`, above). The shells hand-write only the static no-JS subset (brand + nav links + footer inner) so the page navigates without JS; `js/nav.js` replaces it wholesale when JS runs |
 | `.hero` `.hero__subtitle` `.hero__release` `.hero-stage` `.hero__stats` `.hero__stat(-value/-label)` `.run-path*` (incl. `--labeled`, `__cell`, `__label`, `--den`/`--boss` nodes) `.path-board(-__sand/-__line/-__start/-__node(---rest/---den)/-__mark/-__label(---boss)/-__boss)` `.path-diagram(-__caption/-__note)` `.rooms__den` | index hero + run path, emitted by `js/pages/home.js` (including the run-path markup and the data-driven documented release line `.hero__release`, issue #211 r2, §5.1): the `.hero-stage` fixed-height box carries the binding pure-CSS path (the no-JS / no-WebGL fallback layer) plus the 3D canvas the shared 3D foundation appends over it when WebGL is available (the second 3D placement live: §7), and the home re-renders (re-mounting the 3D scene through the shared renderer) on version toggle; the gameplay page's example path board (ONE Classic segment (badge 1 → Gym 2), a static inline SVG of the in-game generated board: sand, start line, elbow lane wiring, room nodes with inline mono labels, gold boss diamond, drawn from the `placement` rules (no RNG), issue #119, §5.1) + wild-den path diagram, emitted by `js/pages/gameplay.js`; run-path rules in `pages.css` (unscoped family), the `.path-board*` figure and `.path-diagram` scaffolds under `.page--gameplay` |
 | `.dex-browse` `.dex-toolbar` `.dex-search` `.dex-filter(-__btn)` `.dex-variant__select` `.dex-sort__select` `.dex-type__select` `.dex-count` `.dex-grid` `.dex-tile(-__sprite/__num/__ph, --placeholder)` `.dex-empty` `.dex-facts` `.dex-pager(-__btn/-__page)` `.dex-back` `.dex-nav(-__link(-prev/-next)/__label/__name/-__end)` `.dex-viewer` `.dex-species(-__head/__sprite/__id/__types/__category/__body)` `.dex-stats` `.dex-stat(-__label/__bar/__fill)` `.dex-meta(-__row/__label/__value)` `.dex-desc` `.dex-ability(-__name/__desc)` `.dex-evo(-__branch/-__cell/-__link/-__method/-__dir(-–into/---from))` `.dex-forms` `.dex-form(-__sprite/-__name/-__meta/-__evo, --plain)` `.dex-moves(-__group/__none)` `.dex-notes` | the pokedex page (10th nav page, issue #78): the in-game Pokedex recreated as two views of one page: the `#dex-overview` view is grid-first (issue #86): it leads with the STICKY `.dex-browse` bar (one container: the on-page `.search` + region filter + the three native `<select>`s: the dex-variant `.dex-variant__select` (issue #92: the in-game Pokédex-variant menu: "All variants" + the active build's `settings.json` option names), the issue-#100 sort `.dex-sort__select` (one (asc|desc) pair per key: Dex #, BST, HP, Atk, Def, Sp. Atk, Sp. Def, Speed, Catch rate, Base EXP: a stable sort, the default "Dex # (asc)" is the entry list's own order, so it reorders nothing) and the issue-#100 type `.dex-type__select` ("All types" + the active build's `typeChart` standard types, Mystery/Stellar excluded): all sharing one tokens-only box style (line border, surface background, `--text-sm` type, `--radius-sm` rounding, `max-width: 170px`) that rides the toolbar's flex-wrap and takes its own line at narrow widths, no new breakpoint; then the live `#dex-count` line, the `.dex-pager` between count and grid: `position: sticky` under the site header, z-index below `--z-header`, solid page-background fill; the top offset `--dex-browse-top`, the strip's sticky top `--dex-scroll-clear` (header + measured bar height + 16px) and the overview sections' scroll clearance `--dex-section-clear` (that value + the measured strip height) are set on `<main>` by `js/pages/pokedex.js` (`setBrowseTop`) because the bar's and strip's heights vary with the viewport: the chips wrap at 360px, and are never hardcoded), then the shared `.section-nav` strip (Grid + Type matchups + the prose blocks: see its row above), then the tile grid (exactly `data/site.json` `dex.pageSize` `.dex-tile` `<a>` links per page: 24, the site's tile page; the in-game Overview draws 28: lazy sprites at the larger 80px tile token with the onerror placeholder tile) and the prose blocks below it (issue #84: each block's short `text` plus its `list` facts as a plain scannable `.dex-facts` list; the contract `.chip` is `white-space: nowrap`, so the fact sentences are list items, not chips: including the issue-#100 "Viability" block, whose fact list documents the metrics the analytics visualisations (PR 4b: the `.dex-radar` / `.dex-match` rows below) compute from the top-level `typeChart` + records + `data/routes.json`), and the `#dex-species` detail panel (root id = `ROGUE.recId('pokedex', entry.key)`, the #45 anchor scheme over the ENTRY key: a record id for a base entry, `ROGUE.formKey(record.id, form.name)` for a functional form (issue #179 / PR 7 D1); the `.dex-viewer` sprite box: the shared 3D foundation's canvas mount (issue #79: its first placement, §7) with the static sprite `<img>` inside as the no-WebGL fallback layer, same box either way, stat bars with the BST row last, meta, the abilities (issue #99: one `.dex-ability` block per ability: the display-face name + the in-game description from the top-level `catalog`, resolved per active version (`catalog.vanilla` under Vanilla); a name-only block when the build's catalog has no entry, never a fake dash: the catalog details are visible but NOT indexed by the site search, the documented #99 trade-off), the `.dex-nav` prev/next strip (issue #86: the neighbours in the active version's ENTRY list, the same list the grid pages, so the strip's neighbours are the grid's own (issue #179 / PR 7 D6), two-sided with the `--end` slot at a list end, mono label + display-face name that is the 360px ellipsis point, full name in the link's title), the record-derived `.section-nav` section strip (reopened #98: one `button.chip[data-target]` action chip per PRESENT section in body order: Type matchups (unconditional and FIRST: the issue-#179 readout is always the detail's first field), Base stats, Abilities, Evolutions, Forms, Moves, Included in, Ride, Notes (Evolutions/Forms/Ride/Notes only when the record has them: the evo field renders / forms / ride / notes): placed between the head/prev-next and the body; the chips jump via ONE delegated `scrollIntoView()` (no `behavior` arg: CSS-gated motion) WITHOUT writing the hash (the detail's hash is always `#rec-pokedex-<entryKey>`), and the fields' `dex-f-*` ids are JS-only jump targets: never hash anchors; pinned at the base `--site-header-h` for the whole detail (the `--dex-scroll-clear` override is scoped to `#dex-overview .section-nav`), with its measured clearance `--dex-detail-clear` (header + strip height + 16px, `setBrowseTop`) as the `scroll-margin-top` of every `dex-f-*` field), the `.dex-evo` evolution field (issue #97: the record's own cell on top, then one `.dex-evo__branch` row per branch the in-game Pokédex shows after the game's own rewrite pass: a `.dex-evo__dir` label stating the row's direction in words + a glyph (`→ Evolves into` forward, `← Evolves from` backward, uppercased by CSS) + the bare mono method caption + the target hash link: the target/pre-ev cell shows the entry's `form` name when the data names one (Hisuian Typhlosion, Galarian Yamask), and links that FORM's own entry when the active build carries it as a `functional` form: otherwise the record link, exactly as before (issue #179 / PR 7 D7); issue #178: the direction is STATED per row and the arrow lives only in the label, so a terminal species or form (whose only row is the prev one: 369 records + 58 forms in EX, 141 records under Vanilla, whose overlays carry `forms: []` so no form block renders there) can never read as an evolution source; the prev row keeps the cell first and trails the branch list, and a branch target the active build lacks renders as a plain non-link cell), the structured forms section ABOVE the three move groups (reopened #98: the owner had to scroll through up to 292 move rows to see a species' forms; one `.dex-form` block per form: the form's sprite (`.dex-form__sprite` at the tile token: the form's own `<formEntryId>.png` via the data's `form.sprite` field, else the base record's sprite for the forms with no art of their own; the img hides itself if its file is ever missing), name, type chips, per-form stat rows, the abilities (the same `.dex-ability` blocks), height/weight, Pokédex text; `--plain` is the box-less sprite+name row for a name-only custom form), the three move groups (issue #99, the contract `.table` per group. Move: name + the mono `Lv n` level tag (Level Up only; level 0 → `(Evo)`), the Type `.chip`, the mono Pow/Acc/PP, the in-game effect; cells the active build's catalog lacks render “n/a”), "Included in" / ride chips, notes, `.card__source` citation; the deep-link target is the ARTICLE itself: its measured header-only `scroll-margin-top` (`var(--site-header-h)`; the old 112px rule sat inert on the wrapping `section` (absorbed: the detail opens with its sprite visible under the sticky header))); emitted by `js/pages/pokedex.js` from the lazy `data/pokedex.json` chunk; rules in `pages.css` under `.page--pokedex` |
@@ -334,13 +389,14 @@ Breakpoints (media queries can't read tokens: values live in
 | Width | Changes |
 | --- | --- |
 | ≤ 1024px | `.grid` naturally drops a column (auto-fill) |
-| ≤ 820px | hero stats 2×2 (the header is already two rows at every width: §4; only the brand font size drops to `--text-base` here) |
-| ≤ 560px | gutter 16px; brand 0.875rem (the 14px display-floor); compact header row (8px gaps, 28px search trigger, tighter toggle options) so brand + trigger + toggle fit one row at 360px; h1 2rem; grid 1 column; the `.section-nav` strip drops to ONE line that scrolls horizontally within itself (hidden scrollbar): its chips never wrap |
+| ≤ 820px | hero stats 2×2 (the header is already multi-row at every width: two rows at desktop widths, three where the release toggle wraps to its own row: §4, §5.4; only the brand font size drops to `--text-base` here) |
+| ≤ 560px | gutter 16px; brand 0.875rem (the 14px display-floor); compact header row (8px gaps, 28px search trigger, tighter toggle options) so brand + trigger + version toggle fit row 1 at 360px; the release toggle cannot fit there (~25px of headroom against a ~207px control), so it wraps to its own row and the header is three rows (§4, §5.4); h1 2rem; grid 1 column; the `.section-nav` strip drops to ONE line that scrolls horizontally within itself (hidden scrollbar): its chips never wrap |
 
 **Rule: the site must not break at 360px** (nav scrolls, tables scroll via
 `.table`'s overflow, run path fits at ~210px, the section strips stay one
 line). Screenshot-verify at 360px in the task that touches the header, a
-table, the hero, or a strip. The strips' sticky top is the MEASURED header
+table, the hero, or a strip (the 360px header is now THREE rows: brand +
+trigger + version toggle, the wrapped release toggle, the nav; §4, §5.4). The strips' sticky top is the MEASURED header
 height (`--site-header-h`, `js/nav.js`): the pokedex strip's the measured
 bar bottom (`--dex-scroll-clear`): never a hardcoded offset.
 
@@ -360,8 +416,8 @@ bar bottom (`--dex-scroll-clear`): never a hardcoded offset.
 - Don't introduce colors outside `tokens.css`: including hex in shadows,
   gradients, or `rgba()` literals. **No gradients anywhere**; fills are
   solid.
-- Don't restyle `.badge*`, the version toggle, or `.site-*` header/footer
-  classes from a page task.
+- Don't restyle `.badge*`, the version toggle, the release toggle, or
+  `.site-*` header/footer classes from a page task.
 - Don't add margins between `.section__head` children or `.section`
   padding-block overrides that fight the rhythm (override only inside your
   `.page--<stem>` scope, and only where a layout truly needs it).
