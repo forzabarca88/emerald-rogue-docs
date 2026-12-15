@@ -1200,13 +1200,13 @@ test('releases data that breaks the releases contract fails the build (issue #21
 
   /* The multi-release contract cases (issue #211, round 2) poison a
    * SYNTHESIZED two-entry fixture rather than the committed block: the
-   * committed releases list carries a single entry without the
-   * date/saveVersion fields yet, so the fixture builds a plausible
-   * newest-first list instead. The documented entry's versions derive
-   * from the committed baseline (the lockstep the build enforces); the
-   * historical entry's version strings and dates are fixed fixture values
-   * (its name/id tie cleanly). Each fixture satisfies every other gate,
-   * so the build can only complain about the poisoned one. */
+   * fixture builds a plausible newest-first list so the poison cases
+   * stay independent of the committed releases data and of any future
+   * data changes. The documented entry's versions derive from the
+   * committed baseline (the lockstep the build enforces); the historical
+   * entry's version strings and dates are fixed fixture values (its
+   * name/id tie cleanly). Each fixture satisfies every other gate, so
+   * the build can only complain about the poisoned one. */
   const multiReleaseSite = (site, baseline) => {
     site.releases = {
       documented: '2.2.1',

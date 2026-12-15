@@ -472,7 +472,7 @@ function validateReleases(siteData) {
     // saveVersion: the game's SAVE_VER_ID_* marker for this release
     // (format only; the build never reads references/, ADR-0003/0011)
     if (typeof entry.saveVersion !== 'string' || !/^[A-Z][A-Z0-9_]*$/.test(entry.saveVersion)) {
-      fail(`${ctx} ${where}.saveVersion (${JSON.stringify(entry.saveVersion)}) must be a non-empty SAVE_VER_ID-style marker (uppercase letters, digits and underscores only)`);
+      fail(`${ctx} ${where}.saveVersion (${JSON.stringify(entry.saveVersion)}) must be a non-empty uppercase identifier (letters, digits and underscores only; format-only per ADR-0003: the build never reads references/)`);
     }
     const versions = entry.versions;
     if (typeof versions !== 'object' || versions === null || Array.isArray(versions)) {
