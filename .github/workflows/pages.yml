@@ -99,7 +99,14 @@ jobs:
           GAME_REPO="${GAME_REPO%.git}.git"
           VANILLA_SHA="$(node -p 'JSON.parse(require("fs").readFileSync("scripts/verify/baseline.json","utf8")).vanilla.sha')"
           EXPANSION_SHA="$(node -p 'JSON.parse(require("fs").readFileSync("scripts/verify/baseline.json","utf8")).expansion.sha')"
-          git clone --depth 1 "$GAME_REPO" references/pokeemerald-rogue
+          # git >=2.54 geometric background maintenance rewrites
+          # .git/shallow concurrently with our depth fetches (fatal:
+          # "shallow file has changed since we read it"), so disable it
+          # before any fetch: -c on the clone covers the clone's own
+          # post-clone maintenance evaluation, the explicit config write
+          # covers every later fetch in this job (belt and braces).
+          git clone -c maintenance.auto=false --depth 1 "$GAME_REPO" references/pokeemerald-rogue
+          git -C references/pokeemerald-rogue config maintenance.auto false
           git -C references/pokeemerald-rogue fetch --depth 1 origin "$VANILLA_SHA" "$EXPANSION_SHA"
           # The ref layout the verifier expects (assertRepoSane): the
           # working tree on branch "vanilla" at the vanilla baseline, and
