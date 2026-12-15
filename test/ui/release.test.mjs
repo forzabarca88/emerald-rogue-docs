@@ -21,6 +21,21 @@
  *                note (`.releases-honesty` inside #releases) naming the
  *                documented release: the guide's records are based on it,
  *                whatever release the selector shows.
+ *   every page (all 12 shells): the header release control (issue #211
+ *                round 3, the owner's reachability ask): a
+ *                `.release-toggle` group in #site-header, one
+ *                `.release-toggle__option` button per `releases.list`
+ *                entry (label = entry.name, data-release = entry.id),
+ *                the documented entry active by default, mirroring the
+ *                version toggle's idiom. Clicking an option runs the
+ *                SAME ?release= contract from any page (the pages other
+ *                than versions carry no #releases section, so the header
+ *                control is their only release surface); a non-documented
+ *                selection raises the `.release-toggle--historical`
+ *                modifier + a group title. The control is nav.js-emitted
+ *                (JS-only, like the search trigger + version toggle) and
+ *                wraps to its own row at narrow widths (the 360px row-1
+ *                budget cannot fit it inline).
  *
  * Precedence mirrors the ?version= contract of site/js/version.js (issue
  * #124): ?release= URL param > localStorage ('emerald-rogue-release') >
@@ -61,6 +76,17 @@ const labels = (site.versions && site.versions.labels) || {};
 const STORAGE_KEY = 'emerald-rogue-release';
 
 const SETTLE_TIMEOUT_MS = 10_000; // guard for the state waits below (a bound, not a sleep)
+
+/* The 12 served shells: the eleven nav pages (data/site.json `nav`, each
+   served as ./<id>.html) plus the 404 fallback (a build convention, not a
+   nav page — the same set the e2e script-order pins cover). */
+const SHELLS = [...site.nav.map((id) => `${id}.html`), '404.html'];
+
+/* Same-row offsetTop tolerance (px), mirroring responsive.test.mjs:
+   .site-header__inner vertically centers items of differing heights in a
+   row, so one-row items' offsetTop spread stays well under 20px, while a
+   wrapped row sits a full row (~40px) lower. */
+const SAME_ROW_PX = 20;
 
 let server;
 before(async () => {
@@ -143,6 +169,59 @@ const waitForChipPressed = (page, id, pressed) =>
     [id, pressed],
     { timeout: SETTLE_TIMEOUT_MS }
   );
+
+/** The header release control's state (or null when absent): the group's
+ * role + accessible label + historical cue (the --historical modifier and
+ * the title attribute), and one fact per option keyed by data-release. */
+const releaseToggleState = () => {
+  const group = document.querySelector('#site-header .release-toggle');
+  if (!group) return null;
+  return {
+    role: group.getAttribute('role'),
+    label: group.getAttribute('aria-label'),
+    historical: group.classList.contains('release-toggle--historical'),
+    title: group.getAttribute('title'),
+    options: [...group.querySelectorAll('.release-toggle__option')].map((b) => ({
+      tag: b.tagName,
+      id: b.getAttribute('data-release'),
+      pressed: b.getAttribute('aria-pressed'),
+      active: b.classList.contains('release-toggle__option--active'),
+      label: b.textContent.trim(),
+    })),
+  };
+};
+
+/** Wait until the header release option with id `id` carries the given
+ * aria-pressed state (the header-side twin of waitForChipPressed). */
+const waitForReleasePressed = (page, id, pressed) =>
+  page.waitForFunction(
+    ([optId, state]) => {
+      const opt = document.querySelector(`#site-header .release-toggle__option[data-release="${optId}"]`);
+      return opt !== null && opt.getAttribute('aria-pressed') === state;
+    },
+    [id, pressed],
+    { timeout: SETTLE_TIMEOUT_MS }
+  );
+
+/** The header row geometry for the wrap contract: the offsetTops of the
+ * brand, version toggle, release toggle and nav (all relative to the
+ * positioned sticky #site-header, so comparable), plus the header's and
+ * the document's horizontal overflow facts. */
+const headerGeometry = () => {
+  const top = (sel) => {
+    const el = document.querySelector(sel);
+    return el ? el.offsetTop : null;
+  };
+  return {
+    brandTop: top('#site-header .site-brand'),
+    toggleTop: top('#site-header .version-toggle'),
+    releaseTop: top('#site-header .release-toggle'),
+    navTop: top('#site-header .site-nav'),
+    headerScrollWidth: document.querySelector('#site-header')?.scrollWidth ?? null,
+    scrollWidth: document.documentElement.scrollWidth,
+    innerWidth: window.innerWidth,
+  };
+};
 
 /* --- the suite ------------------------------------------------------------ */
 
@@ -603,6 +682,563 @@ test('versions.html: clicking the ALREADY-active release (a ?release= override) 
       null,
       'the reloaded URL carries no ?release= param'
     );
+  } finally {
+    await close();
+  }
+});
+
+/* --- round 3: the global header release control (issue #211) --------------- */
+
+test('every page header carries the release toggle: one option per releases.list entry, the documented release active by default (issue #211 r3)', async (t) => {
+  if (skipIfNoPlaywright(t)) return;
+  // ARRANGE: the data contracts the header control renders from
+  assertDocumentedEntry();
+  assert.ok(
+    releasesList.length > 0,
+    'data/site.json releases.list must carry at least one entry for the header release toggle'
+  );
+  for (const entry of releasesList) {
+    assert.ok(
+      entry && typeof entry.name === 'string' && entry.name !== '',
+      `data/site.json releases.list "${entry && entry.id}" must carry a non-empty name for the header toggle option label, got ${JSON.stringify(entry && entry.name)}`
+    );
+  }
+  const listIds = releasesList.map((entry) => entry && entry.id);
+
+  for (const shell of SHELLS) {
+    const { page, errors, close } = await openPage({ path: shell });
+    try {
+      assert.deepEqual(errors, [], `${shell}: unexpected page errors: ${errors.join('; ')}`);
+
+      // ACT
+      const state = await page.evaluate(releaseToggleState);
+
+      // ASSERT: the group exists with the Versions chip row's a11y contract
+      assert.ok(
+        state,
+        `${shell}: #site-header must carry a .release-toggle group (the global release control every page needs, issue #211 r3)`
+      );
+      assert.equal(
+        state.role,
+        'group',
+        `${shell}: the release toggle must be a role="group" (the version toggle's a11y idiom), got ${JSON.stringify(state.role)}`
+      );
+      assert.equal(
+        state.label,
+        'Game release',
+        `${shell}: the release toggle group must carry aria-label="Game release" (the same label as the Versions chip row), got ${JSON.stringify(state.label)}`
+      );
+
+      // one option per releases.list entry, in the list's own (newest-first) order
+      assert.equal(
+        state.options.length,
+        releasesList.length,
+        `${shell}: the release toggle must carry one option per releases.list entry (${releasesList.length}), got ${state.options.length}`
+      );
+      assert.deepEqual(
+        state.options.map((o) => o.id),
+        listIds,
+        `${shell}: the release toggle options must be keyed by exactly the releases.list entry ids, newest-first (data-release)`
+      );
+      for (const [i, option] of state.options.entries()) {
+        assert.equal(
+          option.tag,
+          'BUTTON',
+          `${shell}: the release toggle options must be <button> elements (the version toggle idiom), got ${JSON.stringify(option.tag)}`
+        );
+        assert.equal(
+          option.label,
+          releasesList[i].name,
+          `${shell}: the "${option.id}" option label must be the entry name "${releasesList[i].name}" (data/site.json releases.list), got ${JSON.stringify(option.label)}`
+        );
+        assert.ok(
+          option.pressed === 'true' || option.pressed === 'false',
+          `${shell}: the "${option.id}" option must carry an aria-pressed state ("true" or "false"), got ${JSON.stringify(option.pressed)}`
+        );
+      }
+
+      // the documented release is active by default: pressed + --active,
+      // every other option off, and no historical cue
+      assert.equal(
+        state.options.filter((o) => o.pressed === 'true').length,
+        1,
+        `${shell}: exactly one release option must be aria-pressed="true" by default`
+      );
+      for (const option of state.options) {
+        const isDocumented = option.id === releases.documented;
+        assert.equal(
+          option.pressed,
+          isDocumented ? 'true' : 'false',
+          `${shell}: the "${option.id}" option must be aria-pressed="${isDocumented}" with the documented release "${releases.documented}" as the default selection`
+        );
+        assert.equal(
+          option.active,
+          isDocumented,
+          `${shell}: the "${option.id}" option must carry .release-toggle__option--active exactly when it is the selection`
+        );
+      }
+      assert.equal(
+        state.historical,
+        false,
+        `${shell}: the documented release is the default selection, so the group must NOT carry the .release-toggle--historical modifier`
+      );
+      assert.equal(
+        state.title,
+        null,
+        `${shell}: the documented release is the default selection, so the group must carry no historical title`
+      );
+    } finally {
+      await close();
+    }
+  }
+});
+
+test('the release toggle wraps below brand + version toggle at 360×640 (nav below it, no overflow) and shares row 1 at 1280×800 (issue #211 r3)', async (t) => {
+  if (skipIfNoPlaywright(t)) return;
+  // ARRANGE: the measured 360px row-1 budget (~25px of headroom beside
+  // the 14px-floor brand + search trigger + version toggle) cannot fit
+  // the control inline, so at 360px it wraps to its own row BETWEEN the
+  // row-1 items and the nav; at 1280px the row has ~700px free and the
+  // control shares row 1 with the version toggle.
+  assertDocumentedEntry();
+
+  // ACT + ASSERT at 360×640: the wrap order + no overflow
+  const narrow = await openPage({ path: 'index.html', width: 360, height: 640 });
+  try {
+    assert.deepEqual(narrow.errors, [], 'index.html at 360×640: unexpected page errors: ' + narrow.errors.join('; '));
+    await narrow.page.evaluate(() => document.fonts.ready);
+    const f = await narrow.page.evaluate(headerGeometry);
+    for (const [name, value] of Object.entries({ brandTop: f.brandTop, toggleTop: f.toggleTop, releaseTop: f.releaseTop, navTop: f.navTop })) {
+      assert.ok(typeof value === 'number', `360×640: missing header item for ${name} (the .release-toggle is not in the header yet? nav.js markup changed?)`);
+    }
+    // the release toggle wraps to its own row, strictly BELOW both row-1
+    // items …
+    assert.ok(
+      f.releaseTop > f.brandTop,
+      `360×640: the release toggle (offsetTop ${f.releaseTop}) must wrap strictly below the brand (offsetTop ${f.brandTop}) — row 1 cannot fit it at 360px; DESIGN.md §9`
+    );
+    assert.ok(
+      f.releaseTop > f.toggleTop,
+      `360×640: the release toggle (offsetTop ${f.releaseTop}) must wrap strictly below the version toggle (offsetTop ${f.toggleTop}); DESIGN.md §4`
+    );
+    // …and the nav stays strictly below it (the control never lands
+    // between the toggle and the nav's row)
+    assert.ok(
+      f.navTop > f.releaseTop,
+      `360×640: the nav (offsetTop ${f.navTop}) must sit strictly below the wrapped release toggle (offsetTop ${f.releaseTop}); DESIGN.md §4`
+    );
+    // no overflow: the header and the document both stay inside 360px
+    assert.ok(
+      f.headerScrollWidth <= 360,
+      `360×640: the header overflows horizontally (header.scrollWidth ${f.headerScrollWidth}px > 360px); DESIGN.md §9`
+    );
+    assert.ok(
+      f.scrollWidth <= f.innerWidth,
+      `360×640: the document overflows horizontally (scrollWidth ${f.scrollWidth}px > innerWidth ${f.innerWidth}px); DESIGN.md §9`
+    );
+  } finally {
+    await narrow.close();
+  }
+
+  // ACT + ASSERT at 1280×800: row-1 sharing with the version toggle
+  const wide = await openPage({ path: 'index.html', width: 1280, height: 800 });
+  try {
+    assert.deepEqual(wide.errors, [], 'index.html at 1280×800: unexpected page errors: ' + wide.errors.join('; '));
+    await wide.page.evaluate(() => document.fonts.ready);
+    const f = await wide.page.evaluate(headerGeometry);
+    assert.ok(typeof f.releaseTop === 'number', '1280×800: missing #site-header .release-toggle (nav.js markup changed?)');
+    assert.ok(typeof f.toggleTop === 'number', '1280×800: missing header .version-toggle (nav.js markup changed?)');
+    assert.ok(
+      Math.abs(f.releaseTop - f.toggleTop) <= SAME_ROW_PX,
+      `1280×800: the release toggle (offsetTop ${f.releaseTop}) must share row 1 with the version toggle (offsetTop ${f.toggleTop}) within ${SAME_ROW_PX}px — desktop row 1 has the headroom; DESIGN.md §4`
+    );
+  } finally {
+    await wide.close();
+  }
+});
+
+test('clicking the header release control on a non-versions page rewrites ?release=, persists the choice, moves the active state and raises the historical cue (issue #211 r3)', async (t) => {
+  if (skipIfNoPlaywright(t)) return;
+  // ARRANGE: the historical entry is the data contract this test needs;
+  // quests.html carries no #releases section, so the header control is
+  // the page's ONLY release surface (the owner's reachability ask)
+  assertHistoricalEntry();
+
+  const { page, errors, close } = await openPage({ path: 'quests.html' });
+  try {
+    assert.deepEqual(errors, [], 'unexpected page errors: ' + errors.join('; '));
+    assert.equal(
+      await page.evaluate(() => document.getElementById('releases')),
+      null,
+      'quests.html must carry no #releases section (this test needs a NON-versions page, where the header control is the only release surface)'
+    );
+
+    // the default state: documented active, no historical cue
+    const before = await page.evaluate(releaseToggleState);
+    assert.ok(
+      before,
+      'quests.html: #site-header must carry a .release-toggle group (the global release control, issue #211 r3)'
+    );
+    assert.equal(
+      before.options.find((o) => o.id === releases.documented)?.pressed,
+      'true',
+      `the documented release "${releases.documented}" must be the default header selection`
+    );
+    assert.equal(before.historical, false, 'the default (documented) selection carries no historical cue');
+
+    // ACT: click the historical option in the HEADER, settle on the URL
+    // rewrite AND the option press
+    await page.click(`#site-header .release-toggle__option[data-release="${historical.id}"]`);
+    await page.waitForFunction(
+      (id) => new URLSearchParams(window.location.search).get('release') === id,
+      historical.id,
+      { timeout: SETTLE_TIMEOUT_MS }
+    );
+    await waitForReleasePressed(page, historical.id, 'true');
+
+    // ASSERT: the URL + storage moved, the pressed state moved, and the
+    // group raised the historical cue
+    assert.equal(
+      new URL(page.url()).searchParams.get('release'),
+      historical.id,
+      `clicking the "${historical.id}" header option must rewrite the URL to ?release=${historical.id} (history.replaceState), got ${page.url()}`
+    );
+    assert.equal(
+      await page.evaluate((key) => window.localStorage.getItem(key), STORAGE_KEY),
+      historical.id,
+      'the header click must persist the choice (the explicit-click contract)'
+    );
+    const after = await page.evaluate(releaseToggleState);
+    assert.ok(after, 'the release toggle must still exist after the click');
+    assert.equal(
+      after.options.find((o) => o.id === historical.id)?.pressed,
+      'true',
+      `the "${historical.id}" header option must be aria-pressed="true" once selected`
+    );
+    assert.equal(
+      after.options.find((o) => o.id === historical.id)?.active,
+      true,
+      `the "${historical.id}" header option must carry .release-toggle__option--active once selected`
+    );
+    assert.equal(
+      after.options.find((o) => o.id === releases.documented)?.pressed,
+      'false',
+      'the documented option must be aria-pressed="false" while a historical release is selected'
+    );
+    assert.equal(
+      after.options.find((o) => o.id === releases.documented)?.active,
+      false,
+      'the documented option must not carry .release-toggle__option--active while a historical release is selected'
+    );
+    assert.equal(
+      after.historical,
+      true,
+      'a non-documented selection must raise the .release-toggle--historical modifier on the group (the honesty cue)'
+    );
+    assert.ok(
+      typeof after.title === 'string' && after.title !== '',
+      'a non-documented selection must put a title on the release toggle group (the hover honesty cue)'
+    );
+    assert.ok(
+      after.title.includes(documented.name),
+      `the group title must name the documented release "${documented.name}" (the records are extracted from it), got ${JSON.stringify(after.title)}`
+    );
+    assert.deepEqual(errors, [], 'unexpected page errors after the click: ' + errors.join('; '));
+  } finally {
+    await close();
+  }
+});
+
+test('the header control and the #releases chips stay in sync in both directions on versions.html (issue #211 r3)', async (t) => {
+  if (skipIfNoPlaywright(t)) return;
+  // ARRANGE
+  assertHistoricalEntry();
+
+  const { page, errors, close } = await openPage({ path: 'versions.html' });
+  try {
+    assert.deepEqual(errors, [], 'unexpected page errors: ' + errors.join('; '));
+
+    // both surfaces start on the documented release
+    await waitForChipPressed(page, releases.documented, 'true');
+    const header0 = await page.evaluate(releaseToggleState);
+    assert.ok(
+      header0,
+      'versions.html: #site-header must carry a .release-toggle group (the global release control, issue #211 r3)'
+    );
+    assert.equal(
+      header0.options.find((o) => o.id === releases.documented)?.pressed,
+      'true',
+      'the header must start on the documented release'
+    );
+    assert.equal(header0.historical, false, 'the default (documented) selection carries no historical cue');
+
+    // ACT 1: click the historical option in the HEADER — the #releases
+    // chips (versions.js re-renders on onReleaseChange) must follow
+    await page.click(`#site-header .release-toggle__option[data-release="${historical.id}"]`);
+    await page.waitForFunction(
+      (id) => new URLSearchParams(window.location.search).get('release') === id,
+      historical.id,
+      { timeout: SETTLE_TIMEOUT_MS }
+    );
+    await waitForChipPressed(page, historical.id, 'true');
+
+    // ASSERT 1: the chips moved (header -> chips direction)
+    const chips = await page.evaluate(chipState);
+    assert.ok(chips, 'the #releases section must exist after the header click');
+    assert.equal(
+      chips.chips.find((c) => c.id === historical.id)?.pressed,
+      'true',
+      `clicking the "${historical.id}" header option must press the matching #releases chip`
+    );
+    assert.equal(
+      chips.chips.find((c) => c.id === releases.documented)?.pressed,
+      'false',
+      'the documented chip must unpress when the header selects a historical release'
+    );
+    assert.ok(
+      chips.text.includes(historical.saveVersion),
+      'the #releases detail must switch to the historical release facts (the chip row follows the header selection)'
+    );
+    assert.ok(chips.honesty, 'the honesty note must appear once the selection is historical');
+
+    // …and the header reflects the same state (one ROGUE.release drives both)
+    const header1 = await page.evaluate(releaseToggleState);
+    assert.equal(
+      header1.options.find((o) => o.id === historical.id)?.pressed,
+      'true',
+      'the clicked header option stays pressed'
+    );
+    assert.equal(header1.historical, true, 'the historical cue must be raised on the group');
+
+    // ACT 2: click the DOCUMENTED chip in #releases — the header control
+    // must follow back (chips -> header direction)
+    await page.click(`#releases button[data-release="${releases.documented}"]`);
+    await waitForChipPressed(page, releases.documented, 'true');
+
+    // ASSERT 2: the header moved (chips -> header direction), cue dropped
+    const header2 = await page.evaluate(releaseToggleState);
+    assert.ok(header2, 'the release toggle must still exist after the chip click');
+    assert.equal(
+      header2.options.find((o) => o.id === releases.documented)?.pressed,
+      'true',
+      'clicking the documented #releases chip must re-press the documented header option'
+    );
+    assert.equal(
+      header2.options.find((o) => o.id === releases.documented)?.active,
+      true,
+      'the documented header option must carry .release-toggle__option--active again'
+    );
+    assert.equal(
+      header2.options.find((o) => o.id === historical.id)?.pressed,
+      'false',
+      'the historical header option must unpress when the chips move back to the documented release'
+    );
+    assert.equal(
+      header2.historical,
+      false,
+      'the .release-toggle--historical modifier must be removed once the documented release is selected again'
+    );
+    assert.equal(
+      header2.title,
+      null,
+      'the group title must be removed once the documented release is selected again'
+    );
+    const after = await page.evaluate(chipState);
+    assert.ok(
+      after.text.includes(documented.saveVersion),
+      'the #releases detail must show the documented release again'
+    );
+    assert.ok(!after.honesty, 'the honesty note must clear when the documented release is selected again');
+    assert.deepEqual(errors, [], 'unexpected page errors: ' + errors.join('; '));
+  } finally {
+    await close();
+  }
+});
+
+test('clicking the ALREADY-active header release option persists the choice without changing the selection (issue #124 semantics, issue #211 r3)', async (t) => {
+  if (skipIfNoPlaywright(t)) return;
+  // ARRANGE
+  assertHistoricalEntry();
+
+  const { page, errors, close } = await openPage({ path: 'versions.html', query: { release: historical.id } });
+  try {
+    assert.deepEqual(errors, [], 'unexpected page errors: ' + errors.join('; '));
+
+    // the ?release= override made the historical release active for this
+    // load on BOTH surfaces; the stored preference is still unset
+    await waitForChipPressed(page, historical.id, 'true');
+    const header0 = await page.evaluate(releaseToggleState);
+    assert.ok(
+      header0,
+      'versions.html: #site-header must carry a .release-toggle group (the global release control, issue #211 r3)'
+    );
+    assert.equal(
+      header0.options.find((o) => o.id === historical.id)?.pressed,
+      'true',
+      'the header must reflect the ?release= override (the historical option pressed)'
+    );
+    assert.equal(
+      header0.options.find((o) => o.id === historical.id)?.active,
+      true,
+      'the historical header option must carry .release-toggle__option--active under the ?release= override'
+    );
+    assert.equal(
+      await page.evaluate((key) => window.localStorage.getItem(key), STORAGE_KEY),
+      null,
+      'the ?release= override alone never stores (the one-time-override contract)'
+    );
+
+    // ACT: clicking the ALREADY-active header option is an explicit choice:
+    // it must store even though the selection does not change
+    await page.click(`#site-header .release-toggle__option[data-release="${historical.id}"]`);
+    assert.equal(
+      await page.evaluate((key) => window.localStorage.getItem(key), STORAGE_KEY),
+      historical.id,
+      'clicking the active header release option stores the choice (issue #124 semantics: the same-selection click is an explicit choice)'
+    );
+    assert.equal(
+      new URL(page.url()).searchParams.get('release'),
+      historical.id,
+      'the click keeps the URL on ?release=<id> (the explicit-click rewrite)'
+    );
+
+    // ASSERT: the selection is unchanged on BOTH surfaces
+    const header1 = await page.evaluate(releaseToggleState);
+    assert.equal(
+      header1.options.find((o) => o.id === historical.id)?.pressed,
+      'true',
+      'the historical header option stays pressed (the same-selection click changes nothing)'
+    );
+    assert.equal(
+      header1.options.find((o) => o.id === releases.documented)?.pressed,
+      'false',
+      'the documented header option stays unpressed'
+    );
+    assert.equal(header1.historical, true, 'the historical cue stays (the selection truly did not change)');
+    const chips1 = await page.evaluate(chipState);
+    assert.equal(
+      chips1.chips.find((c) => c.id === historical.id)?.pressed,
+      'true',
+      'the #releases chips stay on the historical release'
+    );
+    assert.equal(
+      chips1.chips.find((c) => c.id === releases.documented)?.pressed,
+      'false',
+      'the documented chip stays unpressed'
+    );
+
+    // navigate WITHOUT the param: the stored choice must drive the render
+    await page.goto(`${server.url}/versions.html`, { waitUntil: 'domcontentloaded' });
+    await waitForReleasePressed(page, historical.id, 'true');
+
+    // ASSERT
+    const after = await page.evaluate(releaseToggleState);
+    assert.ok(after, 'the release toggle must exist after the param-less reload');
+    assert.equal(
+      after.options.find((o) => o.id === historical.id)?.pressed,
+      'true',
+      'the param-less reload keeps the clicked release selected in the header (the stored choice)'
+    );
+    assert.equal(
+      new URL(page.url()).searchParams.get('release'),
+      null,
+      'the reloaded URL carries no ?release= param'
+    );
+  } finally {
+    await close();
+  }
+});
+
+test('a ?release= param drives the header control for one load only and a param-less reload keeps the stored choice (issue #211 r3)', async (t) => {
+  if (skipIfNoPlaywright(t)) return;
+  // ARRANGE
+  assertHistoricalEntry();
+
+  const { page, errors, close } = await openPage({ path: 'quests.html' });
+  try {
+    assert.deepEqual(errors, [], 'unexpected page errors: ' + errors.join('; '));
+
+    // store the documented release first: the ?release= param below must
+    // beat it (param > localStorage > default), same setup as the existing
+    // precedence test — but observed through the HEADER control on a page
+    // with no #releases section
+    await page.evaluate(
+      ([key, value]) => window.localStorage.setItem(key, value),
+      [STORAGE_KEY, releases.documented]
+    );
+
+    // ACT 1: reload WITH ?release=<historical>: the header control must
+    // reflect the param selection
+    await page.goto(`${server.url}/quests.html?release=${encodeURIComponent(historical.id)}`, {
+      waitUntil: 'domcontentloaded',
+    });
+    await page.waitForSelector('#site-header .release-toggle', { timeout: SETTLE_TIMEOUT_MS });
+    await waitForReleasePressed(page, historical.id, 'true');
+
+    // ASSERT 1: the param selection won, and the one-time override never
+    // stored: the stored documented choice is untouched
+    const header = await page.evaluate(releaseToggleState);
+    assert.ok(header, 'the release toggle must exist on the ?release= load');
+    assert.equal(
+      header.options.find((o) => o.id === historical.id)?.pressed,
+      'true',
+      `?release=${historical.id} must select the historical release in the header over the stored documented choice`
+    );
+    assert.equal(
+      header.options.find((o) => o.id === historical.id)?.active,
+      true,
+      'the historical header option must carry .release-toggle__option--active under the ?release= override'
+    );
+    assert.equal(
+      header.options.find((o) => o.id === releases.documented)?.pressed,
+      'false',
+      'the documented header option must be unpressed under the ?release= override'
+    );
+    assert.equal(
+      header.historical,
+      true,
+      'the ?release= override selects a non-documented release: the historical cue must be raised'
+    );
+    assert.equal(
+      await page.evaluate((key) => window.localStorage.getItem(key), STORAGE_KEY),
+      releases.documented,
+      'the ?release= param load must not overwrite the stored choice (the one-time-override contract)'
+    );
+
+    // ACT 2: the explicit click is what persists (the #124 gesture): click
+    // the active header option so the stored choice becomes the selection
+    await page.click(`#site-header .release-toggle__option[data-release="${historical.id}"]`);
+    assert.equal(
+      await page.evaluate((key) => window.localStorage.getItem(key), STORAGE_KEY),
+      historical.id,
+      'the explicit header click persists the selection (the stored choice updates)'
+    );
+
+    // ACT 3: reload WITHOUT the param: the stored choice must drive the
+    // header (the param override itself was one-time)
+    await page.goto(`${server.url}/quests.html`, { waitUntil: 'domcontentloaded' });
+    await waitForReleasePressed(page, historical.id, 'true');
+
+    // ASSERT 3
+    const after = await page.evaluate(releaseToggleState);
+    assert.ok(after, 'the release toggle must exist after the param-less reload');
+    assert.equal(
+      after.options.find((o) => o.id === historical.id)?.pressed,
+      'true',
+      'the param-less reload keeps the stored release selected in the header'
+    );
+    assert.equal(
+      after.options.find((o) => o.id === releases.documented)?.pressed,
+      'false',
+      'the documented header option must stay unpressed (the stored choice drives)'
+    );
+    assert.equal(after.historical, true, 'the stored historical selection keeps the historical cue raised');
+    assert.equal(
+      new URL(page.url()).searchParams.get('release'),
+      null,
+      'the reloaded URL carries no ?release= param'
+    );
+    assert.deepEqual(errors, [], 'unexpected page errors: ' + errors.join('; '));
   } finally {
     await close();
   }

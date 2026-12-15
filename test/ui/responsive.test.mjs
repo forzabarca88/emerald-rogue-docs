@@ -3,16 +3,26 @@
  * resolved by the harness).
  *
  * DESIGN.md §9 rule: "the site must not break at 360px". DESIGN.md §4
- * rule (issue #90): the sticky header is TWO rows at EVERY width —
- * row 1 = brand + (JS-only) search trigger + version toggle, row 2 =
- * the full eleven-link nav at full content width, which must never
- * horizontally scroll at ≥ 821px (the 821–899px padding bands tighten the
- * links to fit; below 820px row 2 keeps the scrollable-nav allowance).
- * This
- * suite pins that contract at the two canonical viewports:
+ * rule (issue #90), wrap-aware for the global release toggle (issue
+ * #211 r3): the sticky header keeps row 1 = brand + (JS-only) search
+ * trigger + version toggle (+ the release toggle, where row 1 has the
+ * headroom), with the full eleven-link nav below at full content width,
+ * which must never horizontally scroll at ≥ 821px (the 821–899px padding
+ * bands tighten the links to fit; below 820px the nav row keeps the
+ * scrollable-nav allowance). The release toggle WRAPS to its own row
+ * between row 1 and the nav at narrow widths (the ≤560px row-1 budget
+ * leaves ~25px free — too little for any real control), so the header is
+ * two rows at desktop widths and three rows at 360px. The invariants
+ * pinned here hold at EVERY width: brand + version toggle share row 1,
+ * the nav sits strictly below EVERY row-1 item (the release toggle
+ * included), and nothing overflows. This suite pins that contract at the
+ * two canonical viewports:
  *
- *   1280×800 — desktop: two-row header, no hidden nav scroll, no overflow
- *   360×640  — mobile:   two-row header (row 2 may scroll), no overflow
+ *   1280×800 — desktop: two-row header with the release toggle inline on
+ *              row 1, no hidden nav scroll, no overflow
+ *   360×640  — mobile:   the release toggle wrapped onto its own row
+ *              between row 1 and the nav (the nav row may scroll), no
+ *              overflow
  *
  * plus the 821px fit-threshold guard (the narrowest width at which the
  * eleven links must already fit without any hidden horizontal scroll).
@@ -25,8 +35,9 @@
  *      version ("vanilla") too, since re-rendered content can differ in
  *      width.
  *   2. Header contract (base.css `#site-header` rules, DESIGN.md §4/§9):
- *      - 1280px: two rows — the nav sits strictly BELOW the brand +
- *        toggle row, spans the full content width, and its eleven links
+ *      - 1280px: two rows — the release toggle shares row 1 with the
+ *        brand + toggle (issue #211 r3), the nav sits strictly BELOW that
+ *        row, spans the full content width, and its eleven links
  *        fit without any hidden horizontal scroll (the issue #90
  *        regression guard); the toggle is visible and clickable;
  *      - 821px (fit threshold): the eleven-link nav fits without any
@@ -37,10 +48,11 @@
  *        and the active-link bonus lands on the active page's own
  *        label, so its row is the widest; index.html: "Home", the
  *        shortest);
- *      - 360px: the nav drops to a full-width second row (strictly below
- *        the brand), brand + toggle remain on row 1, and the header
- *        itself does not overflow horizontally (row 2 may scroll — the
- *        360px allowance).
+ *      - 360px: the release toggle wraps to its own row (strictly below
+ *        brand + toggle) and the nav drops to a full-width row below it
+ *        (strictly below EVERY row-1 item), brand + toggle remain on row
+ *        1, and the header itself does not overflow horizontally (the nav
+ *        row may scroll — the 360px allowance).
  *   3. 404.html renders its static marker (the "Error 404" eyebrow and
  *      the "Page not found" h1 from site/404.html) at both viewports.
  *   4. No-JS fallback (harness `js: false`): the shells' static content —
@@ -150,11 +162,12 @@ const overflowFacts = () => {
 };
 
 /**
- * Header geometry for the DESIGN.md §4 row contract: the three row items'
- * offsetTops (all relative to the positioned sticky #site-header, so
- * comparable), the nav's rendered width, the header row's content width
- * (for the "full-width second row" check), and the header's own
- * scrollWidth (for the explicit header overflow check).
+ * Header geometry for the DESIGN.md §4 row contract: the row items'
+ * offsetTops — brand, version toggle, release toggle (issue #211 r3) and
+ * nav (all relative to the positioned sticky #site-header, so comparable)
+ * — the nav's rendered width, the header row's content width (for the
+ * "full-width second row" check), and the header's own scrollWidth (for
+ * the explicit header overflow check).
  */
 const headerFacts = () => {
   const top = (sel) => {
@@ -168,6 +181,7 @@ const headerFacts = () => {
     brandTop: top('header .site-brand'),
     navTop: top('header .site-nav'),
     toggleTop: top('header .version-toggle'),
+    releaseToggleTop: top('#site-header .release-toggle'),
     navWidth: nav ? Math.round(nav.getBoundingClientRect().width * 10) / 10 : null,
     rowContentWidth:
       inner && pad
@@ -273,12 +287,13 @@ test('header at 1280×800: two rows (issue #90) — brand + toggle on row 1, the
   try {
     assert.deepEqual(errors, [], 'unexpected page errors: ' + errors.join('; '));
     const f = await page.evaluate(headerFacts);
-    for (const [name, value] of Object.entries({ brandTop: f.brandTop, navTop: f.navTop, toggleTop: f.toggleTop })) {
+    for (const [name, value] of Object.entries({ brandTop: f.brandTop, navTop: f.navTop, toggleTop: f.toggleTop, releaseToggleTop: f.releaseToggleTop })) {
       assert.ok(typeof value === 'number', `missing header item for ${name} (nav.js markup changed?)`);
     }
-    // DESIGN.md §4 (issue #90): the header is two rows at EVERY width —
-    // the nav sits strictly below both row-1 items, which remain on one
-    // row together (the toggle's margin-left: auto keeps it rightmost)
+    // DESIGN.md §4 (issue #90, wrap-aware for issue #211 r3): the nav sits
+    // strictly below EVERY row-1 item, which remain on one row together
+    // (the toggle's margin-left: auto keeps it rightmost; the release
+    // toggle joins the row where it fits — at 1280px it does)
     assert.ok(
       f.navTop > f.brandTop,
       `1280px: the nav (offsetTop ${f.navTop}) must be on the second row, below the brand (offsetTop ${f.brandTop}); DESIGN.md §4`
@@ -290,6 +305,12 @@ test('header at 1280×800: two rows (issue #90) — brand + toggle on row 1, the
     assert.ok(
       Math.abs(f.brandTop - f.toggleTop) <= SAME_ROW_PX,
       `1280px: brand (offsetTop ${f.brandTop}) and toggle (offsetTop ${f.toggleTop}) must share row 1 (within ${SAME_ROW_PX}px); DESIGN.md §4`
+    );
+    // the release toggle (issue #211 r3) joins row 1 at desktop widths:
+    // row 1 has the headroom, so it shares the row with brand + toggle
+    assert.ok(
+      Math.abs(f.releaseToggleTop - f.toggleTop) <= SAME_ROW_PX,
+      `1280px: release toggle (offsetTop ${f.releaseToggleTop}) must share row 1 with the version toggle (offsetTop ${f.toggleTop}) within ${SAME_ROW_PX}px; DESIGN.md §4 (issue #211 r3)`
     );
     // …and it is a FULL-WIDTH row: .site-nav is `flex: 1 1 100%` on the
     // wrapped row, so its rendered width equals the header row's content
@@ -450,11 +471,11 @@ test('header at 360×640: nav drops to a full-width second row, brand + toggle s
     try {
       assert.deepEqual(errors, [], `${file}: unexpected page errors: ${errors.join('; ')}`);
       const f = await page.evaluate(headerFacts);
-      for (const [name, value] of Object.entries({ brandTop: f.brandTop, navTop: f.navTop, toggleTop: f.toggleTop })) {
+      for (const [name, value] of Object.entries({ brandTop: f.brandTop, navTop: f.navTop, toggleTop: f.toggleTop, releaseToggleTop: f.releaseToggleTop })) {
         assert.ok(typeof value === 'number', `${ctx}: missing header item for ${name} (nav.js markup changed?)`);
       }
-      // DESIGN.md §4/§9: below 820px the nav wraps to a second row —
-      // strictly below both row-1 items, which remain on one row together
+      // DESIGN.md §4/§9 (wrap-aware for issue #211 r3): below 820px the
+      // nav wraps below EVERY row-1 item, which remain on one row together
       assert.ok(
         f.navTop > f.brandTop,
         `${ctx}: the nav (offsetTop ${f.navTop}) must be on the second row, below the brand (offsetTop ${f.brandTop}); DESIGN.md §4`
@@ -466,6 +487,23 @@ test('header at 360×640: nav drops to a full-width second row, brand + toggle s
       assert.ok(
         Math.abs(f.brandTop - f.toggleTop) <= SAME_ROW_PX,
         `${ctx}: brand (offsetTop ${f.brandTop}) and toggle (offsetTop ${f.toggleTop}) must share row 1 (within ${SAME_ROW_PX}px); DESIGN.md §4`
+      );
+      // the release toggle (issue #211 r3): the ≤560px row-1 budget cannot
+      // fit it, so it WRAPS to its own row BETWEEN the row-1 items and the
+      // nav — strictly below both, with the nav strictly below it. (No new
+      // overflow pin needed: the header + document overflow checks below
+      // already cover the wrapped row.)
+      assert.ok(
+        f.releaseToggleTop > f.brandTop,
+        `${ctx}: the release toggle (offsetTop ${f.releaseToggleTop}) must wrap strictly below the brand (offsetTop ${f.brandTop}) at 360px — row 1 cannot fit it; DESIGN.md §9 (issue #211 r3)`
+      );
+      assert.ok(
+        f.releaseToggleTop > f.toggleTop,
+        `${ctx}: the release toggle (offsetTop ${f.releaseToggleTop}) must wrap strictly below the version toggle (offsetTop ${f.toggleTop}); DESIGN.md §4 (issue #211 r3)`
+      );
+      assert.ok(
+        f.navTop > f.releaseToggleTop,
+        `${ctx}: the nav (offsetTop ${f.navTop}) must sit strictly below the wrapped release toggle (offsetTop ${f.releaseToggleTop}); DESIGN.md §4 (issue #211 r3)`
       );
       // …and it is a FULL-WIDTH row: .site-nav is `flex: 1 1 100%` on the
       // wrapped row, so its rendered width equals the header row's content

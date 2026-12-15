@@ -27,7 +27,9 @@
  *     href="./<id>.html" anywhere (the drift tripwire for the 12-shell link
  *     rewrite — issue #175), that every one of the 12 pages wires in the
  *     search overlay scripts (search-index.js before search.js, both after
- *     main.js),
+ *     main.js), that every one of the 12 pages wires in the release state
+ *     script (release.js after version.js — the global release control,
+ *     issue #211 r3),
  *     that the served sitemap.xml is well-formed XML listing exactly the
  *     eleven nav pages with the site.json site.url base in the CLEAN form
  *     (no 404.html), that robots.txt allows all and references the sitemap,
@@ -1432,6 +1434,58 @@ test('every served page wires in the search overlay scripts (search-index.js bef
       assert.ok(
         mainIdx !== -1 && indexIdx > mainIdx && searchIdx > indexIdx,
         `${page} must load main.js before search-index.js before search.js`
+      );
+    }
+  } finally {
+    await new Promise((resolve) => server.close(resolve));
+    server = undefined;
+  }
+});
+
+test('every served page wires in the release state script (release.js after version.js, issue #211 r3)', async () => {
+  // ARRANGE — all 12 page shells share the same script-block convention
+  const pages = [
+    'index.html',
+    'gameplay.html',
+    'versions.html',
+    'quests.html',
+    'config.html',
+    'hub.html',
+    'safari.html',
+    'routes.html',
+    'pokedex.html',
+    'items.html',
+    'mechanics.html',
+    '404.html',
+  ];
+  server = createStaticServer(distDir);
+  await new Promise((resolve) => server.listen(0, '127.0.0.1', resolve));
+  const base = `http://127.0.0.1:${server.address().port}`;
+
+  try {
+    // ACT — fetch every page
+    const bodies = [];
+    for (const page of pages) {
+      const res = await fetch(`${base}/${page}`);
+      bodies.push([page, res.status, await res.text()]);
+    }
+
+    // ASSERT — 200, the release.js tag present, and loaded after version.js
+    // (the release axis is GLOBAL — the header control on every page reads
+    // ROGUE.release — so release.js must load on every shell that carries
+    // version.js, parsing the bundled site data right after the branch
+    // axis does, mirroring version.js's own load contract)
+    for (const [page, status, body] of bodies) {
+      assert.equal(status, 200, `GET /${page} returned ${status}`);
+      assert.ok(
+        body.includes('./js/release.js'),
+        `${page} is missing the release.js script tag (the global release control, issue #211 r3)`
+      );
+      const versionIdx = body.indexOf('./js/version.js');
+      const releaseIdx = body.indexOf('./js/release.js');
+      assert.ok(
+        versionIdx !== -1 && releaseIdx > versionIdx,
+        `${page} must load release.js after version.js (the release state parses right after the branch axis, mirroring version.js's load contract)`
       );
     }
   } finally {
