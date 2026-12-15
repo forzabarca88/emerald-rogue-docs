@@ -173,12 +173,18 @@ img {
   border-bottom: 2px solid var(--color-line);
 }
 
-/* Two rows at EVERY width (issue #90 — the eleven nav links must never sit
-   in an invisible horizontal scroll region): row 1 = brand + (JS-only)
-   search trigger + version toggle (the toggle's margin-left: auto
-   right-aligns it), row 2 = the full nav at full content width.
-   .site-nav's flex order + 100% basis puts it on row 2 even though it
-   precedes the search trigger/toggle in the js/nav.js DOM (and follows
+/* Two rows at desktop widths (issue #90 — the eleven nav links must never
+   sit in an invisible horizontal scroll region): row 1 = brand + (JS-only)
+   search trigger + version toggle + release toggle (the version toggle's
+   margin-left: auto right-aligns the pair), row 2 = the full nav at full
+   content width. The release toggle (issue #211 r3, the owner's
+   reachability ask / ADR-0019) WRAPS to its own row between the two where
+   row 1 runs out of room (the ≤560px compact row always wraps it), so the
+   header is three rows at 360px: flex lines never backfill, which is why
+   js/nav.js emits the control LAST (a control placed earlier in the DOM
+   would drag the version toggle down with it when the row wraps).
+   .site-nav's flex order + 100% basis puts it on the last row even though
+   it precedes the search trigger/toggle in the js/nav.js DOM (and follows
    the brand in the static no-JS shells, where row 1 is just the brand). */
 .site-header__inner {
   display: flex;
@@ -352,6 +358,63 @@ img {
   background: var(--color-gold);
 }
 
+/* --- Release toggle (v2.2.1 | v2.2.0 | v2.1.2 ...) -------------------------
+   The game-release sibling of the version toggle (issue #211 r3): the
+   same segmented idiom, one option per data/site.json `releases.list`
+   entry, emitted by js/nav.js on every page (the Versions page #releases
+   chips are the detail surface). The active state is styled from BOTH the
+   --active modifier (added by js/nav.js) and [aria-pressed="true"], the
+   keep-both rule above. A non-documented selection raises the
+   --historical modifier on the group: the fill drops from Emerald to
+   Ink (the selected-but-distinct semantic), so the control never reads
+   as if the records were re-extracted from the older release; the group
+   title carries the same note on hover. */
+
+.release-toggle {
+  display: inline-flex;
+  align-items: center;
+  flex: none;
+  gap: 4px;
+  padding: 4px;
+  background: var(--color-bg);
+  border: 2px solid var(--color-line);
+  border-radius: var(--radius-md);
+}
+
+.release-toggle__option {
+  appearance: none;
+  border: 0;
+  cursor: pointer;
+  font-family: var(--font-mono);
+  font-size: var(--text-xs);
+  font-weight: 600;
+  letter-spacing: 0.05em;
+  color: var(--color-muted);
+  background: transparent;
+  padding: 6px 12px;
+  border-radius: 5px;
+  transition:
+    color var(--motion-fast) var(--ease-out),
+    background-color var(--motion-fast) var(--ease-out);
+}
+
+.release-toggle__option:hover {
+  color: var(--color-ink);
+  background: var(--color-raised);
+}
+
+.release-toggle__option--active,
+.release-toggle__option[aria-pressed="true"] {
+  color: var(--color-bg);
+  background: var(--color-emerald);
+}
+
+.release-toggle--historical .release-toggle__option--active,
+.release-toggle--historical .release-toggle__option[aria-pressed="true"] {
+  color: var(--color-bg);
+  background: var(--color-ink);
+}
+
 /* --- Footer (static no-JS markup in the shells; js/nav.js replaces it
    with the same content from data/site.json when JS runs) --------------- */
 
@@ -470,7 +533,11 @@ img {
   }
 
   /* row 1 now carries brand + search trigger + toggle: tighten gaps, the
-     trigger and the toggle options so all three fit at 360px (DESIGN.md §9) */
+     trigger and the toggle options so all three fit at 360px (DESIGN.md
+     §9). The release toggle (issue #211 r3) cannot fit row 1 here (the
+     ~25px of headroom fits no real control), so it wraps to its own row
+     between row 1 and the nav; these compact paddings keep it inside the
+     328px wrapped row. */
   .site-header__inner {
     gap: 8px;
   }
@@ -490,6 +557,14 @@ img {
   }
 
   .version-toggle__option {
+    padding: 6px 8px;
+  }
+
+  .release-toggle {
+    padding: 3px;
+  }
+
+  .release-toggle__option {
     padding: 6px 8px;
   }
 }

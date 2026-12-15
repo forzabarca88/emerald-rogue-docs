@@ -1,10 +1,13 @@
 /*
- * release.js: documented game release state (issue #211, round 2). Loads
- * after version.js (and the data bundle) on the Versions page, which hosts
- * the #releases selector; the state module itself is page-agnostic.
+ * release.js: documented game release state (issue #211, round 2; global
+ * from round 3). Loads after version.js (and the data bundle) on ALL 12
+ * shells: the header release control (js/nav.js emits it on every page)
+ * reads ROGUE.release everywhere, while #releases remains the Versions
+ * page's detail surface; the state module itself is page-agnostic.
  *
  * The release axis is the SECOND axis beside the Vanilla/EX branch axis:
- * which documented game release the #releases section shows facts for.
+ * which documented game release the site shows facts for (the header
+ * control on every page + the Versions page #releases selector).
  *
  * Precedence (mirrors version.js's ?version= contract, issue #124):
  * ?release= URL param > localStorage ('emerald-rogue-release') >
@@ -16,8 +19,9 @@
  * Exposes: ROGUE.release, ROGUE.setRelease(id), ROGUE.onReleaseChange(fn).
  *
  * INERT by construction when the releases data is absent or malformed (no
- * #releases surface can exist without it, so the module never throws on a
- * page that does not use the release axis): every validator then rejects
+ * release surface can exist without it, neither the #releases section nor
+ * the header control, so the module never throws on a page that does not
+ * use the release axis): every validator then rejects
  * every candidate, ROGUE.release is null, setRelease(id) returns false and
  * no listener ever fires. The data is read straight off window.ROGUE_DATA_SITE
  * (the bundle global data.js wraps), the same source version.js reads for
