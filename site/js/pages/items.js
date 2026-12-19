@@ -100,8 +100,9 @@
  *
  * Cards: the house .card: name + version badge (ROGUE.badge), the mono
  * price (¥N, only when > 0), the one-line effect; berry cards add the
- * treat chip, the five-taste chip strip (the 0–40 values) and the
- * mono yield/stage/firmness line; EVERY interaction renders as a
+ * version-scoped treat chip (ROGUE.effective: the EX stat-treat
+ * berries overlay a Vanilla Friendship treat), the five-taste chip
+ * strip (the 0–40 values) and the mono yield/stage/firmness line; EVERY interaction renders as a
  * compact, visibly-flagged callout (the "not obvious" block: the point
  * of the page): the `with` name + its `kind` as neutral chips (no
  * polarity glyph: the data carries none, and a wrong +/−/≈ would
@@ -187,6 +188,30 @@
     { name: 'Hyper Potion', cost: 20 },
     { name: 'Max Potion', cost: 40 }
   ];
+
+  /* The record fields a per-version `differences` side may override on
+   * this page (the quests page's DIFF_KEYS pattern, scoped to what the
+   * items data overlays): the four EX stat-treat berries (Liechi,
+   * Ganlon, Petaya, Apicot) carry a structured `differences.vanilla`
+   * { treat: "Friendship" } overlay, because BerryItemToTreatBuff maps
+   * them to stat buffs only under #ifdef ROGUE_EXPANSION and in
+   * Vanilla they fall through to BERRY_BUFF_FRIEND
+   * (src/rogue_script.c). The top-level `treat` stays the EX baseline
+   * (ADR-0004) and every treat render goes through ROGUE.effective(r,
+   * DIFF_KEYS), so the cards and the Treats cell never show an
+   * EX-only stat for the four in Vanilla. */
+  var DIFF_KEYS = ['treat'];
+
+  /** The other build's differing structured fields as one "Label: value"
+   *  note line: the quests page's diffText shape, scoped to the fields
+   *  the items overlays may carry. ROGUE.diffNote's default text is the
+   *  OTHER side's string note, which a structured side has none of, so
+   *  the card passes this formatted line instead (the quests precedent). */
+  function diffText(side) {
+    var out = [];
+    if (typeof side.treat === 'string' && side.treat) out.push('Treat: ' + side.treat);
+    return out.join(' \u00B7 ');
+  }
 
   window.ROGUE.ready(function () {
     var ROGUE = window.ROGUE;
@@ -493,8 +518,13 @@
         '</div>';
       if (typeof r.price === 'number' && r.price > 0) html += '<p class="item-card__price">' + ROGUE.yen(r.price) + '</p>';
       if (r.effect) html += '<p class="card__desc">' + ROGUE.esc(r.effect) + '</p>';
+      /* the treat chip is the VERSION-SCOPED treat (ROGUE.effective,
+       * DIFF_KEYS): the four EX stat-treat berries overlay
+       * differences.vanilla { treat: "Friendship" }, so Vanilla shows
+       * the build's own treat (the stat mapping is EX-only). */
+      var eff = ROGUE.effective(r, DIFF_KEYS);
       if (r.category === 'berries') {
-        if (r.treat) html += '<div class="chip-row item-card__treatrow">' + ROGUE.chip('Treat · ' + r.treat) + '</div>';
+        if (eff.treat) html += '<div class="chip-row item-card__treatrow">' + ROGUE.chip('Treat · ' + eff.treat) + '</div>';
         html += flavorStrip(r.flavor);
         var meta = [];
         if (r.yield && typeof r.yield.min === 'number') meta.push('yield ' + r.yield.min + '\u2013' + r.yield.max);
@@ -510,7 +540,15 @@
           ixs.map(interactionHtml).join('') +
           '</div>';
       }
-      html += ROGUE.diffNote(r);
+      /* a structured other-side carries no string note for diffNote's
+       * default: format it into one (the quests page's diffText
+       * precedent); a string other-side (or none) takes the default. */
+      var diff = r.differences && typeof r.differences === 'object' ? r.differences : null;
+      var otherSide = diff ? diff[ROGUE.version === 'vanilla' ? 'ex' : 'vanilla'] : null;
+      html +=
+        otherSide && typeof otherSide === 'object'
+          ? ROGUE.diffNote(r, diffText(otherSide))
+          : ROGUE.diffNote(r);
       if (r.source) html += '<p class="card__source">' + ROGUE.citeHtml(r.source) + '</p>';
       return html + '</article>';
     }
@@ -579,9 +617,14 @@
         return FIRMNESS_LADDER.indexOf(f) === -1;
       }));
 
+      /* the chip set is the VERSION-SCOPED treat union (ROGUE.effective,
+       * DIFF_KEYS): every chip is backed by a berry that actually
+       * carries it in the active build (the four EX stat-treat berries
+       * are Friendship treats in Vanilla). */
       var treatSeen = {};
       berries.forEach(function (b) {
-        if (b.treat) treatSeen[b.treat] = true;
+        var treat = ROGUE.effective(b, DIFF_KEYS).treat;
+        if (treat) treatSeen[treat] = true;
       });
       var treats = Object.keys(treatSeen);
 
@@ -589,11 +632,12 @@
         '<div class="grid item-mech">' +
         cell('Growth', ROGUE.stepStrip(GROWTH_STAGES, 'Berry growth stages'), stageNote) +
         cell('Harvest', chips(PICKUP_LADDER), yieldNote) +
-        cell('Firmness', chips(firmness), '') +
+        cell('Firmness', chips(firmness),
+          'a label, not a lever: the Berry Tag screen prints it, while the blender\u2019s feel axis runs on smoothness, a per-berry number the game never shows. In the hub your block is the berry\u2019s mapped type, so this stays reference data') +
         cell('Tastes', chips(FLAVORS.map(function (f) {
           return f.charAt(0).toUpperCase() + f.slice(1);
-        })), '0\u201340 per taste: the values on every berry card') +
-        cell('Treats', chips(treats), 'the berry picks the Bakery stat: Cupcake +1 \u00B7 Pie +5') +
+        })), '0\u201340 per taste on every berry card: the blender sums the five into the block\u2019s flavour. In the hub the in-run effect comes from the berry\u2019s mapped block type, not its tastes') +
+        cell('Treats', chips(treats), 'hand a berry to the hub Bakery and it picks the treat\u2019s stat: Cupcake = 3 berries + ¥500 for +1, Pie = 15 berries + ¥2,500 for +5. The Treat chip on each card names the stat; the Bakery prose below maps every berry') +
         '</div>'
       );
     }

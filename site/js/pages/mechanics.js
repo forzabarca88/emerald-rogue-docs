@@ -1,5 +1,5 @@
 /*
- * pages/mechanics.js: the six mechanic systems, one section each, in
+ * pages/mechanics.js: the seven mechanic systems, one section each, in
  * this order:
  *
  *   1. Charms & Curses: the system's three prose blocks (the
@@ -12,6 +12,11 @@
  *   5. Unique mons (the lab)
  *   6. Legacy Campaigns: the hidden-phrase unlock record plus all seven
  *      campaign-mode records
+ *   7. Battle AI (issue #221): the four plain prose blocks (the
+ *      controller, move scoring, switching, team generation: each with
+ *      its source citation), then the record cards; the six records that
+ *      carry a `steps` array render a compact numbered step strip inside
+ *      the card (ADR-0010 data-derived visual)
  *
  * Every card carries its version badge, a per-version "differs in" note
  * where the record has `differences`, and its source citation. An
@@ -31,7 +36,8 @@
         gameshow: ROGUE.data('gameshow'),
         timeofday: ROGUE.data('timeofday'),
         uniquemons: ROGUE.data('unique-mons'),
-        campaigns: ROGUE.data('campaigns')
+        campaigns: ROGUE.data('campaigns'),
+        ai: ROGUE.data('ai')
       };
       site = ROGUE.site();
     } catch (e) {
@@ -47,8 +53,10 @@
 
     /** Plain record card: name, badge, description, diff note, source.
      *  `stem` is the data file's id: the card's deep-link id prefix
-     *  (issue #45). */
-    function card(record, stem) {
+     *  (issue #45). `inner`, when given, is extra card markup emitted
+     *  after the description (the Battle AI records' step strips, issue
+     *  #221). */
+    function card(record, stem, inner) {
       var html = '<article class="card mech-card" id="' + ROGUE.esc(ROGUE.recId(stem, record.id)) + '">';
       html +=
         '<div class="card__head"><h3 class="card__title">' +
@@ -57,16 +65,33 @@
         ROGUE.badge(record) +
         '</div>';
       if (record.description) html += '<p class="card__desc">' + ROGUE.esc(record.description) + '</p>';
+      if (inner) html += inner;
       html += ROGUE.diffNote(record);
       if (record.source) html += '<p class="card__source">' + ROGUE.citeHtml(record.source) + '</p>';
       return html + '</article>';
     }
 
-    /** A data file's prose blocks as subhead + paragraphs. */
+    /** The Battle AI record's step strip (issue #221): the compact
+     *  numbered strip rendered from the record's own `steps` array
+     *  (ADR-0010: the visual is data-derived; the contract
+     *  `.step-strip` from components.css, so no new CSS). A record
+     *  without `steps` renders no strip. */
+    function aiSteps(record) {
+      return Array.isArray(record.steps) && record.steps.length
+        ? ROGUE.stepStrip(record.steps, record.name + ', step by step')
+        : '';
+    }
+
+    /** A data file's prose blocks as subhead + paragraphs, plus the
+     *  block's source citation when the block carries one (issue #221:
+     *  only data/ai.json's prose does; a no-op for the other six
+     *  files). */
     function proseBlocks(d) {
       return (Array.isArray(d && d.prose) ? d.prose : [])
         .map(function (p) {
-          return '<h3 class="mech-subhead">' + ROGUE.esc(p.heading) + '</h3>' + ROGUE.paragraphs(p.text);
+          var html = '<h3 class="mech-subhead">' + ROGUE.esc(p.heading) + '</h3>' + ROGUE.paragraphs(p.text);
+          if (p.source) html += '<p class="card__source">' + ROGUE.citeHtml(p.source) + '</p>';
+          return html;
         })
         .join('');
     }
@@ -303,7 +328,7 @@
 
       var html = '<h1>' + ROGUE.esc((pages.mechanics || {}).title || 'Mechanics') + '</h1>';
 
-      /* The section strip across the six systems (issue #98). */
+      /* The section strip across the seven systems (issue #98). */
       html +=
         ROGUE.sectionNav(
           [
@@ -312,7 +337,8 @@
             { id: 'mech-gameshow', label: 'Game Show' },
             { id: 'mech-timeofday', label: 'Time of Day' },
             { id: 'mech-uniquemons', label: 'Unique mons' },
-            { id: 'mech-campaigns', label: 'Campaigns' }
+            { id: 'mech-campaigns', label: 'Campaigns' },
+            { id: 'mech-ai', label: 'Battle AI' }
           ],
           'Mechanic systems'
         );
@@ -357,6 +383,29 @@
         var d = entry[2];
         html += ROGUE.section(entry[0], entry[1], (d.meta && d.meta.title) || entry[1], d.meta && d.meta.description, proseBlocks(d) + grid(recordsOf(d), entry[3]));
       });
+
+      /* Battle AI (issue #221): the prose blocks (each with its source
+         citation) + the record cards; the records that carry a `steps`
+         array get a compact numbered step strip inside the card
+         (ADR-0010 data-derived visual, the nettingHtml/stacksHtml
+         precedent: a small local helper where the generic prose + grid
+         path cannot emit the structured field). */
+      var ai = files.ai;
+      html +=
+        ROGUE.section(
+          'mech-ai',
+          'Battle AI',
+          (ai.meta && ai.meta.title) || 'Battle AI',
+          ai.meta && ai.meta.description,
+          proseBlocks(ai) +
+            '<div class="grid mech-grid">' +
+            ROGUE.filter(recordsOf(ai))
+              .map(function (r) {
+                return card(r, 'ai', aiSteps(r));
+              })
+              .join('') +
+            '</div>'
+        );
 
       main.innerHTML = html;
     }

@@ -22,7 +22,9 @@
 - **Related:** Assumes ADR-0002 (visuals read data fields, never hand-typed numbers — the data file
   is what a rendered value traces back to, and therefore its citation) and ADR-0005 (§6 component
   rows, §5.1's hand-authored board). Read ADR-0006 for the screenshot grid contract. ADR-0008 depends on this: structured diagram fields must stay in the haystack, so
-  a visual is never the only place a fact lives.
+  a visual is never the only place a fact lives. ADR-0020 assumes this: the Battle AI section's
+  per-card step strips render from the records' own `steps` arrays, and its AI script-table
+  record is the section's one representative example.
 
 ## Context
 

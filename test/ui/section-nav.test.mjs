@@ -124,7 +124,7 @@ const PAGES = [
     chips: 2 + pokedexData.prose.length,
     firstHref: '#dex-browse',
   },
-  { path: 'mechanics.html', chips: 6, firstHref: '#mech-charms' },
+  { path: 'mechanics.html', chips: 7, firstHref: '#mech-charms' }, // issue #221: the Battle AI section is the 7th chip
   {
     path: 'items.html',
     /* the ACTION-CHIP variant (issue #184): the category chips are

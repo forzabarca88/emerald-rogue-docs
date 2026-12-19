@@ -45,8 +45,8 @@
  * index (the same ROGUE.buildSearchIndex/ROGUE.searchQuery the browser runs,
  * verified against data/*.json at test-authoring time — see the "Derived
  * literals" block). The index is built per page: the pokedex file is a
- * LAZY chunk, so the twelve pages without it index the 1260 entries and
- * pokedex.html alone indexes the full 2290 (the extra 1030 = the 1025
+ * LAZY chunk, so the twelve pages without it index the 1271 entries and
+ * pokedex.html alone indexes the full 2301 (the extra 1030 = the 1025
  * species records + the 5 pokedex prose blocks). T5 (issue #172) added the
  * items page to every index: 686 entries — the 672 item records
  * (ROGUE.itemsSearchText — the byte-identical string the cards' data-search
@@ -87,16 +87,16 @@
  *                       #rec-quests-THE_FINAL_RUN is the same in both,
  *                       so the deep link lands on the card under either)
  *   "pokmon"          — the fuzzy tier (issue #46): one edit from
- *                       "pokemon". 491 index entries carry the whole token
- *                       "pokemon" under EX (338 pre-items + the 153 item
+ *                       "pokemon". 502 index entries carry the whole token
+ *                       "pokemon" under EX (344 pre-items + the 158 item
  *                       entries that carry it) → the list caps at the 30-row
- *                       maxResults with the overflow suffix (461 more);
+ *                       maxResults with the overflow suffix (472 more);
  *                       every row is FUZZY (no exact substring) so NO row
  *                       carries a .search-palette__highlight mark, and row
  *                       0 is the first such entry in index order (the home
- *                       page, "Home"). The clean word "pokemon" (492
- *                       entries, 339 pre-items) is exact-only: capped too
- *                       (462 more), and (issue #153 copy: the
+ *                       page, "Home"). The clean word "pokemon" (503
+ *                       entries, 345 pre-items) is exact-only: capped too
+ *                       (473 more), and (issue #153 copy: the
  *                       unique-mon-pools record's phantom "Unique Pokémon
  *                       page" reference became the real "Unique mons"
  *                       section label — one fewer entry carries the token:
@@ -147,11 +147,11 @@
  *                       its functional forms; the palette stays record-based),
  *                       first grid tile Rattata (#19, the first TM-86 learner
  *                       in dex order).
- *   "/" (a second press while open) — 101 index entries contain a "/"
- *                       (38 pre-items + the 63 item entries whose text
+ *   "/" (a second press while open) — 103 index entries contain a "/"
+ *                       (40 pre-items + the 63 item entries whose text
  *                       carries a "/") → the search.maxResults cap
  *                       (data/site.json: 30) applies (30 rows + the
- *                       moreResults overflow suffix, 71 more).
+ *                       moreResults overflow suffix, 73 more).
  *   "masteries"       — 135 index entries match under EX → the cap (30
  *                       rows + the moreResults overflow suffix, 105 more);
  *                       a narrow query ("the final run", 3 rows) keeps the
@@ -253,7 +253,7 @@ const NO_RESULTS = (query) => `No results match ${Q_OPEN}${query}${Q_CLOSE}.`;
 /** The overflow suffix search.js appends after a period when the pre-cap
  * total exceeds the rows shown (data/site.json search.moreResults template,
  * {n} filled by the hidden count; the joiner became ". " in the issue #197
- * style-scope PR A, zero-em-dash site policy). */
+ * style-scope PR A, em-dash ban on user-facing copy). */
 const MORE = (n) => site.search.moreResults.split('{n}').join(String(n));
 const COUNT_OVERFLOW = (n, more, query) => `${COUNT(n, query)}. ${MORE(more)}`;
 
@@ -450,20 +450,22 @@ test('hub.html: "/" opens the palette, a second "/" types into it, Escape closes
 
     // second "/": the palette is already open → the key simply types into the
     // focused input (search.js: the shortcut does nothing special while open).
-    // 101 index entries contain a "/" (38 pre-items + the 63 item entries
+    // 103 index entries contain a "/" (40 pre-items + the 63 item entries
     // whose text carries a "/") → the maxResults cap, and the pre-cap
-    // total (101) exceeds the rows shown → the moreResults overflow suffix.
-    // (The 38th pre-items entry: the game-modes rule-application prose,
-    // whose eligibility fold carries the 'Challenge Inactive / Current
-    // Mode' popup name.)
+    // total (103) exceeds the rows shown → the moreResults overflow suffix.
+    // (The last two pre-items entries: the AI ai-script-table record's
+    // vanilla diff note (data/battle_ai_scripts.s) and the team-generation
+    // record's calm/average/tough step; before them the game-modes
+    // rule-application prose, whose eligibility fold carries the 'Challenge
+    // Inactive / Current Mode' popup name.)
     await page.keyboard.press('/');
     await page.waitForFunction(() => document.querySelector('.search-palette__input').value === '/', null, { timeout: SETTLE_TIMEOUT_MS });
-    await waitForCount(page, COUNT_OVERFLOW(MAX_RESULTS, 71, '/'), 'hub.html (second "/" — the capped result)');
+    await waitForCount(page, COUNT_OVERFLOW(MAX_RESULTS, 73, '/'), 'hub.html (second "/" — the capped result)');
     f = await page.evaluate(paletteFacts);
     assert.equal(f.open, true, 'a second "/" must not close the palette (it is not a toggle)');
     assert.equal(f.inputValue, '/', 'the second "/" is typed into the palette input');
-    assert.equal(f.rows.length, MAX_RESULTS, `the capped result shows exactly ${MAX_RESULTS} rows (data/site.json search.maxResults; 101 index entries contain a "/" — 38 pre-items + 63 item entries)`);
-    assert.ok(f.count.endsWith(MORE(71)), `the count line appends the site.json search.moreResults overflow copy (101 − ${MAX_RESULTS} = 71 more)`);
+    assert.equal(f.rows.length, MAX_RESULTS, `the capped result shows exactly ${MAX_RESULTS} rows (data/site.json search.maxResults; 103 index entries contain a "/" — 40 pre-items + 63 item entries)`);
+    assert.ok(f.count.endsWith(MORE(73)), `the count line appends the site.json search.moreResults overflow copy (103 − ${MAX_RESULTS} = 73 more)`);
 
     // Escape closes; reopening starts fresh (the query is reset)
     await page.keyboard.press('Escape');
@@ -650,14 +652,14 @@ test('index.html: a typo query ("pokmon") shows the fuzzy tier 3 — capped, unh
     await page.click('#site-search-trigger');
     await waitForOpen(page, 'index.html (trigger open)');
 
-    // "pokmon" (one edit from "pokemon"): 491 index entries carry the
-    // whole token "pokemon" under EX (338 pre-items + the 153 item entries
+    // "pokmon" (one edit from "pokemon"): 502 index entries carry the
+    // whole token "pokemon" under EX (344 pre-items + the 158 item entries
     // that carry it; data-derived over the real index) → the list caps at
-    // 30 rows and the count line signposts the 461 hidden matches
+    // 30 rows and the count line signposts the 472 hidden matches
     await typeQuery(page, 'pokmon');
-    await waitForCount(page, COUNT_OVERFLOW(MAX_RESULTS, 461, 'pokmon'), 'index.html (EX, "pokmon" — fuzzy, capped)');
+    await waitForCount(page, COUNT_OVERFLOW(MAX_RESULTS, 472, 'pokmon'), 'index.html (EX, "pokmon" — fuzzy, capped)');
     let f = await page.evaluate(paletteFacts);
-    assert.equal(f.rows.length, MAX_RESULTS, 'the fuzzy result caps at exactly search.maxResults rows (491 pre-cap, data-derived)');
+    assert.equal(f.rows.length, MAX_RESULTS, 'the fuzzy result caps at exactly search.maxResults rows (502 pre-cap, data-derived)');
     assert.equal(f.rows[0].name, 'Home', 'tier 3 keeps the stable index order: the first "pokemon" entry (the home page) is row 0');
     assert.ok(f.rows.every((r) => r.snippet.length > 0), 'every fuzzy row carries a snippet centred on the aligned token');
     // the fuzzy rows are UNHIGHLIGHTED: the span centres the snippet but
@@ -668,11 +670,11 @@ test('index.html: a typo query ("pokmon") shows the fuzzy tier 3 — capped, unh
     assert.deepEqual(fuzzyMarks, new Array(MAX_RESULTS).fill(0), 'no fuzzy row carries a .search-palette__highlight mark');
 
     // and the exact rows of the same root word still highlight: "pokemon"
-    // (492 entries, 339 pre-items — data-derived) is exact-only — capped at
-    // 30 rows with the 462-more overflow, tier-0 row 0 (the site hero)
+    // (503 entries, 345 pre-items — data-derived) is exact-only — capped at
+    // 30 rows with the 473-more overflow, tier-0 row 0 (the site hero)
     // highlighting "Pokémon" in its original casing
     await typeQuery(page, 'pokemon');
-    await waitForCount(page, COUNT_OVERFLOW(MAX_RESULTS, 462, 'pokemon'), 'index.html (EX, "pokemon" — exact, capped)');
+    await waitForCount(page, COUNT_OVERFLOW(MAX_RESULTS, 473, 'pokemon'), 'index.html (EX, "pokemon" — exact, capped)');
     f = await page.evaluate(paletteFacts);
     const exactHl = await page.evaluate(() => {
       const row = document.querySelector('.search-palette__row');

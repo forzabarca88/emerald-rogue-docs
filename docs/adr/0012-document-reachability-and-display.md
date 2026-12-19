@@ -24,7 +24,10 @@
   a valid citation is not a correct fact) and ADR-0001/ADR-0011 (zero-dependency extractors that
   mirror the game's loaders). ADR-0002 is assumed (the extractor owns the data's meaning). ADR-0004
   is assumed by the per-branch faithful rewrites. Interacts with ADR-0016 (form rosters and
-  functional flags) and with ADR-0011's drift guard.
+  functional flags) and with ADR-0011's drift guard. ADR-0020 assumes this (the Battle AI
+  section documents only the AI a player can reach in a trainer battle: of EX's eighteen AI
+  flag bits, only the ones the Rogue build actually sets, and the never-set `NEGATE_UNAWARE`
+  only as a documented handicap).
 
 ## Context
 

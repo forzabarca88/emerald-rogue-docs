@@ -37,9 +37,9 @@
   },
   {
    "id": "pokeblock-anatomy",
-   "heading": "Pokéblock tastes and firmness",
-   "text": "Classic Pokéblocks carry five tastes: Spicy, Dry, Sweet, Bitter and Sour. On top of that sits a firmness, from Very Soft to Super Hard. Every berry holds a value on all six axes, the tastes measured on a 0–40 scale, and the blender adds the berries’ values together to work out a blended block’s flavour and feel. In the Rogue hub, though, all that anatomy is mostly bookkeeping. The block you receive is the berry’s mapped type, stat or Shiny, and its in-run effect comes from that type; the taste values ride along as data. The original game’s Pokéblock Case is gone in this fork, its slot-count constant disabled, so blocks exist only as the 25 rogue items the blenders and, in Vanilla, the Treat Shop produce.",
-   "source": "include/constants/berry.h @vanilla L13-18, L6-11 (identical @origin/expansion) (the five FLAVOR_* constants and the five BERRY_FIRMNESS_* levels); include/pokeblock.h @vanilla L26-34 (identical @origin/expansion) (the block’s stored fields: colour, five tastes, feel); src/berry_blender.c @vanilla L2322-2427 / @origin/expansion L2325-2430 (CalculatePokeblock: summing the berries’ taste values, last slot = feel); src/pokeblock.c @vanilla L35 / @origin/expansion L35 (POKEBLOCKS_COUNT 40 with the “RogueNote: this no longer works” comment — the Pokéblock Case is disabled); include/constants/rogue.h @vanilla L107-135 / @origin/expansion L107-135 (the 25 ITEM_POKEBLOCK_* rogue items: 18 types + Shiny + 6 stat blocks)"
+   "heading": "Pokéblock tastes, smoothness and firmness",
+   "text": "Classic Pokéblocks carry five tastes: Spicy, Dry, Sweet, Bitter and Sour, and every berry holds a value on each of them, measured on a 0–40 scale. Underneath those sits a sixth, hidden number: smoothness. The blender adds the berries’ five taste values plus each berry’s smoothness together, and those six running totals are what decide a blended block’s flavour and feel. Smoothness never shows up on screen. Firmness is a separate thing entirely. Very Soft through Super Hard is a label, not a lever: the Berry Tag screen prints it, and no other code in either build ever reads it, so it never touches a blend, a harvest or a battle. In the Rogue hub, though, all that anatomy is mostly bookkeeping. The block you receive is the berry’s mapped type, stat or Shiny, and its in-run effect comes from that type; the taste and smoothness values ride along as data. The original game’s Pokéblock Case is gone in this fork, its slot-count constant disabled, so blocks exist only as the 25 rogue items the blenders and, in Vanilla, the Treat Shop produce.",
+   "source": "include/constants/berry.h @vanilla L13-18, L6-11 (identical @origin/expansion) (the five FLAVOR_* constants and the five BERRY_FIRMNESS_* levels); include/global.berry.h @vanilla L10, L22 / @origin/expansion L10, L22 (struct Berry carries firmness and smoothness as two independent u8 fields, repeated on Berry2 at L30 and L42); include/pokeblock.h @vanilla L26-34 (identical @origin/expansion) (the block’s stored fields: colour, five tastes, feel); src/berry_blender.c @vanilla L116 / @origin/expansion L123 (struct BlenderBerry: u8 flavors[FLAVOR_COUNT + 1], commented “5 flavors, + 1 for feel”); src/berry_blender.c @vanilla L1212-1224 / @origin/expansion L1219-1231 (ConvertItemToBlenderBerry: the five tastes, then flavors[FLAVOR_COUNT] = berryInfo->smoothness, so the summed sixth slot is smoothness and never firmness); src/berry_blender.c @vanilla L2322-2427 / @origin/expansion L2325-2430 (CalculatePokeblock: summing FLAVOR_COUNT + 1 slots, the five tastes plus feel); src/berry_tag_screen.c @vanilla L448-456 / @origin/expansion L451-459 (PrintBerryFirmness: the only reader of berry->firmness in either build, printing sBerryFirmnessStrings[firmness - 1] or gText_ThreeMarks for an unknown firmness); src/pokeblock.c @vanilla L35 / @origin/expansion L35 (POKEBLOCKS_COUNT 40 with the “RogueNote: this no longer works” comment — the Pokéblock Case is disabled); include/constants/rogue.h @vanilla L107-135 / @origin/expansion L107-135 (the 25 ITEM_POKEBLOCK_* rogue items: 18 types + Shiny + 6 stat blocks)"
   },
   {
    "id": "consumables",
@@ -74,8 +74,8 @@
   {
    "id": "evolution",
    "heading": "Stones, the Link Cable and rewritten evolutions",
-   "text": "Evolution items are used from the party menu: pick the item, pick the Pokémon, and if it matches a Rogue-rewritten evolution, the form changes and one copy is consumed. The rogue build forces every evolution item into the normal-items pocket, the party-menu use type and the stone use-function (Rogue_ModifyItem), and all of them sell for a flat ¥2,100. Sacred Ash is the exception, at ¥0. The run also rewrites which method each evolution uses (Rogue_ModifyEvolution): trade evolutions become Link Cable evolutions (the campaign grants 50 Link Cables at the start), friendship evolutions become level-30 evolutions except Eevee’s day/night forms, which become Sun/Moon Stone evolutions, held-item evolutions become use-from-bag evolutions, and in EX the regional-form evolutions collapse onto three custom stones, the Alola/Galar/Hisui Artefacts, while Eevee’s water/dark scroll evolutions map to the Water/Moon Stones. One heads-up: level-up evolutions through the party menu are intentionally disabled in the rogue build (the evolution check is hard-ruled out), so item evolutions are the only form changes you trigger directly. The three Artefacts exist in both builds’ ROGUE item table, but only EX’s dex has the regional forms to use them.",
-   "source": "src/rogue_baked.c @vanilla L1322-1327, L1448-1450 (identical @origin/expansion) (flat ¥2,100 evolution price, Sacred Ash ¥0); src/rogue_baked.c @vanilla L1637-1645 (identical @origin/expansion) (Rogue_ModifyItem forces pocket/use-type/field function); src/rogue_baked.c @vanilla L1979-1988 (identical @origin/expansion) (Rogue_IsEvolutionItem); src/rogue_baked.c @vanilla L433-467, L623-704 (identical @origin/expansion) (regional stone remaps, trade → Link Cable, friendship → level 30, Eevee → Sun/Moon Stone, EX scroll/trade-specific remaps); src/rogue_campaign.c @vanilla L193 (identical @origin/expansion) (campaign grants 50 Link Cables); src/item_use.c @vanilla L1235-1239 / @origin/expansion L1361-1371 (ItemUseOutOfBattle_EvolutionStone); src/party_menu.c @vanilla L6123-6140 / @origin/expansion L7101-7119 (ItemUseCB_EvolutionStone: consumes one copy on success); src/party_menu.c @vanilla L6145 / @origin/expansion L7769 (GetItemEffectPtr returns the stone effect table for any Rogue evolution item); src/party_menu.c @vanilla L5982 (party-menu level-up evolution disabled); src/pokemon.c @vanilla L5900-6030 / @origin/expansion L4531 (EVO_MODE_ITEM_USE matching against the rewritten methods)"
+   "text": "Evolution items are used from the party menu: pick the item, pick the Pokémon, and if it matches a Rogue-rewritten evolution, the form changes and one copy is consumed. The rogue build forces every evolution item into the normal-items pocket, the party-menu use type and the stone use-function (Rogue_ModifyItem), and all of them sell for a flat ¥2,100. Sacred Ash is the exception, at ¥0. The run also rewrites which method each evolution uses (Rogue_ModifyEvolution): trade evolutions become Link Cable evolutions (the campaign grants 50 Link Cables at the start), friendship evolutions become level-30 evolutions except Eevee’s day/night forms, which become Sun/Moon Stone evolutions, held-item evolutions become use-from-bag evolutions, and in EX the regional-form evolutions collapse onto three custom stones, the Alola/Galar/Hisui Artefacts, while Eevee’s water/dark scroll evolutions map to the Water/Moon Stones. One heads-up: Pokémon no longer evolve on the spot when they level up. When a Pokémon is ready to evolve, it shows an up-arrow in the party menu with an Evolve option (a post-battle popup flags it too), and you trigger the level-up evolution from there. Evolution stones work the same way: use the stone on the Pokémon from the party menu. So you always get a say in when a form change happens. The three Artefacts exist in both builds’ ROGUE item table, but only EX’s dex has the regional forms to use them.",
+   "source": "src/rogue_baked.c @vanilla L1322-1327, L1448-1450 (identical @origin/expansion) (flat ¥2,100 evolution price, Sacred Ash ¥0); src/rogue_baked.c @vanilla L1637-1645 (identical @origin/expansion) (Rogue_ModifyItem forces pocket/use-type/field function); src/rogue_baked.c @vanilla L1979-1988 (identical @origin/expansion) (Rogue_IsEvolutionItem); src/rogue_baked.c @vanilla L433-467, L623-704 (identical @origin/expansion) (regional stone remaps, trade → Link Cable, friendship → level 30, Eevee → Sun/Moon Stone, EX scroll/trade-specific remaps); src/rogue_campaign.c @vanilla L193 (identical @origin/expansion) (campaign grants 50 Link Cables); src/item_use.c @vanilla L1235-1239 / @origin/expansion L1361-1371 (ItemUseOutOfBattle_EvolutionStone); src/party_menu.c @vanilla L6123-6140 / @origin/expansion L7101-7119 (ItemUseCB_EvolutionStone: consumes one copy on success); src/party_menu.c @vanilla L6145 / @origin/expansion L7769 (GetItemEffectPtr returns the stone effect table for any Rogue evolution item); src/party_menu.c @vanilla L5982-6002 / @origin/expansion L6953-6980 (PartyMenuTryEvolution: the post-level-up auto-evolution call is commented out); src/battle_main.c @vanilla L5347-5379 / @origin/expansion L5723-5755 (TryEvolvePokemon: the post-battle auto-evolution block is commented out); src/party_menu.c @vanilla L2666-2674 / @origin/expansion L2983-2991 (Evolve action appended when a level-up evolution is available); src/party_menu.c @vanilla L3824-3846 / @origin/expansion L4139-4161 (CursorCb_Evolve runs the evolution scene); src/rogue_popup.c @vanilla L1301-1348 (identical @origin/expansion) (new-evolution popup notification in the overworld); src/pokemon.c @vanilla L5900-6030 / @origin/expansion L4531 (EVO_MODE_ITEM_USE matching against the rewritten methods)"
   },
   {
    "id": "move-items",
@@ -101,7 +101,7 @@
     "ex"
    ],
    "price": 20,
-   "effect": "Blooms with delicate pretty flowers. The bright red Berry is very spicy.",
+   "effect": "Hold one on a battler and the Cheri Berry eats itself the first time that Pokémon is paralyzed, clearing the status on the spot. It is the same one-use paralysis cure from the party menu or the middle of a battle, and in the hub it bakes into a Friendship treat.",
    "treat": "Friendship",
    "flavor": {
     "spicy": 10,
@@ -124,7 +124,10 @@
      "source": "src/rogue_baked.c @vanilla L2690-2691 (identical @origin/expansion) (Rogue_BerryToPokeblock: ITEM_CHERI_BERRY → ITEM_POKEBLOCK_ELECTRIC); data/maps/Rogue_Area_Market/scripts.pory @vanilla L76-136 (identical @origin/expansion) (the hub market blender NPCs)"
     }
    ],
-   "source": "src/berry.c @vanilla L119-135 / @origin/expansion L167-183 (gBerries[] entry); src/data/items.h @vanilla L1624 / @origin/expansion L7060 (gItems price ¥20); src/rogue_script.c @vanilla L689-690 (identical @origin/expansion) (BerryItemToTreatBuff default case)"
+   "source": "src/berry.c @vanilla L119-135 / @origin/expansion L167-183 (gBerries[] entry); src/data/items.h @vanilla L1624 / @origin/expansion L7060 (gItems price ¥20); src/rogue_script.c @vanilla L689-690 (identical @origin/expansion) (BerryItemToTreatBuff default case); src/data/items.h @vanilla L1621-1633 / @origin/expansion L7058-7069 (gItems entry: hold effect, party-menu and in-battle medicine use); src/battle_util.c @vanilla L3601-3608 / @origin/expansion L7298-7306 (held effect: cures paralysis when afflicted, berry consumed); src/data/pokemon/item_effects.h @vanilla L303-305 / @origin/expansion L411-413 (Cheri medicine table: cures paralysis only); include/config/battle.h @origin/expansion L145 (B_BERRIES_INSTANT GEN_LATEST: EX held effects also check on switch-in / battle start)",
+   "differences": {
+    "ex": "In EX the held cure can also fire on switch-in and at battle start; Vanilla only checks it at turn end."
+   }
   },
   {
    "id": "chesto-berry",
@@ -136,7 +139,7 @@
     "ex"
    ],
    "price": 20,
-   "effect": "The Berry's thick skin and fruit are very tough. It is dry-tasting all over.",
+   "effect": "A Chesto Berry on your back is a built-in alarm clock: the moment its holder is put to sleep, the berry is consumed and the nap ends. It doubles as a one-use sleep cure from the party menu or mid-battle, and it bakes into a Friendship treat in the hub.",
    "treat": "Friendship",
    "flavor": {
     "spicy": 0,
@@ -159,7 +162,10 @@
      "source": "src/rogue_baked.c @vanilla L2693-2694 (identical @origin/expansion) (Rogue_BerryToPokeblock: ITEM_CHESTO_BERRY → ITEM_POKEBLOCK_PSYCHIC); data/maps/Rogue_Area_Market/scripts.pory @vanilla L76-136 (identical @origin/expansion) (the hub market blender NPCs)"
     }
    ],
-   "source": "src/berry.c @vanilla L137-153 / @origin/expansion L185-201 (gBerries[] entry); src/data/items.h @vanilla L1638 / @origin/expansion L7073 (gItems price ¥20); src/rogue_script.c @vanilla L689-690 (identical @origin/expansion) (BerryItemToTreatBuff default case)"
+   "source": "src/berry.c @vanilla L137-153 / @origin/expansion L185-201 (gBerries[] entry); src/data/items.h @vanilla L1638 / @origin/expansion L7073 (gItems price ¥20); src/rogue_script.c @vanilla L689-690 (identical @origin/expansion) (BerryItemToTreatBuff default case); src/data/items.h @vanilla L1635-1647 / @origin/expansion L7071-7082 (gItems entry: hold effect, party-menu and in-battle medicine use); src/battle_util.c @vanilla L3633-3641 / @origin/expansion L7341-7350 (held effect: cures sleep when afflicted, berry consumed); src/data/pokemon/item_effects.h @vanilla L307-309 / @origin/expansion L415-417 (Chesto medicine table: cures sleep only); include/config/battle.h @origin/expansion L145 (B_BERRIES_INSTANT GEN_LATEST: EX held effects also check on switch-in / battle start)",
+   "differences": {
+    "ex": "In EX the held cure can also fire on switch-in and at battle start; Vanilla only checks it at turn end."
+   }
   },
   {
    "id": "pecha-berry",
@@ -171,7 +177,7 @@
     "ex"
    ],
    "price": 20,
-   "effect": "Very sweet and delicious. Also very tender - handle with care.",
+   "effect": "Held, the Pecha Berry scrubs poison off its holder at the turn's end and is gone in one bite. The same berry is a one-use poison cure from the party menu or during battle, and the hub Bakery turns it into a Friendship treat.",
    "treat": "Friendship",
    "flavor": {
     "spicy": 0,
@@ -194,7 +200,10 @@
      "source": "src/rogue_baked.c @vanilla L2663-2664 (identical @origin/expansion) (Rogue_BerryToPokeblock: ITEM_PECHA_BERRY → ITEM_POKEBLOCK_POISON); data/maps/Rogue_Area_Market/scripts.pory @vanilla L76-136 (identical @origin/expansion) (the hub market blender NPCs)"
     }
    ],
-   "source": "src/berry.c @vanilla L155-171 / @origin/expansion L203-219 (gBerries[] entry); src/data/items.h @vanilla L1652 / @origin/expansion L7086 (gItems price ¥20); src/rogue_script.c @vanilla L689-690 (identical @origin/expansion) (BerryItemToTreatBuff default case)"
+   "source": "src/berry.c @vanilla L155-171 / @origin/expansion L203-219 (gBerries[] entry); src/data/items.h @vanilla L1652 / @origin/expansion L7086 (gItems price ¥20); src/rogue_script.c @vanilla L689-690 (identical @origin/expansion) (BerryItemToTreatBuff default case); src/data/items.h @vanilla L1649-1661 / @origin/expansion L7084-7095 (gItems entry: hold effect, party-menu and in-battle medicine use); src/battle_util.c @vanilla L3609-3616 / @origin/expansion L7307-7315 (held effect: cures poison when afflicted, berry consumed); src/data/pokemon/item_effects.h @vanilla L311-313 / @origin/expansion L419-421 (Pecha medicine table: cures poison only); include/config/battle.h @origin/expansion L145 (B_BERRIES_INSTANT GEN_LATEST: EX held effects also check on switch-in / battle start)",
+   "differences": {
+    "ex": "In EX the held cure can also fire on switch-in and at battle start; Vanilla only checks it at turn end."
+   }
   },
   {
    "id": "rawst-berry",
@@ -206,7 +215,7 @@
     "ex"
    ],
    "price": 20,
-   "effect": "If the leaves grow long and curly, the Berry seems to grow very bitter.",
+   "effect": "The Rawst Berry is the burn balm of the berry family. Held, it puts out its holder's fire at the turn's end, and it works just as well as a one-use burn cure from the party menu or mid-battle. In the hub it bakes into a Friendship treat.",
    "treat": "Friendship",
    "flavor": {
     "spicy": 0,
@@ -229,7 +238,10 @@
      "source": "src/rogue_baked.c @vanilla L2681-2682 (identical @origin/expansion) (Rogue_BerryToPokeblock: ITEM_RAWST_BERRY → ITEM_POKEBLOCK_FIRE); data/maps/Rogue_Area_Market/scripts.pory @vanilla L76-136 (identical @origin/expansion) (the hub market blender NPCs)"
     }
    ],
-   "source": "src/berry.c @vanilla L173-189 / @origin/expansion L221-237 (gBerries[] entry); src/data/items.h @vanilla L1666 / @origin/expansion L7099 (gItems price ¥20); src/rogue_script.c @vanilla L689-690 (identical @origin/expansion) (BerryItemToTreatBuff default case)"
+   "source": "src/berry.c @vanilla L173-189 / @origin/expansion L221-237 (gBerries[] entry); src/data/items.h @vanilla L1666 / @origin/expansion L7099 (gItems price ¥20); src/rogue_script.c @vanilla L689-690 (identical @origin/expansion) (BerryItemToTreatBuff default case); src/data/items.h @vanilla L1663-1675 / @origin/expansion L7097-7108 (gItems entry: hold effect, party-menu and in-battle medicine use); src/battle_util.c @vanilla L3617-3624 / @origin/expansion L7316-7324 (held effect: cures burn when afflicted, berry consumed); src/data/pokemon/item_effects.h @vanilla L315-317 / @origin/expansion L423-425 (Rawst medicine table: cures burn only); include/config/battle.h @origin/expansion L145 (B_BERRIES_INSTANT GEN_LATEST: EX held effects also check on switch-in / battle start)",
+   "differences": {
+    "ex": "In EX the held cure can also fire on switch-in and at battle start; Vanilla only checks it at turn end."
+   }
   },
   {
    "id": "aspear-berry",
@@ -241,7 +253,7 @@
     "ex"
    ],
    "price": 20,
-   "effect": "The hard Berry is dense with a rich juice. It is quite sour.",
+   "effect": "Held, the Aspear Berry thaws a frozen holder at the turn's end and consumes itself in the process. It is the same one-use freeze cure from the party menu or in battle, and it bakes into a Friendship treat in the hub.",
    "treat": "Friendship",
    "flavor": {
     "spicy": 0,
@@ -264,7 +276,10 @@
      "source": "src/rogue_baked.c @vanilla L2696-2697 (identical @origin/expansion) (Rogue_BerryToPokeblock: ITEM_ASPEAR_BERRY → ITEM_POKEBLOCK_ICE); data/maps/Rogue_Area_Market/scripts.pory @vanilla L76-136 (identical @origin/expansion) (the hub market blender NPCs)"
     }
    ],
-   "source": "src/berry.c @vanilla L191-207 / @origin/expansion L239-255 (gBerries[] entry); src/data/items.h @vanilla L1680 / @origin/expansion L7112 (gItems price ¥20); src/rogue_script.c @vanilla L689-690 (identical @origin/expansion) (BerryItemToTreatBuff default case)"
+   "source": "src/berry.c @vanilla L191-207 / @origin/expansion L239-255 (gBerries[] entry); src/data/items.h @vanilla L1680 / @origin/expansion L7112 (gItems price ¥20); src/rogue_script.c @vanilla L689-690 (identical @origin/expansion) (BerryItemToTreatBuff default case); src/data/items.h @vanilla L1677-1689 / @origin/expansion L7110-7121 (gItems entry: hold effect, party-menu and in-battle medicine use); src/battle_util.c @vanilla L3625-3632 / @origin/expansion L7325-7340 (held effect: cures freeze when afflicted, berry consumed); src/data/pokemon/item_effects.h @vanilla L319-321 / @origin/expansion L427-429 (Aspear medicine table: cures freeze only); include/config/battle.h @origin/expansion L145 (B_BERRIES_INSTANT GEN_LATEST: EX held effects also check on switch-in / battle start)",
+   "differences": {
+    "ex": "In EX the held cure can also fire on switch-in and at battle start; Vanilla only checks it at turn end."
+   }
   },
   {
    "id": "leppa-berry",
@@ -276,7 +291,7 @@
     "ex"
    ],
    "price": 20,
-   "effect": "Grows slower than Cheri and others. The smaller the Berry, the tastier.",
+   "effect": "Held, the Leppa Berry tops up 10 PP on the holder's first empty move at the end of every turn. You can also use it straight from the party menu or mid-battle, picking which move gets the 10 PP. In the hub it works in reverse, baking into a Weaken treat that trims a Pokémon's IVs.",
    "treat": "Weaken",
    "flavor": {
     "spicy": 10,
@@ -299,7 +314,10 @@
      "source": "src/rogue_baked.c @vanilla L2660-2661 (identical @origin/expansion) (Rogue_BerryToPokeblock: ITEM_LEPPA_BERRY → ITEM_POKEBLOCK_FLYING); data/maps/Rogue_Area_Market/scripts.pory @vanilla L76-136 (identical @origin/expansion) (the hub market blender NPCs)"
     }
    ],
-   "source": "src/berry.c @vanilla L209-225 / @origin/expansion L257-273 (gBerries[] entry); src/data/items.h @vanilla L1694 / @origin/expansion L7125 (gItems price ¥20); src/rogue_script.c @vanilla L673-674 (identical @origin/expansion) (BerryItemToTreatBuff case)"
+   "source": "src/berry.c @vanilla L209-225 / @origin/expansion L257-273 (gBerries[] entry); src/data/items.h @vanilla L1694 / @origin/expansion L7125 (gItems price ¥20); src/rogue_script.c @vanilla L673-674 (identical @origin/expansion) (BerryItemToTreatBuff case); src/data/items.h @vanilla L1691-1704 / @origin/expansion L7123-7135 (gItems entry: hold effect RESTORE_PP 10, party-menu and in-battle PP use); src/battle_util.c @vanilla L3449-3484 / @origin/expansion L7055-7100 (held: +10 PP to the first move at 0 PP, at turn end in Vanilla and also on switch-in in EX); src/data/pokemon/item_effects.h @vanilla L323-327 / @origin/expansion L431-435 (Leppa table: +10 PP to the chosen move); src/party_menu.c @vanilla L5440-5462 (ItemUseCB_PPRecovery: asks which move, then restores 10 PP); include/config/battle.h @origin/expansion L145 (B_BERRIES_INSTANT GEN_LATEST)",
+   "differences": {
+    "ex": "In EX the held effect can also fire on switch-in and at battle start, and a Ripen holder regains 20 PP instead of 10; Vanilla only checks it at turn end."
+   }
   },
   {
    "id": "oran-berry",
@@ -311,7 +329,7 @@
     "ex"
    ],
    "price": 20,
-   "effect": "A peculiar Berry with a mix of flavors. Berries grow in half a day.",
+   "effect": "The Oran Berry is the run's basic heal. Held, it restores 10 HP the first time its holder drops to half health or lower, and it works the same way from the party menu and mid-battle as a flat 10 HP restore. In the hub it bakes into an HP treat, and the Berry Fields' Potion Cauldron brews Potions, Super Potions, Hyper Potions and Max Potions straight out of Oran berries.",
    "treat": "HP",
    "flavor": {
     "spicy": 10,
@@ -334,7 +352,10 @@
      "source": "src/rogue_baked.c @vanilla L2640-2643 (identical @origin/expansion) (Rogue_BerryToPokeblock: ITEM_ORAN_BERRY → ITEM_POKEBLOCK_HP); data/maps/Rogue_Area_Market/scripts.pory @vanilla L76-136 (identical @origin/expansion) (the hub market blender NPCs)"
     }
    ],
-   "source": "src/berry.c @vanilla L227-243 / @origin/expansion L275-291 (gBerries[] entry); src/data/items.h @vanilla L1709 / @origin/expansion L7139 (gItems price ¥20); src/rogue_script.c @vanilla L652-655 (identical @origin/expansion) (BerryItemToTreatBuff case)"
+   "source": "src/berry.c @vanilla L227-243 / @origin/expansion L275-291 (gBerries[] entry); src/data/items.h @vanilla L1709 / @origin/expansion L7139 (gItems price ¥20); src/rogue_script.c @vanilla L652-655 (identical @origin/expansion) (BerryItemToTreatBuff case); src/data/items.h @vanilla L1706-1719 / @origin/expansion L7137-7149 (gItems entry: hold effect RESTORE_HP 10, party-menu and in-battle medicine use); src/battle_util.c @vanilla L3438-3448 / @origin/expansion L7102-7134 (held RESTORE_HP: flat 10 at 50% max HP or less; EX via ItemHealHp, also on switch-in); src/data/pokemon/item_effects.h @vanilla L328-332 / @origin/expansion L436-440 (Oran table: +10 HP medicine); data/maps/Rogue_Area_FarmingField/scripts.pory @vanilla L57-87 (identical @origin/expansion) (Potion Cauldron: 2 / 5 / 20 / 40 Oran berries for Potion through Max Potion); include/config/battle.h @origin/expansion L145 (B_BERRIES_INSTANT GEN_LATEST)",
+   "differences": {
+    "ex": "In EX the held effect can also fire on switch-in and at battle start, and a Ripen holder regains 20 HP instead of 10; Vanilla only checks it at turn end."
+   }
   },
   {
    "id": "persim-berry",
@@ -346,7 +367,7 @@
     "ex"
    ],
    "price": 20,
-   "effect": "Loves sunlight. The Berry's color grows vivid when exposed to the sun.",
+   "effect": "The Persim Berry is the confusion specialist. Held, it shakes its holder free of confusion at the turn's end. Open the bag mid-battle and it doubles as a one-use confusion cure for any party member, though the bag will not let you use it once the fight is over. In the hub it bakes into a Friendship treat.",
    "treat": "Friendship",
    "flavor": {
     "spicy": 10,
@@ -362,7 +383,10 @@
    "stageDuration": 3,
    "firmness": "Hard",
    "interactions": [],
-   "source": "src/berry.c @vanilla L245-261 / @origin/expansion L293-309 (gBerries[] entry); src/data/items.h @vanilla L1724 / @origin/expansion L7153 (gItems price ¥20); src/rogue_script.c @vanilla L689-690 (identical @origin/expansion) (BerryItemToTreatBuff default case)"
+   "source": "src/berry.c @vanilla L245-261 / @origin/expansion L293-309 (gBerries[] entry); src/data/items.h @vanilla L1724 / @origin/expansion L7153 (gItems price ¥20); src/rogue_script.c @vanilla L689-690 (identical @origin/expansion) (BerryItemToTreatBuff default case); src/data/items.h @vanilla L1721-1733 / @origin/expansion L7151-7162 (gItems entry: hold effect CURE_CONFUSION, bag use disabled, battleUsage set); src/data/pokemon/item_effects.h @vanilla L333-335 / @origin/expansion L441-443 (gItemEffect_PersimBerry: ITEM3_CONFUSION); src/item_menu.c @vanilla L2083-2087, L2669-2676 / @origin/expansion L2083-2087, L2669-2683 (bag offers Use in battle because battleUsage is set); src/rogue_controller.c @vanilla L7475-7483 / @origin/expansion L7466-7474 (Rogue_AllowItemUse always returns TRUE, nothing gates it); src/battle_util.c @vanilla L3642-3649 / @origin/expansion L7351-7359 (held CURE_CONFUSION: cures confusion at turn end in Vanilla, also on switch-in in EX); include/config/battle.h @origin/expansion L145 (B_BERRIES_INSTANT GEN_LATEST)",
+   "differences": {
+    "ex": "In EX the held cure can also fire on switch-in and at battle start; Vanilla only checks it at turn end."
+   }
   },
   {
    "id": "lum-berry",
@@ -374,7 +398,7 @@
     "ex"
    ],
    "price": 20,
-   "effect": "Slow to grow. If raised with loving care, it may grow two Berries.",
+   "effect": "The Lum Berry is the cleanup crew. Held, it clears every status condition and confusion off its holder at the turn's end, and it does the same all-status cure on demand from the party menu or mid-battle. In the hub it bakes into a Friendship treat.",
    "treat": "Friendship",
    "flavor": {
     "spicy": 10,
@@ -397,7 +421,10 @@
      "source": "src/rogue_baked.c @vanilla L2654-2655 (identical @origin/expansion) (Rogue_BerryToPokeblock: ITEM_LUM_BERRY → ITEM_POKEBLOCK_NORMAL); data/maps/Rogue_Area_Market/scripts.pory @vanilla L76-136 (identical @origin/expansion) (the hub market blender NPCs)"
     }
    ],
-   "source": "src/berry.c @vanilla L263-279 / @origin/expansion L311-327 (gBerries[] entry); src/data/items.h @vanilla L1738 / @origin/expansion L7166 (gItems price ¥20); src/rogue_script.c @vanilla L689-690 (identical @origin/expansion) (BerryItemToTreatBuff default case)"
+   "source": "src/berry.c @vanilla L263-279 / @origin/expansion L311-327 (gBerries[] entry); src/data/items.h @vanilla L1738 / @origin/expansion L7166 (gItems price ¥20); src/rogue_script.c @vanilla L689-690 (identical @origin/expansion) (BerryItemToTreatBuff default case); src/data/items.h @vanilla L1735-1747 / @origin/expansion L7164-7175 (gItems entry: hold effect CURE_STATUS, party-menu and in-battle medicine use); src/battle_util.c @vanilla L3650-3694 / @origin/expansion L7370-7401 (held CURE_STATUS: clears all status conditions plus confusion); src/data/pokemon/item_effects.h @vanilla L337-340 / @origin/expansion L55-57, L646 (Lum's ITEM3_STATUS_ALL cure-all table; EX maps Lum to the shared FullHeal table carrying the same flag); include/config/battle.h @origin/expansion L145 (B_BERRIES_INSTANT GEN_LATEST)",
+   "differences": {
+    "ex": "In EX the held cure can also fire on switch-in and at battle start; Vanilla only checks it at turn end."
+   }
   },
   {
    "id": "sitrus-berry",
@@ -409,7 +436,7 @@
     "ex"
    ],
    "price": 20,
-   "effect": "Closely related to Oran. The large Berry has a well-rounded flavor.",
+   "effect": "The Sitrus Berry is Oran's bigger sibling. Held, it kicks in when its holder drops to half health or lower, and it is the same solid heal from the party menu and mid-battle. In the hub it bakes into an HP treat.",
    "treat": "HP",
    "flavor": {
     "spicy": 10,
@@ -432,7 +459,11 @@
      "source": "src/rogue_baked.c @vanilla L2641-2643 (identical @origin/expansion) (Rogue_BerryToPokeblock: ITEM_SITRUS_BERRY → ITEM_POKEBLOCK_HP); data/maps/Rogue_Area_Market/scripts.pory @vanilla L76-136 (identical @origin/expansion) (the hub market blender NPCs)"
     }
    ],
-   "source": "src/berry.c @vanilla L281-297 / @origin/expansion L329-345 (gBerries[] entry); src/data/items.h @vanilla L1752 / @origin/expansion L7179 (gItems price ¥20); src/rogue_script.c @vanilla L653-655 (identical @origin/expansion) (BerryItemToTreatBuff case)"
+   "source": "src/berry.c @vanilla L281-297 / @origin/expansion L329-345 (gBerries[] entry); src/data/items.h @vanilla L1752 / @origin/expansion L7179 (gItems price ¥20); src/rogue_script.c @vanilla L653-655 (identical @origin/expansion) (BerryItemToTreatBuff case); src/data/items.h @vanilla L1749-1762 / @origin/expansion L7177-7194 (gItems entry: RESTORE_HP 30 in Vanilla, preprocessor selects RESTORE_PCT_HP 25 in EX, medicine use in both); src/battle_util.c @vanilla L3438-3448 (Vanilla held: flat 30 at 50% max HP or less, turn end); src/battle_util.c @origin/expansion L7234-7237, L7102-7134 (EX held RESTORE_PCT_HP: percentage heal through ItemHealHp, also on switch-in); src/data/pokemon/item_effects.h @vanilla L341-344 / @origin/expansion L445-451 (menu heal: flat 30 in Vanilla, ITEM6_HEAL_HP_QUARTER in EX); include/config/item.h @origin/expansion L9 (I_SITRUS_BERRY_HEAL = GEN_LATEST); include/config/battle.h @origin/expansion L145 (B_BERRIES_INSTANT GEN_LATEST)",
+   "differences": {
+    "vanilla": "In Vanilla the Sitrus Berry heals a flat 30 HP, held or from the menu.",
+    "ex": "In EX the Sitrus Berry heals 25% of max HP instead of a flat 30, the held effect can also fire on switch-in and at battle start, and a Ripen holder regains 50%."
+   }
   },
   {
    "id": "figy-berry",
@@ -444,7 +475,7 @@
     "ex"
    ],
    "price": 20,
-   "effect": "The Berry, which looks chewed up, brims with spicy substances.",
+   "effect": "The Figy Berry is the classic last-stand heal, and it bites back. Held, it restores an eighth of max HP when its holder drops to half health or lower, and a holder whose personality dislikes the flavor picks up confusion on top of that heal. It has no party menu or in-battle use; it only works while held.",
    "treat": "Friendship",
    "flavor": {
     "spicy": 10,
@@ -460,7 +491,11 @@
    "stageDuration": 6,
    "firmness": "Soft",
    "interactions": [],
-   "source": "src/berry.c @vanilla L299-315 / @origin/expansion L347-363 (gBerries[] entry); src/data/items.h @vanilla L1767 / @origin/expansion L7198 (gItems price ¥20); src/rogue_script.c @vanilla L689-690 (identical @origin/expansion) (BerryItemToTreatBuff default case)"
+   "source": "src/berry.c @vanilla L299-315 / @origin/expansion L347-363 (gBerries[] entry); src/data/items.h @vanilla L1767 / @origin/expansion L7198 (gItems price ¥20); src/rogue_script.c @vanilla L689-690 (identical @origin/expansion) (BerryItemToTreatBuff default case); src/data/items.h @vanilla L1764-1775 / @origin/expansion L7196-7207 (gItems entry: hold effect, no bag use); src/battle_util.c @vanilla L3326-3341, L3516-3518 (TRY_EAT_CONFUSE_BERRY: heals max HP / 8 at 50% HP or less, then adds confusion if the personality dislikes the flavor); data/battle_scripts_1.s @vanilla L4446-4458 / @origin/expansion L10250-10267 (BattleScript_BerryConfuseHealEnd2: prints the heal and updates HP before inflicting confusion); src/battle_util.c @origin/expansion L6844-6881, L7242-7245 (EX HealConfuseBerry: Gen 8 behaviour, Ripen doubles the heal); include/constants/items.h @origin/expansion L1055-1068 (CONFUSE_BERRY_HEAL_FRACTION 3, CONFUSE_BERRY_HP_FRACTION 4); include/config/battle.h @origin/expansion L145-146 (B_BERRIES_INSTANT and B_CONFUSE_BERRIES_HEAL GEN_LATEST)",
+   "differences": {
+    "vanilla": "In Vanilla the Figy Berry heals an eighth of max HP once its holder drops to half health.",
+    "ex": "In EX the Figy Berry waits for a quarter of max HP, heals a third instead of an eighth, can fire on switch-in and at battle start, and a Ripen holder regains twice the amount."
+   }
   },
   {
    "id": "wiki-berry",
@@ -472,7 +507,7 @@
     "ex"
    ],
    "price": 20,
-   "effect": "The Berry is said to have grown lumpy to help Pokémon grip it.",
+   "effect": "The Wiki Berry is a last-stand heal with a dry finish. Held, it restores an eighth of max HP when its holder drops to half health or lower, and a holder whose personality dislikes the flavor picks up confusion on top of that heal. It has no party menu or in-battle use; it only works while held.",
    "treat": "Friendship",
    "flavor": {
     "spicy": 0,
@@ -488,7 +523,11 @@
    "stageDuration": 6,
    "firmness": "Hard",
    "interactions": [],
-   "source": "src/berry.c @vanilla L317-333 / @origin/expansion L365-381 (gBerries[] entry); src/data/items.h @vanilla L1780 / @origin/expansion L7211 (gItems price ¥20); src/rogue_script.c @vanilla L689-690 (identical @origin/expansion) (BerryItemToTreatBuff default case)"
+   "source": "src/berry.c @vanilla L317-333 / @origin/expansion L365-381 (gBerries[] entry); src/data/items.h @vanilla L1780 / @origin/expansion L7211 (gItems price ¥20); src/rogue_script.c @vanilla L689-690 (identical @origin/expansion) (BerryItemToTreatBuff default case); src/data/items.h @vanilla L1777-1788 / @origin/expansion L7209-7220 (gItems entry: hold effect, no bag use); src/battle_util.c @vanilla L3326-3341, L3519-3521 (TRY_EAT_CONFUSE_BERRY: heals max HP / 8 at 50% HP or less, then adds confusion if the personality dislikes the flavor); data/battle_scripts_1.s @vanilla L4446-4458 / @origin/expansion L10250-10267 (BattleScript_BerryConfuseHealEnd2: prints the heal and updates HP before inflicting confusion); src/battle_util.c @origin/expansion L6844-6881, L7246-7249 (EX HealConfuseBerry: Gen 8 behaviour, Ripen doubles the heal); include/constants/items.h @origin/expansion L1055-1068 (CONFUSE_BERRY_HEAL_FRACTION 3, CONFUSE_BERRY_HP_FRACTION 4); include/config/battle.h @origin/expansion L145-146 (B_BERRIES_INSTANT and B_CONFUSE_BERRIES_HEAL GEN_LATEST)",
+   "differences": {
+    "vanilla": "In Vanilla the Wiki Berry heals an eighth of max HP once its holder drops to half health.",
+    "ex": "In EX the Wiki Berry waits for a quarter of max HP, heals a third instead of an eighth, can fire on switch-in and at battle start, and a Ripen holder regains twice the amount."
+   }
   },
   {
    "id": "mago-berry",
@@ -500,7 +539,7 @@
     "ex"
    ],
    "price": 20,
-   "effect": "The Berry turns curvy as it grows. The curvier, the sweeter and tastier.",
+   "effect": "The Mago Berry is a last-stand heal that tastes sweet. Held, it restores an eighth of max HP when its holder drops to half health or lower, and a holder whose personality dislikes the flavor picks up confusion on top of that heal. It has no party menu or in-battle use; it only works while held.",
    "treat": "Friendship",
    "flavor": {
     "spicy": 0,
@@ -516,7 +555,11 @@
    "stageDuration": 6,
    "firmness": "Hard",
    "interactions": [],
-   "source": "src/berry.c @vanilla L335-351 / @origin/expansion L383-399 (gBerries[] entry); src/data/items.h @vanilla L1793 / @origin/expansion L7224 (gItems price ¥20); src/rogue_script.c @vanilla L689-690 (identical @origin/expansion) (BerryItemToTreatBuff default case)"
+   "source": "src/berry.c @vanilla L335-351 / @origin/expansion L383-399 (gBerries[] entry); src/data/items.h @vanilla L1793 / @origin/expansion L7224 (gItems price ¥20); src/rogue_script.c @vanilla L689-690 (identical @origin/expansion) (BerryItemToTreatBuff default case); src/data/items.h @vanilla L1790-1801 / @origin/expansion L7222-7233 (gItems entry: hold effect, no bag use); src/battle_util.c @vanilla L3326-3341, L3522-3524 (TRY_EAT_CONFUSE_BERRY: heals max HP / 8 at 50% HP or less, then adds confusion if the personality dislikes the flavor); data/battle_scripts_1.s @vanilla L4446-4458 / @origin/expansion L10250-10267 (BattleScript_BerryConfuseHealEnd2: prints the heal and updates HP before inflicting confusion); src/battle_util.c @origin/expansion L6844-6881, L7250-7253 (EX HealConfuseBerry: Gen 8 behaviour, Ripen doubles the heal); include/constants/items.h @origin/expansion L1055-1068 (CONFUSE_BERRY_HEAL_FRACTION 3, CONFUSE_BERRY_HP_FRACTION 4); include/config/battle.h @origin/expansion L145-146 (B_BERRIES_INSTANT and B_CONFUSE_BERRIES_HEAL GEN_LATEST)",
+   "differences": {
+    "vanilla": "In Vanilla the Mago Berry heals an eighth of max HP once its holder drops to half health.",
+    "ex": "In EX the Mago Berry waits for a quarter of max HP, heals a third instead of an eighth, can fire on switch-in and at battle start, and a Ripen holder regains twice the amount."
+   }
   },
   {
    "id": "aguav-berry",
@@ -528,7 +571,7 @@
     "ex"
    ],
    "price": 20,
-   "effect": "The flower is dainty. It is rare in its ability to grow without light.",
+   "effect": "The Aguav Berry is a last-stand heal that hits back with bitterness. Held, it restores an eighth of max HP when its holder drops to half health or lower, and a holder whose personality dislikes the flavor picks up confusion on top of that heal. It has no party menu or in-battle use; it only works while held.",
    "treat": "Friendship",
    "flavor": {
     "spicy": 0,
@@ -544,7 +587,11 @@
    "stageDuration": 6,
    "firmness": "Super Hard",
    "interactions": [],
-   "source": "src/berry.c @vanilla L353-369 / @origin/expansion L401-417 (gBerries[] entry); src/data/items.h @vanilla L1806 / @origin/expansion L7237 (gItems price ¥20); src/rogue_script.c @vanilla L689-690 (identical @origin/expansion) (BerryItemToTreatBuff default case)"
+   "source": "src/berry.c @vanilla L353-369 / @origin/expansion L401-417 (gBerries[] entry); src/data/items.h @vanilla L1806 / @origin/expansion L7237 (gItems price ¥20); src/rogue_script.c @vanilla L689-690 (identical @origin/expansion) (BerryItemToTreatBuff default case); src/data/items.h @vanilla L1803-1814 / @origin/expansion L7235-7246 (gItems entry: hold effect, no bag use); src/battle_util.c @vanilla L3326-3341, L3525-3527 (TRY_EAT_CONFUSE_BERRY: heals max HP / 8 at 50% HP or less, then adds confusion if the personality dislikes the flavor); data/battle_scripts_1.s @vanilla L4446-4458 / @origin/expansion L10250-10267 (BattleScript_BerryConfuseHealEnd2: prints the heal and updates HP before inflicting confusion); src/battle_util.c @origin/expansion L6844-6881, L7254-7257 (EX HealConfuseBerry: Gen 8 behaviour, Ripen doubles the heal); include/constants/items.h @origin/expansion L1055-1068 (CONFUSE_BERRY_HEAL_FRACTION 3, CONFUSE_BERRY_HP_FRACTION 4); include/config/battle.h @origin/expansion L145-146 (B_BERRIES_INSTANT and B_CONFUSE_BERRIES_HEAL GEN_LATEST)",
+   "differences": {
+    "vanilla": "In Vanilla the Aguav Berry heals an eighth of max HP once its holder drops to half health.",
+    "ex": "In EX the Aguav Berry waits for a quarter of max HP, heals a third instead of an eighth, can fire on switch-in and at battle start, and a Ripen holder regains twice the amount."
+   }
   },
   {
    "id": "iapapa-berry",
@@ -556,7 +603,7 @@
     "ex"
    ],
    "price": 20,
-   "effect": "The Berry is very big and sour. It takes at least a day to grow.",
+   "effect": "The Iapapa Berry is a last-stand heal with a sour punch. Held, it restores an eighth of max HP when its holder drops to half health or lower, and a holder whose personality dislikes the flavor picks up confusion on top of that heal. It has no party menu or in-battle use; it only works while held.",
    "treat": "Friendship",
    "flavor": {
     "spicy": 0,
@@ -572,7 +619,11 @@
    "stageDuration": 6,
    "firmness": "Soft",
    "interactions": [],
-   "source": "src/berry.c @vanilla L371-387 / @origin/expansion L419-435 (gBerries[] entry); src/data/items.h @vanilla L1819 / @origin/expansion L7250 (gItems price ¥20); src/rogue_script.c @vanilla L689-690 (identical @origin/expansion) (BerryItemToTreatBuff default case)"
+   "source": "src/berry.c @vanilla L371-387 / @origin/expansion L419-435 (gBerries[] entry); src/data/items.h @vanilla L1819 / @origin/expansion L7250 (gItems price ¥20); src/rogue_script.c @vanilla L689-690 (identical @origin/expansion) (BerryItemToTreatBuff default case); src/data/items.h @vanilla L1816-1827 / @origin/expansion L7248-7259 (gItems entry: hold effect, no bag use); src/battle_util.c @vanilla L3326-3341, L3528-3530 (TRY_EAT_CONFUSE_BERRY: heals max HP / 8 at 50% HP or less, then adds confusion if the personality dislikes the flavor); data/battle_scripts_1.s @vanilla L4446-4458 / @origin/expansion L10250-10267 (BattleScript_BerryConfuseHealEnd2: prints the heal and updates HP before inflicting confusion); src/battle_util.c @origin/expansion L6844-6881, L7258-7261 (EX HealConfuseBerry: Gen 8 behaviour, Ripen doubles the heal); include/constants/items.h @origin/expansion L1055-1068 (CONFUSE_BERRY_HEAL_FRACTION 3, CONFUSE_BERRY_HP_FRACTION 4); include/config/battle.h @origin/expansion L145-146 (B_BERRIES_INSTANT and B_CONFUSE_BERRIES_HEAL GEN_LATEST)",
+   "differences": {
+    "vanilla": "In Vanilla the Iapapa Berry heals an eighth of max HP once its holder drops to half health.",
+    "ex": "In EX the Iapapa Berry waits for a quarter of max HP, heals a third instead of an eighth, can fire on switch-in and at battle start, and a Ripen holder regains twice the amount."
+   }
   },
   {
    "id": "razz-berry",
@@ -584,7 +635,7 @@
     "ex"
    ],
    "price": 20,
-   "effect": "The red Berry tastes slightly spicy. It grows quickly in just four hours.",
+   "effect": "The Razz Berry has no battle or party use in either build. Its job is hub-side: it bakes into a Friendship treat in the Bakery and fruits on the Berry Fields.",
    "treat": "Friendship",
    "flavor": {
     "spicy": 10,
@@ -600,7 +651,7 @@
    "stageDuration": 1,
    "firmness": "Very Hard",
    "interactions": [],
-   "source": "src/berry.c @vanilla L389-405 / @origin/expansion L437-453 (gBerries[] entry); src/data/items.h @vanilla L1832 / @origin/expansion L7263 (gItems price ¥20); src/rogue_script.c @vanilla L689-690 (identical @origin/expansion) (BerryItemToTreatBuff default case)"
+   "source": "src/berry.c @vanilla L389-405 / @origin/expansion L437-453 (gBerries[] entry); src/data/items.h @vanilla L1832 / @origin/expansion L7263 (gItems price ¥20); src/rogue_script.c @vanilla L689-690 (identical @origin/expansion) (BerryItemToTreatBuff default case); src/data/items.h @vanilla L1829-1838 / @origin/expansion L7261-7270 (gItems entry: no hold effect, ItemUseOutOfBattle_CannotUse, no in-battle use in either build)"
   },
   {
    "id": "bluk-berry",
@@ -612,7 +663,7 @@
     "ex"
    ],
    "price": 20,
-   "effect": "The Berry is blue on the outside, but it blackens the mouth when eaten.",
+   "effect": "The Bluk Berry has no battle or party use in either build. Its job is hub-side: it bakes into a Friendship treat in the Bakery and fruits on the Berry Fields.",
    "treat": "Friendship",
    "flavor": {
     "spicy": 0,
@@ -628,7 +679,7 @@
    "stageDuration": 1,
    "firmness": "Soft",
    "interactions": [],
-   "source": "src/berry.c @vanilla L407-423 / @origin/expansion L455-471 (gBerries[] entry); src/data/items.h @vanilla L1843 / @origin/expansion L7274 (gItems price ¥20); src/rogue_script.c @vanilla L689-690 (identical @origin/expansion) (BerryItemToTreatBuff default case)"
+   "source": "src/berry.c @vanilla L407-423 / @origin/expansion L455-471 (gBerries[] entry); src/data/items.h @vanilla L1843 / @origin/expansion L7274 (gItems price ¥20); src/rogue_script.c @vanilla L689-690 (identical @origin/expansion) (BerryItemToTreatBuff default case); src/data/items.h @vanilla L1840-1849 / @origin/expansion L7272-7281 (gItems entry: no hold effect, ItemUseOutOfBattle_CannotUse, no in-battle use in either build)"
   },
   {
    "id": "nanab-berry",
@@ -640,7 +691,7 @@
     "ex"
    ],
    "price": 20,
-   "effect": "This Berry was the seventh discovered in the world. It is sweet.",
+   "effect": "The Nanab Berry has no battle or party use in either build. Its job is hub-side: it bakes into a Friendship treat in the Bakery and fruits on the Berry Fields.",
    "treat": "Friendship",
    "flavor": {
     "spicy": 0,
@@ -656,7 +707,7 @@
    "stageDuration": 1,
    "firmness": "Very Hard",
    "interactions": [],
-   "source": "src/berry.c @vanilla L425-441 / @origin/expansion L473-489 (gBerries[] entry); src/data/items.h @vanilla L1854 / @origin/expansion L7285 (gItems price ¥20); src/rogue_script.c @vanilla L689-690 (identical @origin/expansion) (BerryItemToTreatBuff default case)"
+   "source": "src/berry.c @vanilla L425-441 / @origin/expansion L473-489 (gBerries[] entry); src/data/items.h @vanilla L1854 / @origin/expansion L7285 (gItems price ¥20); src/rogue_script.c @vanilla L689-690 (identical @origin/expansion) (BerryItemToTreatBuff default case); src/data/items.h @vanilla L1851-1860 / @origin/expansion L7283-7292 (gItems entry: no hold effect, ItemUseOutOfBattle_CannotUse, no in-battle use in either build)"
   },
   {
    "id": "wepear-berry",
@@ -668,7 +719,7 @@
     "ex"
    ],
    "price": 20,
-   "effect": "The flower is small and white. It has a delicate balance of bitter and sour.",
+   "effect": "The Wepear Berry has no battle or party use in either build. Its job is hub-side: it bakes into a Friendship treat in the Bakery and fruits on the Berry Fields.",
    "treat": "Friendship",
    "flavor": {
     "spicy": 0,
@@ -684,7 +735,7 @@
    "stageDuration": 1,
    "firmness": "Super Hard",
    "interactions": [],
-   "source": "src/berry.c @vanilla L443-459 / @origin/expansion L491-507 (gBerries[] entry); src/data/items.h @vanilla L1865 / @origin/expansion L7296 (gItems price ¥20); src/rogue_script.c @vanilla L689-690 (identical @origin/expansion) (BerryItemToTreatBuff default case)"
+   "source": "src/berry.c @vanilla L443-459 / @origin/expansion L491-507 (gBerries[] entry); src/data/items.h @vanilla L1865 / @origin/expansion L7296 (gItems price ¥20); src/rogue_script.c @vanilla L689-690 (identical @origin/expansion) (BerryItemToTreatBuff default case); src/data/items.h @vanilla L1862-1871 / @origin/expansion L7294-7303 (gItems entry: no hold effect, ItemUseOutOfBattle_CannotUse, no in-battle use in either build)"
   },
   {
    "id": "pinap-berry",
@@ -696,7 +747,7 @@
     "ex"
    ],
    "price": 20,
-   "effect": "Weak against wind and cold. The fruit is spicy and the skin, sour.",
+   "effect": "The Pinap Berry has no battle or party use in either build. Its job is hub-side: it bakes into a Friendship treat in the Bakery and fruits on the Berry Fields.",
    "treat": "Friendship",
    "flavor": {
     "spicy": 10,
@@ -712,7 +763,7 @@
    "stageDuration": 1,
    "firmness": "Hard",
    "interactions": [],
-   "source": "src/berry.c @vanilla L461-477 / @origin/expansion L509-525 (gBerries[] entry); src/data/items.h @vanilla L1876 / @origin/expansion L7307 (gItems price ¥20); src/rogue_script.c @vanilla L689-690 (identical @origin/expansion) (BerryItemToTreatBuff default case)"
+   "source": "src/berry.c @vanilla L461-477 / @origin/expansion L509-525 (gBerries[] entry); src/data/items.h @vanilla L1876 / @origin/expansion L7307 (gItems price ¥20); src/rogue_script.c @vanilla L689-690 (identical @origin/expansion) (BerryItemToTreatBuff default case); src/data/items.h @vanilla L1873-1882 / @origin/expansion L7305-7314 (gItems entry: no hold effect, ItemUseOutOfBattle_CannotUse, no in-battle use in either build)"
   },
   {
    "id": "pomeg-berry",
@@ -724,7 +775,7 @@
     "ex"
    ],
    "price": 20,
-   "effect": "However much it is watered, it only grows up to six Berries.",
+   "effect": "The Pomeg Berry trims 10 HP EV off a chosen Pokémon from the party menu, and nudges its friendship up by 10, 5 or 2 depending on how much friendship it already has: 10 below 100, 5 from 100 to 199, and 2 at 200 or above. It has no held or battle use, and in the hub it bakes into an HP treat.",
    "treat": "HP",
    "flavor": {
     "spicy": 10,
@@ -747,7 +798,7 @@
      "source": "src/rogue_baked.c @vanilla L2642-2643 (identical @origin/expansion) (Rogue_BerryToPokeblock: ITEM_POMEG_BERRY → ITEM_POKEBLOCK_HP); data/maps/Rogue_Area_Market/scripts.pory @vanilla L76-136 (identical @origin/expansion) (the hub market blender NPCs)"
     }
    ],
-   "source": "src/berry.c @vanilla L479-495 / @origin/expansion L527-543 (gBerries[] entry); src/data/items.h @vanilla L1887 / @origin/expansion L7318 (gItems price ¥20); src/rogue_script.c @vanilla L654-655 (identical @origin/expansion) (BerryItemToTreatBuff case)"
+   "source": "src/berry.c @vanilla L479-495 / @origin/expansion L527-543 (gBerries[] entry); src/data/items.h @vanilla L1887 / @origin/expansion L7318 (gItems price ¥20); src/rogue_script.c @vanilla L654-655 (identical @origin/expansion) (BerryItemToTreatBuff case); src/data/items.h @vanilla L1884-1893 / @origin/expansion L7316-7325 (gItems entry: no hold effect, party-menu EV-reduce use); src/data/pokemon/item_effects.h @vanilla L346-349, L351-356 / @origin/expansion L452-455, L459-465 (Pomeg table: ITEM4_EV_HP plus ITEM5_FRIENDSHIP_ALL and -10 EV, friendship tiers 10 / 5 / 2 keyed off current friendship); src/pokemon.c @vanilla L5639-5659 / @origin/expansion L3928-3948 (PokemonUseItemEffects: the friendship tier is picked by current friendship, not by EVs); include/constants/item_effects.h @vanilla L65 / @origin/expansion L67 (ITEM6_SUBTRACT_EV = -10); src/party_menu.c @vanilla L5306-5375 / @origin/expansion L6173-6214 (ItemUseCB_ReduceEV: applies the EV reduce and the friendship change)"
   },
   {
    "id": "kelpsy-berry",
@@ -759,7 +810,7 @@
     "ex"
    ],
    "price": 20,
-   "effect": "A rare variety shaped like a root. Grows a very large flower.",
+   "effect": "The Kelpsy Berry trims 10 Attack EV off a chosen Pokémon from the party menu, and nudges its friendship up by 10, 5 or 2 depending on how much friendship it already has: 10 below 100, 5 from 100 to 199, and 2 at 200 or above. It has no held or battle use, and in the hub it bakes into an Atk treat.",
    "treat": "Atk",
    "flavor": {
     "spicy": 0,
@@ -782,7 +833,7 @@
      "source": "src/rogue_baked.c @vanilla L2636-2638 (identical @origin/expansion) (Rogue_BerryToPokeblock: ITEM_KELPSY_BERRY → ITEM_POKEBLOCK_ATK); data/maps/Rogue_Area_Market/scripts.pory @vanilla L76-136 (identical @origin/expansion) (the hub market blender NPCs)"
     }
    ],
-   "source": "src/berry.c @vanilla L497-513 / @origin/expansion L545-561 (gBerries[] entry); src/data/items.h @vanilla L1898 / @origin/expansion L7329 (gItems price ¥20); src/rogue_script.c @vanilla L657-658 (identical @origin/expansion) (BerryItemToTreatBuff case)"
+   "source": "src/berry.c @vanilla L497-513 / @origin/expansion L545-561 (gBerries[] entry); src/data/items.h @vanilla L1898 / @origin/expansion L7329 (gItems price ¥20); src/rogue_script.c @vanilla L657-658 (identical @origin/expansion) (BerryItemToTreatBuff case); src/data/items.h @vanilla L1895-1904 / @origin/expansion L7327-7336 (gItems entry: no hold effect, party-menu EV-reduce use); src/data/pokemon/item_effects.h @vanilla L346-349, L358-363 / @origin/expansion L452-455, L466-472 (Kelpsy table: ITEM4_EV_ATK plus ITEM5_FRIENDSHIP_ALL and -10 EV, friendship tiers 10 / 5 / 2 keyed off current friendship); src/pokemon.c @vanilla L5639-5659 / @origin/expansion L3928-3948 (PokemonUseItemEffects: the friendship tier is picked by current friendship, not by EVs); include/constants/item_effects.h @vanilla L65 / @origin/expansion L67 (ITEM6_SUBTRACT_EV = -10); src/party_menu.c @vanilla L5306-5375 / @origin/expansion L6173-6214 (ItemUseCB_ReduceEV: applies the EV reduce and the friendship change)"
   },
   {
    "id": "qualot-berry",
@@ -794,7 +845,7 @@
     "ex"
    ],
    "price": 20,
-   "effect": "Loves water. Grows strong even in locations with constant rainfall.",
+   "effect": "The Qualot Berry trims 10 Defense EV off a chosen Pokémon from the party menu, and nudges its friendship up by 10, 5 or 2 depending on how much friendship it already has: 10 below 100, 5 from 100 to 199, and 2 at 200 or above. It has no held or battle use, and in the hub it bakes into a Def treat.",
    "treat": "Def",
    "flavor": {
     "spicy": 10,
@@ -817,7 +868,7 @@
      "source": "src/rogue_baked.c @vanilla L2629-2630 (identical @origin/expansion) (Rogue_BerryToPokeblock: ITEM_QUALOT_BERRY → ITEM_POKEBLOCK_DEF); data/maps/Rogue_Area_Market/scripts.pory @vanilla L76-136 (identical @origin/expansion) (the hub market blender NPCs)"
     }
    ],
-   "source": "src/berry.c @vanilla L515-531 / @origin/expansion L563-579 (gBerries[] entry); src/data/items.h @vanilla L1909 / @origin/expansion L7340 (gItems price ¥20); src/rogue_script.c @vanilla L660-661 (identical @origin/expansion) (BerryItemToTreatBuff case)"
+   "source": "src/berry.c @vanilla L515-531 / @origin/expansion L563-579 (gBerries[] entry); src/data/items.h @vanilla L1909 / @origin/expansion L7340 (gItems price ¥20); src/rogue_script.c @vanilla L660-661 (identical @origin/expansion) (BerryItemToTreatBuff case); src/data/items.h @vanilla L1906-1915 / @origin/expansion L7338-7347 (gItems entry: no hold effect, party-menu EV-reduce use); src/data/pokemon/item_effects.h @vanilla L346-349, L365-370 / @origin/expansion L452-455, L473-478 (Qualot table: ITEM5_EV_DEF plus ITEM5_FRIENDSHIP_ALL and -10 EV, friendship tiers 10 / 5 / 2 keyed off current friendship); src/pokemon.c @vanilla L5639-5659 / @origin/expansion L3928-3948 (PokemonUseItemEffects: the friendship tier is picked by current friendship, not by EVs); include/constants/item_effects.h @vanilla L65 / @origin/expansion L67 (ITEM6_SUBTRACT_EV = -10); src/party_menu.c @vanilla L5306-5375 / @origin/expansion L6173-6214 (ItemUseCB_ReduceEV: applies the EV reduce and the friendship change)"
   },
   {
    "id": "hondew-berry",
@@ -829,7 +880,7 @@
     "ex"
    ],
    "price": 20,
-   "effect": "A Berry that is very valuable and rarely seen. It is very delicious.",
+   "effect": "The Hondew Berry trims 10 Sp.Atk EV off a chosen Pokémon from the party menu, and nudges its friendship up by 10, 5 or 2 depending on how much friendship it already has: 10 below 100, 5 from 100 to 199, and 2 at 200 or above. It has no held or battle use, and in the hub it bakes into a Sp.Atk treat.",
    "treat": "SpAtk",
    "flavor": {
     "spicy": 10,
@@ -852,7 +903,7 @@
      "source": "src/rogue_baked.c @vanilla L2632-2634 (identical @origin/expansion) (Rogue_BerryToPokeblock: ITEM_HONDEW_BERRY → ITEM_POKEBLOCK_SPATK); data/maps/Rogue_Area_Market/scripts.pory @vanilla L76-136 (identical @origin/expansion) (the hub market blender NPCs)"
     }
    ],
-   "source": "src/berry.c @vanilla L533-549 / @origin/expansion L581-597 (gBerries[] entry); src/data/items.h @vanilla L1920 / @origin/expansion L7351 (gItems price ¥20); src/rogue_script.c @vanilla L663-664 (identical @origin/expansion) (BerryItemToTreatBuff case)"
+   "source": "src/berry.c @vanilla L533-549 / @origin/expansion L581-597 (gBerries[] entry); src/data/items.h @vanilla L1920 / @origin/expansion L7351 (gItems price ¥20); src/rogue_script.c @vanilla L663-664 (identical @origin/expansion) (BerryItemToTreatBuff case); src/data/items.h @vanilla L1917-1926 / @origin/expansion L7349-7358 (gItems entry: no hold effect, party-menu EV-reduce use); src/data/pokemon/item_effects.h @vanilla L346-349, L371-376 / @origin/expansion L452-455, L479-484 (Hondew table: ITEM5_EV_SPATK plus ITEM5_FRIENDSHIP_ALL and -10 EV, friendship tiers 10 / 5 / 2 keyed off current friendship); src/pokemon.c @vanilla L5639-5659 / @origin/expansion L3928-3948 (PokemonUseItemEffects: the friendship tier is picked by current friendship, not by EVs); include/constants/item_effects.h @vanilla L65 / @origin/expansion L67 (ITEM6_SUBTRACT_EV = -10); src/party_menu.c @vanilla L5306-5375 / @origin/expansion L6173-6214 (ItemUseCB_ReduceEV: applies the EV reduce and the friendship change)"
   },
   {
    "id": "grepa-berry",
@@ -864,7 +915,7 @@
     "ex"
    ],
    "price": 20,
-   "effect": "Despite its tenderness and round shape, the Berry is unimaginably sour.",
+   "effect": "The Grepa Berry trims 10 Sp.Def EV off a chosen Pokémon from the party menu, and nudges its friendship up by 10, 5 or 2 depending on how much friendship it already has: 10 below 100, 5 from 100 to 199, and 2 at 200 or above. It has no held or battle use, and in the hub it bakes into a Sp.Def treat.",
    "treat": "SpDef",
    "flavor": {
     "spicy": 0,
@@ -887,7 +938,7 @@
      "source": "src/rogue_baked.c @vanilla L2625-2626 (identical @origin/expansion) (Rogue_BerryToPokeblock: ITEM_GREPA_BERRY → ITEM_POKEBLOCK_SPDEF); data/maps/Rogue_Area_Market/scripts.pory @vanilla L76-136 (identical @origin/expansion) (the hub market blender NPCs)"
     }
    ],
-   "source": "src/berry.c @vanilla L551-567 / @origin/expansion L599-615 (gBerries[] entry); src/data/items.h @vanilla L1931 / @origin/expansion L7362 (gItems price ¥20); src/rogue_script.c @vanilla L666-667 (identical @origin/expansion) (BerryItemToTreatBuff case)"
+   "source": "src/berry.c @vanilla L551-567 / @origin/expansion L599-615 (gBerries[] entry); src/data/items.h @vanilla L1931 / @origin/expansion L7362 (gItems price ¥20); src/rogue_script.c @vanilla L666-667 (identical @origin/expansion) (BerryItemToTreatBuff case); src/data/items.h @vanilla L1928-1937 / @origin/expansion L7360-7369 (gItems entry: no hold effect, party-menu EV-reduce use); src/data/pokemon/item_effects.h @vanilla L346-349, L377-382 / @origin/expansion L452-455, L485-490 (Grepa table: ITEM5_EV_SPDEF plus ITEM5_FRIENDSHIP_ALL and -10 EV, friendship tiers 10 / 5 / 2 keyed off current friendship); src/pokemon.c @vanilla L5639-5659 / @origin/expansion L3928-3948 (PokemonUseItemEffects: the friendship tier is picked by current friendship, not by EVs); include/constants/item_effects.h @vanilla L65 / @origin/expansion L67 (ITEM6_SUBTRACT_EV = -10); src/party_menu.c @vanilla L5306-5375 / @origin/expansion L6173-6214 (ItemUseCB_ReduceEV: applies the EV reduce and the friendship change)"
   },
   {
    "id": "tamato-berry",
@@ -899,7 +950,7 @@
     "ex"
    ],
    "price": 20,
-   "effect": "The Berry is lip-bendingly spicy. It takes time to grow.",
+   "effect": "The Tamato Berry trims 10 Speed EV off a chosen Pokémon from the party menu, and nudges its friendship up by 10, 5 or 2 depending on how much friendship it already has: 10 below 100, 5 from 100 to 199, and 2 at 200 or above. It has no held or battle use, and in the hub it bakes into a Speed treat.",
    "treat": "Speed",
    "flavor": {
     "spicy": 20,
@@ -922,7 +973,7 @@
      "source": "src/rogue_baked.c @vanilla L2646-2647 (identical @origin/expansion) (Rogue_BerryToPokeblock: ITEM_TAMATO_BERRY → ITEM_POKEBLOCK_SPEED); data/maps/Rogue_Area_Market/scripts.pory @vanilla L76-136 (identical @origin/expansion) (the hub market blender NPCs)"
     }
    ],
-   "source": "src/berry.c @vanilla L569-585 / @origin/expansion L617-633 (gBerries[] entry); src/data/items.h @vanilla L1942 / @origin/expansion L7373 (gItems price ¥20); src/rogue_script.c @vanilla L669-671 (identical @origin/expansion) (BerryItemToTreatBuff case)"
+   "source": "src/berry.c @vanilla L569-585 / @origin/expansion L617-633 (gBerries[] entry); src/data/items.h @vanilla L1942 / @origin/expansion L7373 (gItems price ¥20); src/rogue_script.c @vanilla L669-671 (identical @origin/expansion) (BerryItemToTreatBuff case); src/data/items.h @vanilla L1939-1948 / @origin/expansion L7371-7380 (gItems entry: no hold effect, party-menu EV-reduce use); src/data/pokemon/item_effects.h @vanilla L346-349, L383-388 / @origin/expansion L452-455, L491-497 (Tamato table: ITEM5_EV_SPEED plus ITEM5_FRIENDSHIP_ALL and -10 EV, friendship tiers 10 / 5 / 2 keyed off current friendship); src/pokemon.c @vanilla L5639-5659 / @origin/expansion L3928-3948 (PokemonUseItemEffects: the friendship tier is picked by current friendship, not by EVs); include/constants/item_effects.h @vanilla L65 / @origin/expansion L67 (ITEM6_SUBTRACT_EV = -10); src/party_menu.c @vanilla L5306-5375 / @origin/expansion L6173-6214 (ItemUseCB_ReduceEV: applies the EV reduce and the friendship change)"
   },
   {
    "id": "cornn-berry",
@@ -934,7 +985,7 @@
     "ex"
    ],
    "price": 20,
-   "effect": "A Berry from an ancient era. May not grow unless planted in quantity.",
+   "effect": "The Cornn Berry has no battle or party use in either build. Its value is hub-side: it bakes into a Friendship treat and blends into a Dark Pokéblock at the Market.",
    "treat": "Friendship",
    "flavor": {
     "spicy": 0,
@@ -957,7 +1008,7 @@
      "source": "src/rogue_baked.c @vanilla L2702-2703 (identical @origin/expansion) (Rogue_BerryToPokeblock: ITEM_CORNN_BERRY → ITEM_POKEBLOCK_DARK); data/maps/Rogue_Area_Market/scripts.pory @vanilla L76-136 (identical @origin/expansion) (the hub market blender NPCs)"
     }
    ],
-   "source": "src/berry.c @vanilla L587-603 / @origin/expansion L635-651 (gBerries[] entry); src/data/items.h @vanilla L1953 / @origin/expansion L7384 (gItems price ¥20); src/rogue_script.c @vanilla L689-690 (identical @origin/expansion) (BerryItemToTreatBuff default case)"
+   "source": "src/berry.c @vanilla L587-603 / @origin/expansion L635-651 (gBerries[] entry); src/data/items.h @vanilla L1953 / @origin/expansion L7384 (gItems price ¥20); src/rogue_script.c @vanilla L689-690 (identical @origin/expansion) (BerryItemToTreatBuff default case); src/data/items.h @vanilla L1950-1959 / @origin/expansion L7382-7391 (gItems entry: no hold effect, ItemUseOutOfBattle_CannotUse, no in-battle use in either build)"
   },
   {
    "id": "magost-berry",
@@ -969,7 +1020,7 @@
     "ex"
    ],
    "price": 20,
-   "effect": "A Berry that is widely said to have a finely balanced flavor.",
+   "effect": "The Magost Berry has no battle or party use in either build. Its value is hub-side: it bakes into a Friendship treat and blends into a Steel Pokéblock at the Market.",
    "treat": "Friendship",
    "flavor": {
     "spicy": 0,
@@ -992,7 +1043,7 @@
      "source": "src/rogue_baked.c @vanilla L2678-2679 (identical @origin/expansion) (Rogue_BerryToPokeblock: ITEM_MAGOST_BERRY → ITEM_POKEBLOCK_STEEL); data/maps/Rogue_Area_Market/scripts.pory @vanilla L76-136 (identical @origin/expansion) (the hub market blender NPCs)"
     }
    ],
-   "source": "src/berry.c @vanilla L605-621 / @origin/expansion L653-669 (gBerries[] entry); src/data/items.h @vanilla L1964 / @origin/expansion L7395 (gItems price ¥20); src/rogue_script.c @vanilla L689-690 (identical @origin/expansion) (BerryItemToTreatBuff default case)"
+   "source": "src/berry.c @vanilla L605-621 / @origin/expansion L653-669 (gBerries[] entry); src/data/items.h @vanilla L1964 / @origin/expansion L7395 (gItems price ¥20); src/rogue_script.c @vanilla L689-690 (identical @origin/expansion) (BerryItemToTreatBuff default case); src/data/items.h @vanilla L1961-1970 / @origin/expansion L7393-7402 (gItems entry: no hold effect, ItemUseOutOfBattle_CannotUse, no in-battle use in either build)"
   },
   {
    "id": "rabuta-berry",
@@ -1004,7 +1055,7 @@
     "ex"
    ],
    "price": 20,
-   "effect": "A rare variety that is overgrown with hair. It is quite bitter.",
+   "effect": "The Rabuta Berry has no battle or party use in either build. Its value is hub-side: it bakes into a Friendship treat and blends into a Fighting Pokéblock at the Market.",
    "treat": "Friendship",
    "flavor": {
     "spicy": 0,
@@ -1027,7 +1078,7 @@
      "source": "src/rogue_baked.c @vanilla L2657-2658 (identical @origin/expansion) (Rogue_BerryToPokeblock: ITEM_RABUTA_BERRY → ITEM_POKEBLOCK_FIGHTING); data/maps/Rogue_Area_Market/scripts.pory @vanilla L76-136 (identical @origin/expansion) (the hub market blender NPCs)"
     }
    ],
-   "source": "src/berry.c @vanilla L623-639 / @origin/expansion L671-687 (gBerries[] entry); src/data/items.h @vanilla L1975 / @origin/expansion L7406 (gItems price ¥20); src/rogue_script.c @vanilla L689-690 (identical @origin/expansion) (BerryItemToTreatBuff default case)"
+   "source": "src/berry.c @vanilla L623-639 / @origin/expansion L671-687 (gBerries[] entry); src/data/items.h @vanilla L1975 / @origin/expansion L7406 (gItems price ¥20); src/rogue_script.c @vanilla L689-690 (identical @origin/expansion) (BerryItemToTreatBuff default case); src/data/items.h @vanilla L1972-1981 / @origin/expansion L7404-7413 (gItems entry: no hold effect, ItemUseOutOfBattle_CannotUse, no in-battle use in either build)"
   },
   {
    "id": "nomel-berry",
@@ -1039,7 +1090,7 @@
     "ex"
    ],
    "price": 20,
-   "effect": "Quite sour. Just one bite makes it impossible to taste for three days.",
+   "effect": "The Nomel Berry has no battle or party use in either build. Its value is hub-side: it bakes into a Friendship treat and blends into a Ghost Pokéblock at the Market.",
    "treat": "Friendship",
    "flavor": {
     "spicy": 10,
@@ -1062,7 +1113,7 @@
      "source": "src/rogue_baked.c @vanilla L2675-2676 (identical @origin/expansion) (Rogue_BerryToPokeblock: ITEM_NOMEL_BERRY → ITEM_POKEBLOCK_GHOST); data/maps/Rogue_Area_Market/scripts.pory @vanilla L76-136 (identical @origin/expansion) (the hub market blender NPCs)"
     }
    ],
-   "source": "src/berry.c @vanilla L641-657 / @origin/expansion L689-705 (gBerries[] entry); src/data/items.h @vanilla L1986 / @origin/expansion L7417 (gItems price ¥20); src/rogue_script.c @vanilla L689-690 (identical @origin/expansion) (BerryItemToTreatBuff default case)"
+   "source": "src/berry.c @vanilla L641-657 / @origin/expansion L689-705 (gBerries[] entry); src/data/items.h @vanilla L1986 / @origin/expansion L7417 (gItems price ¥20); src/rogue_script.c @vanilla L689-690 (identical @origin/expansion) (BerryItemToTreatBuff default case); src/data/items.h @vanilla L1983-1992 / @origin/expansion L7415-7424 (gItems entry: no hold effect, ItemUseOutOfBattle_CannotUse, no in-battle use in either build)"
   },
   {
    "id": "spelon-berry",
@@ -1074,7 +1125,7 @@
     "ex"
    ],
    "price": 20,
-   "effect": "The vividly red Berry is very spicy. Its warts secrete a spicy substance.",
+   "effect": "The Spelon Berry has no battle or party use in either build. Its value is hub-side: it bakes into a Friendship treat and blends into a Rock Pokéblock at the Market.",
    "treat": "Friendship",
    "flavor": {
     "spicy": 40,
@@ -1097,7 +1148,7 @@
      "source": "src/rogue_baked.c @vanilla L2669-2670 (identical @origin/expansion) (Rogue_BerryToPokeblock: ITEM_SPELON_BERRY → ITEM_POKEBLOCK_ROCK); data/maps/Rogue_Area_Market/scripts.pory @vanilla L76-136 (identical @origin/expansion) (the hub market blender NPCs)"
     }
    ],
-   "source": "src/berry.c @vanilla L659-675 / @origin/expansion L707-723 (gBerries[] entry); src/data/items.h @vanilla L1997 / @origin/expansion L7428 (gItems price ¥20); src/rogue_script.c @vanilla L689-690 (identical @origin/expansion) (BerryItemToTreatBuff default case)"
+   "source": "src/berry.c @vanilla L659-675 / @origin/expansion L707-723 (gBerries[] entry); src/data/items.h @vanilla L1997 / @origin/expansion L7428 (gItems price ¥20); src/rogue_script.c @vanilla L689-690 (identical @origin/expansion) (BerryItemToTreatBuff default case); src/data/items.h @vanilla L1994-2003 / @origin/expansion L7426-7435 (gItems entry: no hold effect, ItemUseOutOfBattle_CannotUse, no in-battle use in either build)"
   },
   {
    "id": "pamtre-berry",
@@ -1109,7 +1160,7 @@
     "ex"
    ],
    "price": 20,
-   "effect": "Drifts on the sea from somewhere. It is thought to grow elsewhere.",
+   "effect": "The Pamtre Berry has no battle or party use in either build. Its value is hub-side: it bakes into a Friendship treat and blends into a Dragon Pokéblock at the Market.",
    "treat": "Friendship",
    "flavor": {
     "spicy": 0,
@@ -1132,7 +1183,7 @@
      "source": "src/rogue_baked.c @vanilla L2699-2700 (identical @origin/expansion) (Rogue_BerryToPokeblock: ITEM_PAMTRE_BERRY → ITEM_POKEBLOCK_DRAGON); data/maps/Rogue_Area_Market/scripts.pory @vanilla L76-136 (identical @origin/expansion) (the hub market blender NPCs)"
     }
    ],
-   "source": "src/berry.c @vanilla L677-693 / @origin/expansion L725-741 (gBerries[] entry); src/data/items.h @vanilla L2008 / @origin/expansion L7439 (gItems price ¥20); src/rogue_script.c @vanilla L689-690 (identical @origin/expansion) (BerryItemToTreatBuff default case)"
+   "source": "src/berry.c @vanilla L677-693 / @origin/expansion L725-741 (gBerries[] entry); src/data/items.h @vanilla L2008 / @origin/expansion L7439 (gItems price ¥20); src/rogue_script.c @vanilla L689-690 (identical @origin/expansion) (BerryItemToTreatBuff default case); src/data/items.h @vanilla L2005-2014 / @origin/expansion L7437-7446 (gItems entry: no hold effect, ItemUseOutOfBattle_CannotUse, no in-battle use in either build)"
   },
   {
    "id": "watmel-berry",
@@ -1144,7 +1195,7 @@
     "ex"
    ],
    "price": 20,
-   "effect": "A huge Berry, with some over 20 inches discovered. Exceedingly sweet.",
+   "effect": "The Watmel Berry has no battle or party use in either build. Its value is hub-side: it bakes into a Friendship treat and blends into a Bug Pokéblock at the Market.",
    "treat": "Friendship",
    "flavor": {
     "spicy": 0,
@@ -1167,7 +1218,7 @@
      "source": "src/rogue_baked.c @vanilla L2672-2673 (identical @origin/expansion) (Rogue_BerryToPokeblock: ITEM_WATMEL_BERRY → ITEM_POKEBLOCK_BUG); data/maps/Rogue_Area_Market/scripts.pory @vanilla L76-136 (identical @origin/expansion) (the hub market blender NPCs)"
     }
    ],
-   "source": "src/berry.c @vanilla L695-711 / @origin/expansion L743-759 (gBerries[] entry); src/data/items.h @vanilla L2019 / @origin/expansion L7450 (gItems price ¥20); src/rogue_script.c @vanilla L689-690 (identical @origin/expansion) (BerryItemToTreatBuff default case)"
+   "source": "src/berry.c @vanilla L695-711 / @origin/expansion L743-759 (gBerries[] entry); src/data/items.h @vanilla L2019 / @origin/expansion L7450 (gItems price ¥20); src/rogue_script.c @vanilla L689-690 (identical @origin/expansion) (BerryItemToTreatBuff default case); src/data/items.h @vanilla L2016-2025 / @origin/expansion L7448-7457 (gItems entry: no hold effect, ItemUseOutOfBattle_CannotUse, no in-battle use in either build)"
   },
   {
    "id": "durin-berry",
@@ -1179,7 +1230,7 @@
     "ex"
    ],
    "price": 20,
-   "effect": "Bitter to even look at. It is so bitter, no one has ever eaten it as is.",
+   "effect": "The Durin Berry has no battle or party use in either build. Its value is hub-side: it bakes into a Friendship treat and blends into a Grass Pokéblock at the Market.",
    "treat": "Friendship",
    "flavor": {
     "spicy": 0,
@@ -1202,7 +1253,7 @@
      "source": "src/rogue_baked.c @vanilla L2687-2688 (identical @origin/expansion) (Rogue_BerryToPokeblock: ITEM_DURIN_BERRY → ITEM_POKEBLOCK_GRASS); data/maps/Rogue_Area_Market/scripts.pory @vanilla L76-136 (identical @origin/expansion) (the hub market blender NPCs)"
     }
    ],
-   "source": "src/berry.c @vanilla L713-729 / @origin/expansion L761-777 (gBerries[] entry); src/data/items.h @vanilla L2030 / @origin/expansion L7461 (gItems price ¥20); src/rogue_script.c @vanilla L689-690 (identical @origin/expansion) (BerryItemToTreatBuff default case)"
+   "source": "src/berry.c @vanilla L713-729 / @origin/expansion L761-777 (gBerries[] entry); src/data/items.h @vanilla L2030 / @origin/expansion L7461 (gItems price ¥20); src/rogue_script.c @vanilla L689-690 (identical @origin/expansion) (BerryItemToTreatBuff default case); src/data/items.h @vanilla L2027-2036 / @origin/expansion L7459-7468 (gItems entry: no hold effect, ItemUseOutOfBattle_CannotUse, no in-battle use in either build)"
   },
   {
    "id": "belue-berry",
@@ -1214,7 +1265,7 @@
     "ex"
    ],
    "price": 20,
-   "effect": "It is glossy and looks delicious, but it is awfully sour. Takes time to grow.",
+   "effect": "The Belue Berry has no battle or party use in either build. Its value is hub-side: it bakes into a Friendship treat and blends into a Water Pokéblock at the Market.",
    "treat": "Friendship",
    "flavor": {
     "spicy": 10,
@@ -1237,7 +1288,7 @@
      "source": "src/rogue_baked.c @vanilla L2684-2685 (identical @origin/expansion) (Rogue_BerryToPokeblock: ITEM_BELUE_BERRY → ITEM_POKEBLOCK_WATER); data/maps/Rogue_Area_Market/scripts.pory @vanilla L76-136 (identical @origin/expansion) (the hub market blender NPCs)"
     }
    ],
-   "source": "src/berry.c @vanilla L731-747 / @origin/expansion L779-795 (gBerries[] entry); src/data/items.h @vanilla L2041 / @origin/expansion L7472 (gItems price ¥20); src/rogue_script.c @vanilla L689-690 (identical @origin/expansion) (BerryItemToTreatBuff default case)"
+   "source": "src/berry.c @vanilla L731-747 / @origin/expansion L779-795 (gBerries[] entry); src/data/items.h @vanilla L2041 / @origin/expansion L7472 (gItems price ¥20); src/rogue_script.c @vanilla L689-690 (identical @origin/expansion) (BerryItemToTreatBuff default case); src/data/items.h @vanilla L2038-2047 / @origin/expansion L7470-7479 (gItems entry: no hold effect, ItemUseOutOfBattle_CannotUse, no in-battle use in either build)"
   },
   {
    "id": "liechi-berry",
@@ -1249,7 +1300,7 @@
     "ex"
    ],
    "price": 20,
-   "effect": "A mysterious Berry. It is rumored to contain the power of the sea.",
+   "effect": "The Liechi Berry is an emergency Attack booster. Held, it raises the holder's Attack by one stage when its HP drops to a quarter of max HP or lower. It has no party menu or in-battle use; it only works while held.",
    "treat": "Atk",
    "flavor": {
     "spicy": 40,
@@ -1272,10 +1323,12 @@
      "source": "src/rogue_baked.c @vanilla L2637-2638 (identical @origin/expansion) (Rogue_BerryToPokeblock: ITEM_LIECHI_BERRY → ITEM_POKEBLOCK_ATK); data/maps/Rogue_Area_Market/scripts.pory @vanilla L76-136 (identical @origin/expansion) (the hub market blender NPCs)"
     }
    ],
-   "source": "src/berry.c @vanilla L749-765 / @origin/expansion L1121-1137 (gBerries[] entry); src/data/items.h @vanilla L2052 / @origin/expansion L7717 (gItems price ¥20); src/rogue_script.c @vanilla L677-678 (identical @origin/expansion) (BerryItemToTreatBuff case)",
+   "source": "src/berry.c @vanilla L749-765 / @origin/expansion L1121-1137 (gBerries[] entry); src/data/items.h @vanilla L2052 / @origin/expansion L7717 (gItems price ¥20); src/rogue_script.c @vanilla L677-678 (identical @origin/expansion) (BerryItemToTreatBuff case); src/data/items.h @vanilla L2049-2060 / @origin/expansion L7715-7726 (gItems entry: hold effect param 4, no bag use); src/battle_util.c @vanilla L3531-3544 (held ATTACK_UP: +1 stage at 25% max HP or less, turn end); src/battle_util.c @origin/expansion L6820-6842, L6883-6909, L7262-7265 (EX StatRaiseBerry: +1 stage, +2 with Ripen; HasEnoughHpToEatBerry: Gluttony pulls the trigger to 50%); include/config/battle.h @origin/expansion L145 (B_BERRIES_INSTANT GEN_LATEST)",
    "differences": {
-    "vanilla": "Baked at the Bakery it is a Friendship treat in Vanilla (the Atk IV mapping is EX-only).",
-    "ex": "Baked at the Bakery it raises the Atk IV in EX; in Vanilla the same berry is a Friendship treat."
+    "vanilla": {
+     "treat": "Friendship"
+    },
+    "ex": "Baked at the Bakery it raises the Atk IV in EX; in Vanilla the same berry is a Friendship treat. In battle the held boost can also fire on switch-in and at battle start in EX, Gluttony pulls the trigger up to half health, and a Ripen holder gains two stages instead of one."
    }
   },
   {
@@ -1288,7 +1341,7 @@
     "ex"
    ],
    "price": 20,
-   "effect": "A mysterious Berry. It is rumored to contain the power of the land.",
+   "effect": "The Ganlon Berry is an emergency Defense booster. Held, it raises the holder's Defense by one stage when its HP drops to a quarter of max HP or lower. It has no party menu or in-battle use; it only works while held.",
    "treat": "Def",
    "flavor": {
     "spicy": 0,
@@ -1311,10 +1364,12 @@
      "source": "src/rogue_baked.c @vanilla L2628-2630 (identical @origin/expansion) (Rogue_BerryToPokeblock: ITEM_GANLON_BERRY → ITEM_POKEBLOCK_DEF); data/maps/Rogue_Area_Market/scripts.pory @vanilla L76-136 (identical @origin/expansion) (the hub market blender NPCs)"
     }
    ],
-   "source": "src/berry.c @vanilla L767-783 / @origin/expansion L1139-1155 (gBerries[] entry); src/data/items.h @vanilla L2065 / @origin/expansion L7730 (gItems price ¥20); src/rogue_script.c @vanilla L680-681 (identical @origin/expansion) (BerryItemToTreatBuff case)",
+   "source": "src/berry.c @vanilla L767-783 / @origin/expansion L1139-1155 (gBerries[] entry); src/data/items.h @vanilla L2065 / @origin/expansion L7730 (gItems price ¥20); src/rogue_script.c @vanilla L680-681 (identical @origin/expansion) (BerryItemToTreatBuff case); src/data/items.h @vanilla L2062-2073 / @origin/expansion L7728-7739 (gItems entry: hold effect param 4, no bag use); src/battle_util.c @vanilla L3343-3354, L3545-3547 (held DEFENSE_UP via TRY_EAT_STAT_UP_BERRY: +1 stage at 25% max HP or less, turn end); src/battle_util.c @origin/expansion L6820-6842, L6883-6909, L7266-7269 (EX StatRaiseBerry: +1 stage, +2 with Ripen; HasEnoughHpToEatBerry: Gluttony pulls the trigger to 50%); include/config/battle.h @origin/expansion L145 (B_BERRIES_INSTANT GEN_LATEST)",
    "differences": {
-    "vanilla": "Baked at the Bakery it is a Friendship treat in Vanilla (the Def IV mapping is EX-only).",
-    "ex": "Baked at the Bakery it raises the Def IV in EX; in Vanilla the same berry is a Friendship treat."
+    "vanilla": {
+     "treat": "Friendship"
+    },
+    "ex": "Baked at the Bakery it raises the Def IV in EX; in Vanilla the same berry is a Friendship treat. In battle the held boost can also fire on switch-in and at battle start in EX, Gluttony pulls the trigger up to half health, and a Ripen holder gains two stages instead of one."
    }
   },
   {
@@ -1327,7 +1382,7 @@
     "ex"
    ],
    "price": 20,
-   "effect": "A mysterious Berry. It is rumored to contain the power of the sky.",
+   "effect": "The Salac Berry is the clutch speed spike. Held, it raises its holder's Speed by one stage the moment its HP drops to a quarter of max HP or lower, and then the berry is spent. It has no party menu or in-battle use, and in the hub it bakes into a Speed treat.",
    "treat": "Speed",
    "flavor": {
     "spicy": 0,
@@ -1350,7 +1405,10 @@
      "source": "src/rogue_baked.c @vanilla L2645-2647 (identical @origin/expansion) (Rogue_BerryToPokeblock: ITEM_SALAC_BERRY → ITEM_POKEBLOCK_SPEED); data/maps/Rogue_Area_Market/scripts.pory @vanilla L76-136 (identical @origin/expansion) (the hub market blender NPCs)"
     }
    ],
-   "source": "src/berry.c @vanilla L785-801 / @origin/expansion L1157-1173 (gBerries[] entry); src/data/items.h @vanilla L2078 / @origin/expansion L7743 (gItems price ¥20); src/rogue_script.c @vanilla L670-671 (identical @origin/expansion) (BerryItemToTreatBuff case)"
+   "source": "src/berry.c @vanilla L785-801 / @origin/expansion L1157-1173 (gBerries[] entry); src/data/items.h @vanilla L2078 / @origin/expansion L7743 (gItems price ¥20); src/rogue_script.c @vanilla L670-671 (identical @origin/expansion) (BerryItemToTreatBuff case); src/data/items.h @vanilla L2075-2086 / @origin/expansion L7741-7752 (gItems entry: hold effect SPEED_UP param 4, no bag use); src/battle_util.c @vanilla L3343-3354, L3548-3549 (TRY_EAT_STAT_UP_BERRY(STAT_SPEED): raises Speed one stage at a quarter of max HP or less, turn end); src/battle_util.c @origin/expansion L6820-6842, L6883-6909, L7532-7533, L7857-7858 (StatRaiseBerry: same Speed trigger, Gluttony pulls it to half HP, also fires on switch-in and at battle start); include/config/battle.h @origin/expansion L145 (B_BERRIES_INSTANT GEN_LATEST)",
+   "differences": {
+    "ex": "In EX the held effect can also fire on switch-in and at battle start, and Gluttony pulls the trigger up to half health; Vanilla only checks it at turn end."
+   }
   },
   {
    "id": "petaya-berry",
@@ -1362,7 +1420,7 @@
     "ex"
    ],
    "price": 20,
-   "effect": "A mysterious Berry. It is rumored to contain the power of all living things.",
+   "effect": "The Petaya Berry is an emergency Sp.Atk booster. Held, it raises the holder's Sp.Atk by one stage when its HP drops to a quarter of max HP or lower. It has no party menu or in-battle use; it only works while held.",
    "treat": "SpAtk",
    "flavor": {
     "spicy": 40,
@@ -1385,10 +1443,12 @@
      "source": "src/rogue_baked.c @vanilla L2633-2634 (identical @origin/expansion) (Rogue_BerryToPokeblock: ITEM_PETAYA_BERRY → ITEM_POKEBLOCK_SPATK); data/maps/Rogue_Area_Market/scripts.pory @vanilla L76-136 (identical @origin/expansion) (the hub market blender NPCs)"
     }
    ],
-   "source": "src/berry.c @vanilla L803-819 / @origin/expansion L1175-1191 (gBerries[] entry); src/data/items.h @vanilla L2091 / @origin/expansion L7756 (gItems price ¥20); src/rogue_script.c @vanilla L683-684 (identical @origin/expansion) (BerryItemToTreatBuff case)",
+   "source": "src/berry.c @vanilla L803-819 / @origin/expansion L1175-1191 (gBerries[] entry); src/data/items.h @vanilla L2091 / @origin/expansion L7756 (gItems price ¥20); src/rogue_script.c @vanilla L683-684 (identical @origin/expansion) (BerryItemToTreatBuff case); src/data/items.h @vanilla L2088-2099 / @origin/expansion L7754-7765 (gItems entry: hold effect param 4, no bag use); src/battle_util.c @vanilla L3343-3354, L3551-3553 (held SP_ATTACK_UP via TRY_EAT_STAT_UP_BERRY: +1 stage at 25% max HP or less, turn end); src/battle_util.c @origin/expansion L6820-6842, L6883-6909, L7274-7277 (EX StatRaiseBerry: +1 stage, +2 with Ripen; HasEnoughHpToEatBerry: Gluttony pulls the trigger to 50%); include/config/battle.h @origin/expansion L145 (B_BERRIES_INSTANT GEN_LATEST)",
    "differences": {
-    "vanilla": "Baked at the Bakery it is a Friendship treat in Vanilla (the SpAtk IV mapping is EX-only).",
-    "ex": "Baked at the Bakery it raises the SpAtk IV in EX; in Vanilla the same berry is a Friendship treat."
+    "vanilla": {
+     "treat": "Friendship"
+    },
+    "ex": "Baked at the Bakery it raises the SpAtk IV in EX; in Vanilla the same berry is a Friendship treat. In battle the held boost can also fire on switch-in and at battle start in EX, Gluttony pulls the trigger up to half health, and a Ripen holder gains two stages instead of one."
    }
   },
   {
@@ -1401,7 +1461,7 @@
     "ex"
    ],
    "price": 20,
-   "effect": "A very mystifying Berry. No telling what may happen or how it can be used.",
+   "effect": "The Apicot Berry is an emergency Sp.Def booster. Held, it raises the holder's Sp.Def by one stage when its HP drops to a quarter of max HP or lower. It has no party menu or in-battle use; it only works while held.",
    "treat": "SpDef",
    "flavor": {
     "spicy": 0,
@@ -1424,10 +1484,12 @@
      "source": "src/rogue_baked.c @vanilla L2624-2626 (identical @origin/expansion) (Rogue_BerryToPokeblock: ITEM_APICOT_BERRY → ITEM_POKEBLOCK_SPDEF); data/maps/Rogue_Area_Market/scripts.pory @vanilla L76-136 (identical @origin/expansion) (the hub market blender NPCs)"
     }
    ],
-   "source": "src/berry.c @vanilla L821-837 / @origin/expansion L1193-1209 (gBerries[] entry); src/data/items.h @vanilla L2104 / @origin/expansion L7769 (gItems price ¥20); src/rogue_script.c @vanilla L686-687 (identical @origin/expansion) (BerryItemToTreatBuff case)",
+   "source": "src/berry.c @vanilla L821-837 / @origin/expansion L1193-1209 (gBerries[] entry); src/data/items.h @vanilla L2104 / @origin/expansion L7769 (gItems price ¥20); src/rogue_script.c @vanilla L686-687 (identical @origin/expansion) (BerryItemToTreatBuff case); src/data/items.h @vanilla L2101-2112 / @origin/expansion L7767-7778 (gItems entry: hold effect param 4, no bag use); src/battle_util.c @vanilla L3343-3354, L3554-3556 (held SP_DEFENSE_UP via TRY_EAT_STAT_UP_BERRY: +1 stage at 25% max HP or less, turn end); src/battle_util.c @origin/expansion L6820-6842, L6883-6909, L7278-7281 (EX StatRaiseBerry: +1 stage, +2 with Ripen; HasEnoughHpToEatBerry: Gluttony pulls the trigger to 50%); include/config/battle.h @origin/expansion L145 (B_BERRIES_INSTANT GEN_LATEST)",
    "differences": {
-    "vanilla": "Baked at the Bakery it is a Friendship treat in Vanilla (the SpDef IV mapping is EX-only).",
-    "ex": "Baked at the Bakery it raises the SpDef IV in EX; in Vanilla the same berry is a Friendship treat."
+    "vanilla": {
+     "treat": "Friendship"
+    },
+    "ex": "Baked at the Bakery it raises the SpDef IV in EX; in Vanilla the same berry is a Friendship treat. In battle the held boost can also fire on switch-in and at battle start in EX, Gluttony pulls the trigger up to half health, and a Ripen holder gains two stages instead of one."
    }
   },
   {
@@ -1440,7 +1502,7 @@
     "ex"
    ],
    "price": 20,
-   "effect": "Said to be a legendary Berry. Holding it supposedly brings joy.",
+   "effect": "The Lansat Berry is the never-faint charm. Held, it grants its holder Focus Energy when its HP drops to a quarter of max HP or lower, so the next hit cannot knock it out. It has no party menu or in-battle use, and in the hub it bakes into a Friendship treat.",
    "treat": "Friendship",
    "flavor": {
     "spicy": 10,
@@ -1463,7 +1525,10 @@
      "source": "src/rogue_baked.c @vanilla L2666-2667 (identical @origin/expansion) (Rogue_BerryToPokeblock: ITEM_LANSAT_BERRY → ITEM_POKEBLOCK_GROUND); data/maps/Rogue_Area_Market/scripts.pory @vanilla L76-136 (identical @origin/expansion) (the hub market blender NPCs)"
     }
    ],
-   "source": "src/berry.c @vanilla L839-855 / @origin/expansion L1211-1227 (gBerries[] entry); src/data/items.h @vanilla L2117 / @origin/expansion L7782 (gItems price ¥20); src/rogue_script.c @vanilla L689-690 (identical @origin/expansion) (BerryItemToTreatBuff default case)"
+   "source": "src/berry.c @vanilla L839-855 / @origin/expansion L1211-1227 (gBerries[] entry); src/data/items.h @vanilla L2117 / @origin/expansion L7782 (gItems price ¥20); src/rogue_script.c @vanilla L689-690 (identical @origin/expansion) (BerryItemToTreatBuff default case); src/data/items.h @vanilla L2114-2125 / @origin/expansion L7780-7791 (gItems entry: hold effect CRITICAL_UP param 4, no bag use); src/battle_util.c @vanilla L3557-3565 (held CRITICAL_UP: Focus Energy at 25% max HP or less, turn end); src/battle_util.c @origin/expansion L6820-6842, L7420-7432 (EX: same trigger, Gluttony pulls it to 50%, also on switch-in); include/config/battle.h @origin/expansion L145 (B_BERRIES_INSTANT GEN_LATEST)",
+   "differences": {
+    "ex": "In EX the held effect can also fire on switch-in and at battle start, and Gluttony pulls the trigger up to half health; Vanilla only checks it at turn end."
+   }
   },
   {
    "id": "starf-berry",
@@ -1475,7 +1540,7 @@
     "ex"
    ],
    "price": 20,
-   "effect": "So strong, it was abandoned at the world's edge. Considered a mirage.",
+   "effect": "The Starf Berry is the big gamble. Held, it sharply raises one random stat by two stages when its holder drops to a quarter of max HP or lower. It has no party menu or in-battle use, and in the hub it bakes into a Friendship treat.",
    "treat": "Friendship",
    "flavor": {
     "spicy": 10,
@@ -1498,7 +1563,10 @@
      "source": "src/rogue_baked.c @vanilla L2650-2651 (identical @origin/expansion) (Rogue_BerryToPokeblock: ITEM_STARF_BERRY → ITEM_POKEBLOCK_SHINY); data/maps/Rogue_Area_Market/scripts.pory @vanilla L76-136 (identical @origin/expansion) (the hub market blender NPCs)"
     }
    ],
-   "source": "src/berry.c @vanilla L857-873 / @origin/expansion L1229-1245 (gBerries[] entry); src/data/items.h @vanilla L2130 / @origin/expansion L7795 (gItems price ¥20); src/rogue_script.c @vanilla L689-690 (identical @origin/expansion) (BerryItemToTreatBuff default case)"
+   "source": "src/berry.c @vanilla L857-873 / @origin/expansion L1229-1245 (gBerries[] entry); src/data/items.h @vanilla L2130 / @origin/expansion L7795 (gItems price ¥20); src/rogue_script.c @vanilla L689-690 (identical @origin/expansion) (BerryItemToTreatBuff default case); src/data/items.h @vanilla L2127-2138 / @origin/expansion L7793-7804 (gItems entry: hold effect RANDOM_STAT_UP param 4, no bag use); src/battle_util.c @vanilla L3566-3600 (held RANDOM_STAT_UP: +2 to a random stat below max, at 25% max HP or less, turn end); src/battle_util.c @origin/expansion L6820-6842, L6911-6960, L7294-7297 (EX RandomStatRaiseBerry: +2, +4 with Ripen, Gluttony pulls the trigger to 50%, also on switch-in); include/config/battle.h @origin/expansion L145 (B_BERRIES_INSTANT GEN_LATEST)",
+   "differences": {
+    "ex": "In EX the held effect can also fire on switch-in and at battle start, Gluttony pulls the trigger up to half health, and a Ripen holder gains four stages instead of two; Vanilla only checks it at turn end."
+   }
   },
   {
    "id": "enigma-berry",
@@ -1510,7 +1578,7 @@
     "ex"
    ],
    "price": 20,
-   "effect": "A completely enigmatic Berry. Appears to have the power of stars.",
+   "effect": "The Enigma Berry is the bag's greatest wildcard. In Vanilla it carries a hidden berry profile and behaves like that berry whether held, used from the party menu, or used mid-battle, while in EX it is a true held berry that restores a quarter of max HP the first time its holder is hit super-effectively. In both builds it bakes into a Friendship treat.",
    "treat": "Friendship",
    "flavor": {
     "spicy": 40,
@@ -1526,10 +1594,10 @@
    "stageDuration": 24,
    "firmness": "Hard",
    "interactions": [],
-   "source": "src/berry.c @vanilla L875-891 / @origin/expansion L1247-1263 (gBerries[] entry); src/data/items.h @vanilla L2143 / @origin/expansion L7808 (gItems price ¥20); src/rogue_script.c @vanilla L689-690 (identical @origin/expansion) (BerryItemToTreatBuff default case); src/data/items.h @vanilla L2140-2150 (Vanilla gItems entry: battle medicine, ItemUseInBattle_EnigmaBerry); src/item_use.c @vanilla L1397-1418 (ItemUseInBattle_EnigmaBerry: the battle effect is looked up by the hidden berry’s effect type); src/data/items.h @origin/expansion L7806-7815 (EX gItems entry: hold effect, unusable in the bag)",
+   "source": "src/berry.c @vanilla L875-891 / @origin/expansion L1247-1263 (gBerries[] entry); src/data/items.h @vanilla L2143 / @origin/expansion L7808 (gItems price ¥20); src/rogue_script.c @vanilla L689-690 (identical @origin/expansion) (BerryItemToTreatBuff default case); src/data/items.h @vanilla L2140-2150 (Vanilla gItems entry: battle medicine, ItemUseInBattle_EnigmaBerry); src/item_use.c @vanilla L1397-1418 (ItemUseInBattle_EnigmaBerry: the battle effect is looked up by the hidden berry’s effect type); src/data/items.h @origin/expansion L7806-7815 (EX gItems entry: hold effect, unusable in the bag); src/battle_util.c @vanilla L3365-3370 (Vanilla ItemBattleEffects: a held Enigma Berry uses the hidden profile's hold effect); src/battle_main.c @vanilla L808-830 (the hidden profile is loaded into gEnigmaBerries at battle start); src/item_use.c @vanilla L1353-1420 (Vanilla bag and in-battle use dispatch on the hidden effect type); src/battle_util.c @origin/expansion L6982-7000 (EX TrySetEnigmaBerry: heals 25% of max HP on a super-effective hit, Ripen doubles it)",
    "differences": {
-    "vanilla": "Firmness unknown (None), yield 1–2, all five tastes 40. In Vanilla this is also a pocket medicine: its battle effect is rolled from a random hidden berry profile.",
-    "ex": "Firmness Hard, yield 2–5, spicy 40 and dry 10. In EX this is a held berry (it restores HP when hit super-effectively) and the readable Enigma Berry is the separate E-Reader item."
+    "vanilla": "Firmness unknown (None), yield 1–2, all five tastes 40. In Vanilla this is also a pocket medicine: its battle effect is rolled from a random hidden berry profile. The hidden profile also drives the held effect: a held Enigma Berry mimics that berry's hold behavior in battle.",
+    "ex": "Firmness Hard, yield 2–5, spicy 40 and dry 10. In EX this is a held berry (it restores HP when hit super-effectively) and the readable Enigma Berry is the separate E-Reader item. A Ripen holder regains 50% of max HP instead of 25%."
    }
   },
   {
@@ -1541,7 +1609,7 @@
     "ex"
    ],
    "price": 20,
-   "effect": "It can be made into a whistle that produces an indescribable sound.",
+   "effect": "Hold one on a battler and the moment a Normal move lands, the berry is chewed up and the damage is cut in half. It works at any HP, so it's a one-time shield you choose the moment to spend. It has no party menu or in-battle use; it only works while held, and in the hub it bakes into a Friendship treat.",
    "treat": "Friendship",
    "flavor": {
     "spicy": 0,
@@ -1564,7 +1632,7 @@
      "source": "src/rogue_baked.c @vanilla L2726-2727 (identical @origin/expansion) (Rogue_BerryToPokeblock: ITEM_CHILAN_BERRY → ITEM_POKEBLOCK_NORMAL); data/maps/Rogue_Area_Market/scripts.pory @vanilla L76-136 (identical @origin/expansion) (the hub market blender NPCs)"
     }
    ],
-   "source": "src/berry.c @origin/expansion L797-813 (gBerries[] entry, EX only); src/data/items.h @origin/expansion L7483 (gItems price ¥20, EX only); src/rogue_script.c @vanilla L689-690 (identical @origin/expansion) (BerryItemToTreatBuff default case)"
+   "source": "src/berry.c @origin/expansion L797-813 (gBerries[] entry, EX only); src/data/items.h @origin/expansion L7483 (gItems price ¥20, EX only); src/data/items.h @origin/expansion L7485-7486 (gItems hold effect: RESIST_BERRY, TYPE_NORMAL param); src/battle_util.c @origin/expansion L10305-10324 (GetDefenderItemsModifier: any Normal move deals half damage, quarter with Ripen; no HP threshold, so the berry works at any HP); data/battle_scripts_1.s @origin/expansion L10062-10069 (BerryReduceDmg: the activation message, then the berry is removed); src/rogue_script.c @vanilla L689-690 (identical @origin/expansion) (BerryItemToTreatBuff default case)"
   },
   {
    "id": "occa-berry",
@@ -1575,7 +1643,7 @@
     "ex"
    ],
    "price": 20,
-   "effect": "Said to grow in the tropics once, it boasts an intensely hot spiciness.",
+   "effect": "Hold one on a battler and the moment a fire move hits super effectively, the berry is chewed up and the damage is cut in half. It works at any HP, so it's a one-time shield you choose the moment to spend. It has no party menu or in-battle use; it only works while held, and in the hub it bakes into a Friendship treat.",
    "treat": "Friendship",
    "flavor": {
     "spicy": 15,
@@ -1598,7 +1666,7 @@
      "source": "src/rogue_baked.c @vanilla L2753-2754 (identical @origin/expansion) (Rogue_BerryToPokeblock: ITEM_OCCA_BERRY → ITEM_POKEBLOCK_FIRE); data/maps/Rogue_Area_Market/scripts.pory @vanilla L76-136 (identical @origin/expansion) (the hub market blender NPCs)"
     }
    ],
-   "source": "src/berry.c @origin/expansion L815-831 (gBerries[] entry, EX only); src/data/items.h @origin/expansion L7496 (gItems price ¥20, EX only); src/rogue_script.c @vanilla L689-690 (identical @origin/expansion) (BerryItemToTreatBuff default case)"
+   "source": "src/berry.c @origin/expansion L815-831 (gBerries[] entry, EX only); src/data/items.h @origin/expansion L7496 (gItems price ¥20, EX only); src/data/items.h @origin/expansion L7498-7499 (gItems hold effect: RESIST_BERRY, TYPE_FIRE param); src/battle_util.c @origin/expansion L10305-10324 (GetDefenderItemsModifier: a fire move that hits super effectively deals half damage, quarter with Ripen; no HP threshold, so the berry works at any HP); data/battle_scripts_1.s @origin/expansion L10062-10069 (BerryReduceDmg: the activation message, then the berry is removed); src/rogue_script.c @vanilla L689-690 (identical @origin/expansion) (BerryItemToTreatBuff default case)"
   },
   {
    "id": "passho-berry",
@@ -1609,7 +1677,7 @@
     "ex"
    ],
    "price": 20,
-   "effect": "Its flesh is dotted with many tiny bubbles that keep it afloat in water.",
+   "effect": "Hold one on a battler and the moment a water move hits super effectively, the berry is chewed up and the damage is cut in half. It works at any HP, so it's a one-time shield you choose the moment to spend. It has no party menu or in-battle use; it only works while held, and in the hub it bakes into a Friendship treat.",
    "treat": "Friendship",
    "flavor": {
     "spicy": 0,
@@ -1632,7 +1700,7 @@
      "source": "src/rogue_baked.c @vanilla L2756-2757 (identical @origin/expansion) (Rogue_BerryToPokeblock: ITEM_PASSHO_BERRY → ITEM_POKEBLOCK_WATER); data/maps/Rogue_Area_Market/scripts.pory @vanilla L76-136 (identical @origin/expansion) (the hub market blender NPCs)"
     }
    ],
-   "source": "src/berry.c @origin/expansion L833-849 (gBerries[] entry, EX only); src/data/items.h @origin/expansion L7509 (gItems price ¥20, EX only); src/rogue_script.c @vanilla L689-690 (identical @origin/expansion) (BerryItemToTreatBuff default case)"
+   "source": "src/berry.c @origin/expansion L833-849 (gBerries[] entry, EX only); src/data/items.h @origin/expansion L7509 (gItems price ¥20, EX only); src/data/items.h @origin/expansion L7511-7512 (gItems hold effect: RESIST_BERRY, TYPE_WATER param); src/battle_util.c @origin/expansion L10305-10324 (GetDefenderItemsModifier: a water move that hits super effectively deals half damage, quarter with Ripen; no HP threshold, so the berry works at any HP); data/battle_scripts_1.s @origin/expansion L10062-10069 (BerryReduceDmg: the activation message, then the berry is removed); src/rogue_script.c @vanilla L689-690 (identical @origin/expansion) (BerryItemToTreatBuff default case)"
   },
   {
    "id": "wacan-berry",
@@ -1643,7 +1711,7 @@
     "ex"
    ],
    "price": 20,
-   "effect": "Energy drawn from lightning strikes makes this Berry grow big and rich.",
+   "effect": "Hold one on a battler and the moment an electric move hits super effectively, the berry is chewed up and the damage is cut in half. It works at any HP, so it's a one-time shield you choose the moment to spend. It has no party menu or in-battle use; it only works while held, and in the hub it bakes into a Friendship treat.",
    "treat": "Friendship",
    "flavor": {
     "spicy": 0,
@@ -1666,7 +1734,7 @@
      "source": "src/rogue_baked.c @vanilla L2762-2763 (identical @origin/expansion) (Rogue_BerryToPokeblock: ITEM_WACAN_BERRY → ITEM_POKEBLOCK_ELECTRIC); data/maps/Rogue_Area_Market/scripts.pory @vanilla L76-136 (identical @origin/expansion) (the hub market blender NPCs)"
     }
    ],
-   "source": "src/berry.c @origin/expansion L851-867 (gBerries[] entry, EX only); src/data/items.h @origin/expansion L7522 (gItems price ¥20, EX only); src/rogue_script.c @vanilla L689-690 (identical @origin/expansion) (BerryItemToTreatBuff default case)"
+   "source": "src/berry.c @origin/expansion L851-867 (gBerries[] entry, EX only); src/data/items.h @origin/expansion L7522 (gItems price ¥20, EX only); src/data/items.h @origin/expansion L7524-7525 (gItems hold effect: RESIST_BERRY, TYPE_ELECTRIC param); src/battle_util.c @origin/expansion L10305-10324 (GetDefenderItemsModifier: an electric move that hits super effectively deals half damage, quarter with Ripen; no HP threshold, so the berry works at any HP); data/battle_scripts_1.s @origin/expansion L10062-10069 (BerryReduceDmg: the activation message, then the berry is removed); src/rogue_script.c @vanilla L689-690 (identical @origin/expansion) (BerryItemToTreatBuff default case)"
   },
   {
    "id": "rindo-berry",
@@ -1677,7 +1745,7 @@
     "ex"
    ],
    "price": 20,
-   "effect": "This berry has a vegetable-like flavor, but is rich in health-promoting fiber.",
+   "effect": "Hold one on a battler and the moment a grass move hits super effectively, the berry is chewed up and the damage is cut in half. It works at any HP, so it's a one-time shield you choose the moment to spend. It has no party menu or in-battle use; it only works while held, and in the hub it bakes into a Friendship treat.",
    "treat": "Friendship",
    "flavor": {
     "spicy": 10,
@@ -1700,7 +1768,7 @@
      "source": "src/rogue_baked.c @vanilla L2759-2760 (identical @origin/expansion) (Rogue_BerryToPokeblock: ITEM_RINDO_BERRY → ITEM_POKEBLOCK_GRASS); data/maps/Rogue_Area_Market/scripts.pory @vanilla L76-136 (identical @origin/expansion) (the hub market blender NPCs)"
     }
    ],
-   "source": "src/berry.c @origin/expansion L869-885 (gBerries[] entry, EX only); src/data/items.h @origin/expansion L7535 (gItems price ¥20, EX only); src/rogue_script.c @vanilla L689-690 (identical @origin/expansion) (BerryItemToTreatBuff default case)"
+   "source": "src/berry.c @origin/expansion L869-885 (gBerries[] entry, EX only); src/data/items.h @origin/expansion L7535 (gItems price ¥20, EX only); src/data/items.h @origin/expansion L7537-7538 (gItems hold effect: RESIST_BERRY, TYPE_GRASS param); src/battle_util.c @origin/expansion L10305-10324 (GetDefenderItemsModifier: a grass move that hits super effectively deals half damage, quarter with Ripen; no HP threshold, so the berry works at any HP); data/battle_scripts_1.s @origin/expansion L10062-10069 (BerryReduceDmg: the activation message, then the berry is removed); src/rogue_script.c @vanilla L689-690 (identical @origin/expansion) (BerryItemToTreatBuff default case)"
   },
   {
    "id": "yache-berry",
@@ -1711,7 +1779,7 @@
     "ex"
    ],
    "price": 20,
-   "effect": "This Berry has a refreshing dry and sour flavor. Tastes better chilled.",
+   "effect": "Hold one on a battler and the moment an ice move hits super effectively, the berry is chewed up and the damage is cut in half. It works at any HP, so it's a one-time shield you choose the moment to spend. It has no party menu or in-battle use; it only works while held, and in the hub it bakes into a Friendship treat.",
    "treat": "Friendship",
    "flavor": {
     "spicy": 0,
@@ -1734,7 +1802,7 @@
      "source": "src/rogue_baked.c @vanilla L2768-2769 (identical @origin/expansion) (Rogue_BerryToPokeblock: ITEM_YACHE_BERRY → ITEM_POKEBLOCK_ICE); data/maps/Rogue_Area_Market/scripts.pory @vanilla L76-136 (identical @origin/expansion) (the hub market blender NPCs)"
     }
    ],
-   "source": "src/berry.c @origin/expansion L887-903 (gBerries[] entry, EX only); src/data/items.h @origin/expansion L7548 (gItems price ¥20, EX only); src/rogue_script.c @vanilla L689-690 (identical @origin/expansion) (BerryItemToTreatBuff default case)"
+   "source": "src/berry.c @origin/expansion L887-903 (gBerries[] entry, EX only); src/data/items.h @origin/expansion L7548 (gItems price ¥20, EX only); src/data/items.h @origin/expansion L7550-7551 (gItems hold effect: RESIST_BERRY, TYPE_ICE param); src/battle_util.c @origin/expansion L10305-10324 (GetDefenderItemsModifier: an ice move that hits super effectively deals half damage, quarter with Ripen; no HP threshold, so the berry works at any HP); data/battle_scripts_1.s @origin/expansion L10062-10069 (BerryReduceDmg: the activation message, then the berry is removed); src/rogue_script.c @vanilla L689-690 (identical @origin/expansion) (BerryItemToTreatBuff default case)"
   },
   {
    "id": "chople-berry",
@@ -1745,7 +1813,7 @@
     "ex"
    ],
    "price": 20,
-   "effect": "Contains a substance that generates heat. Can even fire up a chilly heart.",
+   "effect": "Hold one on a battler and the moment a fighting move hits super effectively, the berry is chewed up and the damage is cut in half. It works at any HP, so it's a one-time shield you choose the moment to spend. It has no party menu or in-battle use; it only works while held, and in the hub it bakes into a Friendship treat.",
    "treat": "Friendship",
    "flavor": {
     "spicy": 15,
@@ -1768,7 +1836,7 @@
      "source": "src/rogue_baked.c @vanilla L2729-2730 (identical @origin/expansion) (Rogue_BerryToPokeblock: ITEM_CHOPLE_BERRY → ITEM_POKEBLOCK_FIGHTING); data/maps/Rogue_Area_Market/scripts.pory @vanilla L76-136 (identical @origin/expansion) (the hub market blender NPCs)"
     }
    ],
-   "source": "src/berry.c @origin/expansion L905-921 (gBerries[] entry, EX only); src/data/items.h @origin/expansion L7561 (gItems price ¥20, EX only); src/rogue_script.c @vanilla L689-690 (identical @origin/expansion) (BerryItemToTreatBuff default case)"
+   "source": "src/berry.c @origin/expansion L905-921 (gBerries[] entry, EX only); src/data/items.h @origin/expansion L7561 (gItems price ¥20, EX only); src/data/items.h @origin/expansion L7563-7564 (gItems hold effect: RESIST_BERRY, TYPE_FIGHTING param); src/battle_util.c @origin/expansion L10305-10324 (GetDefenderItemsModifier: a fighting move that hits super effectively deals half damage, quarter with Ripen; no HP threshold, so the berry works at any HP); data/battle_scripts_1.s @origin/expansion L10062-10069 (BerryReduceDmg: the activation message, then the berry is removed); src/rogue_script.c @vanilla L689-690 (identical @origin/expansion) (BerryItemToTreatBuff default case)"
   },
   {
    "id": "kebia-berry",
@@ -1779,7 +1847,7 @@
     "ex"
    ],
    "price": 20,
-   "effect": "Brilliant green on the outside, inside it is packed with black-colored flesh.",
+   "effect": "Hold one on a battler and the moment a poison move hits super effectively, the berry is chewed up and the damage is cut in half. It works at any HP, so it's a one-time shield you choose the moment to spend. It has no party menu or in-battle use; it only works while held, and in the hub it bakes into a Friendship treat.",
    "treat": "Friendship",
    "flavor": {
     "spicy": 0,
@@ -1802,7 +1870,7 @@
      "source": "src/rogue_baked.c @vanilla L2735-2736 (identical @origin/expansion) (Rogue_BerryToPokeblock: ITEM_KEBIA_BERRY → ITEM_POKEBLOCK_POISON); data/maps/Rogue_Area_Market/scripts.pory @vanilla L76-136 (identical @origin/expansion) (the hub market blender NPCs)"
     }
    ],
-   "source": "src/berry.c @origin/expansion L923-939 (gBerries[] entry, EX only); src/data/items.h @origin/expansion L7574 (gItems price ¥20, EX only); src/rogue_script.c @vanilla L689-690 (identical @origin/expansion) (BerryItemToTreatBuff default case)"
+   "source": "src/berry.c @origin/expansion L923-939 (gBerries[] entry, EX only); src/data/items.h @origin/expansion L7574 (gItems price ¥20, EX only); src/data/items.h @origin/expansion L7576-7577 (gItems hold effect: RESIST_BERRY, TYPE_POISON param); src/battle_util.c @origin/expansion L10305-10324 (GetDefenderItemsModifier: a poison move that hits super effectively deals half damage, quarter with Ripen; no HP threshold, so the berry works at any HP); data/battle_scripts_1.s @origin/expansion L10062-10069 (BerryReduceDmg: the activation message, then the berry is removed); src/rogue_script.c @vanilla L689-690 (identical @origin/expansion) (BerryItemToTreatBuff default case)"
   },
   {
    "id": "shuca-berry",
@@ -1813,7 +1881,7 @@
     "ex"
    ],
    "price": 20,
-   "effect": "The sweet pulp has just the hint of a a hard-edged and fragrant bite to it.",
+   "effect": "Hold one on a battler and the moment a ground move hits super effectively, the berry is chewed up and the damage is cut in half. It works at any HP, so it's a one-time shield you choose the moment to spend. It has no party menu or in-battle use; it only works while held, and in the hub it bakes into a Friendship treat.",
    "treat": "Friendship",
    "flavor": {
     "spicy": 10,
@@ -1836,7 +1904,7 @@
      "source": "src/rogue_baked.c @vanilla L2738-2739 (identical @origin/expansion) (Rogue_BerryToPokeblock: ITEM_SHUCA_BERRY → ITEM_POKEBLOCK_GROUND); data/maps/Rogue_Area_Market/scripts.pory @vanilla L76-136 (identical @origin/expansion) (the hub market blender NPCs)"
     }
    ],
-   "source": "src/berry.c @origin/expansion L941-957 (gBerries[] entry, EX only); src/data/items.h @origin/expansion L7587 (gItems price ¥20, EX only); src/rogue_script.c @vanilla L689-690 (identical @origin/expansion) (BerryItemToTreatBuff default case)"
+   "source": "src/berry.c @origin/expansion L941-957 (gBerries[] entry, EX only); src/data/items.h @origin/expansion L7587 (gItems price ¥20, EX only); src/data/items.h @origin/expansion L7589-7590 (gItems hold effect: RESIST_BERRY, TYPE_GROUND param); src/battle_util.c @origin/expansion L10305-10324 (GetDefenderItemsModifier: a ground move that hits super effectively deals half damage, quarter with Ripen; no HP threshold, so the berry works at any HP); data/battle_scripts_1.s @origin/expansion L10062-10069 (BerryReduceDmg: the activation message, then the berry is removed); src/rogue_script.c @vanilla L689-690 (identical @origin/expansion) (BerryItemToTreatBuff default case)"
   },
   {
    "id": "coba-berry",
@@ -1847,7 +1915,7 @@
     "ex"
    ],
    "price": 20,
-   "effect": "This Berry is said to be a cross of two Berries blown in from far away.",
+   "effect": "Hold one on a battler and the moment a flying move hits super effectively, the berry is chewed up and the damage is cut in half. It works at any HP, so it's a one-time shield you choose the moment to spend. It has no party menu or in-battle use; it only works while held, and in the hub it bakes into a Friendship treat.",
    "treat": "Friendship",
    "flavor": {
     "spicy": 0,
@@ -1870,7 +1938,7 @@
      "source": "src/rogue_baked.c @vanilla L2732-2733 (identical @origin/expansion) (Rogue_BerryToPokeblock: ITEM_COBA_BERRY → ITEM_POKEBLOCK_FLYING); data/maps/Rogue_Area_Market/scripts.pory @vanilla L76-136 (identical @origin/expansion) (the hub market blender NPCs)"
     }
    ],
-   "source": "src/berry.c @origin/expansion L959-975 (gBerries[] entry, EX only); src/data/items.h @origin/expansion L7600 (gItems price ¥20, EX only); src/rogue_script.c @vanilla L689-690 (identical @origin/expansion) (BerryItemToTreatBuff default case)"
+   "source": "src/berry.c @origin/expansion L959-975 (gBerries[] entry, EX only); src/data/items.h @origin/expansion L7600 (gItems price ¥20, EX only); src/data/items.h @origin/expansion L7602-7603 (gItems hold effect: RESIST_BERRY, TYPE_FLYING param); src/battle_util.c @origin/expansion L10305-10324 (GetDefenderItemsModifier: a flying move that hits super effectively deals half damage, quarter with Ripen; no HP threshold, so the berry works at any HP); data/battle_scripts_1.s @origin/expansion L10062-10069 (BerryReduceDmg: the activation message, then the berry is removed); src/rogue_script.c @vanilla L689-690 (identical @origin/expansion) (BerryItemToTreatBuff default case)"
   },
   {
    "id": "payapa-berry",
@@ -1881,7 +1949,7 @@
     "ex"
    ],
    "price": 20,
-   "effect": "Said to sense human emotions, it swells roundly when a person approaches.",
+   "effect": "Hold one on a battler and the moment a psychic move hits super effectively, the berry is chewed up and the damage is cut in half. It works at any HP, so it's a one-time shield you choose the moment to spend. It has no party menu or in-battle use; it only works while held, and in the hub it bakes into a Friendship treat.",
    "treat": "Friendship",
    "flavor": {
     "spicy": 0,
@@ -1904,7 +1972,7 @@
      "source": "src/rogue_baked.c @vanilla L2765-2766 (identical @origin/expansion) (Rogue_BerryToPokeblock: ITEM_PAYAPA_BERRY → ITEM_POKEBLOCK_PSYCHIC); data/maps/Rogue_Area_Market/scripts.pory @vanilla L76-136 (identical @origin/expansion) (the hub market blender NPCs)"
     }
    ],
-   "source": "src/berry.c @origin/expansion L977-993 (gBerries[] entry, EX only); src/data/items.h @origin/expansion L7613 (gItems price ¥20, EX only); src/rogue_script.c @vanilla L689-690 (identical @origin/expansion) (BerryItemToTreatBuff default case)"
+   "source": "src/berry.c @origin/expansion L977-993 (gBerries[] entry, EX only); src/data/items.h @origin/expansion L7613 (gItems price ¥20, EX only); src/data/items.h @origin/expansion L7615-7616 (gItems hold effect: RESIST_BERRY, TYPE_PSYCHIC param); src/battle_util.c @origin/expansion L10305-10324 (GetDefenderItemsModifier: a psychic move that hits super effectively deals half damage, quarter with Ripen; no HP threshold, so the berry works at any HP); data/battle_scripts_1.s @origin/expansion L10062-10069 (BerryReduceDmg: the activation message, then the berry is removed); src/rogue_script.c @vanilla L689-690 (identical @origin/expansion) (BerryItemToTreatBuff default case)"
   },
   {
    "id": "tanga-berry",
@@ -1915,7 +1983,7 @@
     "ex"
    ],
    "price": 20,
-   "effect": "It grows a flower at the tip that lures Bug Pokémon with its stringy petals.",
+   "effect": "Hold one on a battler and the moment a bug move hits super effectively, the berry is chewed up and the damage is cut in half. It works at any HP, so it's a one-time shield you choose the moment to spend. It has no party menu or in-battle use; it only works while held, and in the hub it bakes into a Friendship treat.",
    "treat": "Friendship",
    "flavor": {
     "spicy": 20,
@@ -1938,7 +2006,7 @@
      "source": "src/rogue_baked.c @vanilla L2744-2745 (identical @origin/expansion) (Rogue_BerryToPokeblock: ITEM_TANGA_BERRY → ITEM_POKEBLOCK_BUG); data/maps/Rogue_Area_Market/scripts.pory @vanilla L76-136 (identical @origin/expansion) (the hub market blender NPCs)"
     }
    ],
-   "source": "src/berry.c @origin/expansion L995-1011 (gBerries[] entry, EX only); src/data/items.h @origin/expansion L7626 (gItems price ¥20, EX only); src/rogue_script.c @vanilla L689-690 (identical @origin/expansion) (BerryItemToTreatBuff default case)"
+   "source": "src/berry.c @origin/expansion L995-1011 (gBerries[] entry, EX only); src/data/items.h @origin/expansion L7626 (gItems price ¥20, EX only); src/data/items.h @origin/expansion L7628-7629 (gItems hold effect: RESIST_BERRY, TYPE_BUG param); src/battle_util.c @origin/expansion L10305-10324 (GetDefenderItemsModifier: a bug move that hits super effectively deals half damage, quarter with Ripen; no HP threshold, so the berry works at any HP); data/battle_scripts_1.s @origin/expansion L10062-10069 (BerryReduceDmg: the activation message, then the berry is removed); src/rogue_script.c @vanilla L689-690 (identical @origin/expansion) (BerryItemToTreatBuff default case)"
   },
   {
    "id": "charti-berry",
@@ -1949,7 +2017,7 @@
     "ex"
    ],
    "price": 20,
-   "effect": "Often used for pickles because of its dry flavor. Sometimes eaten raw.",
+   "effect": "Hold one on a battler and the moment a rock move hits super effectively, the berry is chewed up and the damage is cut in half. It works at any HP, so it's a one-time shield you choose the moment to spend. It has no party menu or in-battle use; it only works while held, and in the hub it bakes into a Friendship treat.",
    "treat": "Friendship",
    "flavor": {
     "spicy": 10,
@@ -1972,7 +2040,7 @@
      "source": "src/rogue_baked.c @vanilla L2741-2742 (identical @origin/expansion) (Rogue_BerryToPokeblock: ITEM_CHARTI_BERRY → ITEM_POKEBLOCK_ROCK); data/maps/Rogue_Area_Market/scripts.pory @vanilla L76-136 (identical @origin/expansion) (the hub market blender NPCs)"
     }
    ],
-   "source": "src/berry.c @origin/expansion L1013-1029 (gBerries[] entry, EX only); src/data/items.h @origin/expansion L7639 (gItems price ¥20, EX only); src/rogue_script.c @vanilla L689-690 (identical @origin/expansion) (BerryItemToTreatBuff default case)"
+   "source": "src/berry.c @origin/expansion L1013-1029 (gBerries[] entry, EX only); src/data/items.h @origin/expansion L7639 (gItems price ¥20, EX only); src/data/items.h @origin/expansion L7641-7642 (gItems hold effect: RESIST_BERRY, TYPE_ROCK param); src/battle_util.c @origin/expansion L10305-10324 (GetDefenderItemsModifier: a rock move that hits super effectively deals half damage, quarter with Ripen; no HP threshold, so the berry works at any HP); data/battle_scripts_1.s @origin/expansion L10062-10069 (BerryReduceDmg: the activation message, then the berry is removed); src/rogue_script.c @vanilla L689-690 (identical @origin/expansion) (BerryItemToTreatBuff default case)"
   },
   {
    "id": "kasib-berry",
@@ -1983,7 +2051,7 @@
     "ex"
    ],
    "price": 20,
-   "effect": "Old superstitions say it has an odd power. A popular good-luck charm.",
+   "effect": "Hold one on a battler and the moment a ghost move hits super effectively, the berry is chewed up and the damage is cut in half. It works at any HP, so it's a one-time shield you choose the moment to spend. It has no party menu or in-battle use; it only works while held, and in the hub it bakes into a Friendship treat.",
    "treat": "Friendship",
    "flavor": {
     "spicy": 0,
@@ -2006,7 +2074,7 @@
      "source": "src/rogue_baked.c @vanilla L2747-2748 (identical @origin/expansion) (Rogue_BerryToPokeblock: ITEM_KASIB_BERRY → ITEM_POKEBLOCK_GHOST); data/maps/Rogue_Area_Market/scripts.pory @vanilla L76-136 (identical @origin/expansion) (the hub market blender NPCs)"
     }
    ],
-   "source": "src/berry.c @origin/expansion L1031-1047 (gBerries[] entry, EX only); src/data/items.h @origin/expansion L7652 (gItems price ¥20, EX only); src/rogue_script.c @vanilla L689-690 (identical @origin/expansion) (BerryItemToTreatBuff default case)"
+   "source": "src/berry.c @origin/expansion L1031-1047 (gBerries[] entry, EX only); src/data/items.h @origin/expansion L7652 (gItems price ¥20, EX only); src/data/items.h @origin/expansion L7654-7655 (gItems hold effect: RESIST_BERRY, TYPE_GHOST param); src/battle_util.c @origin/expansion L10305-10324 (GetDefenderItemsModifier: a ghost move that hits super effectively deals half damage, quarter with Ripen; no HP threshold, so the berry works at any HP); data/battle_scripts_1.s @origin/expansion L10062-10069 (BerryReduceDmg: the activation message, then the berry is removed); src/rogue_script.c @vanilla L689-690 (identical @origin/expansion) (BerryItemToTreatBuff default case)"
   },
   {
    "id": "haban-berry",
@@ -2017,7 +2085,7 @@
     "ex"
    ],
    "price": 20,
-   "effect": "Less bitter if enough of this Berry is boiled down. Makes a good jam.",
+   "effect": "Hold one on a battler and the moment a dragon move hits super effectively, the berry is chewed up and the damage is cut in half. It works at any HP, so it's a one-time shield you choose the moment to spend. It has no party menu or in-battle use; it only works while held, and in the hub it bakes into a Friendship treat.",
    "treat": "Friendship",
    "flavor": {
     "spicy": 0,
@@ -2040,7 +2108,7 @@
      "source": "src/rogue_baked.c @vanilla L2771-2772 (identical @origin/expansion) (Rogue_BerryToPokeblock: ITEM_HABAN_BERRY → ITEM_POKEBLOCK_DRAGON); data/maps/Rogue_Area_Market/scripts.pory @vanilla L76-136 (identical @origin/expansion) (the hub market blender NPCs)"
     }
    ],
-   "source": "src/berry.c @origin/expansion L1049-1065 (gBerries[] entry, EX only); src/data/items.h @origin/expansion L7665 (gItems price ¥20, EX only); src/rogue_script.c @vanilla L689-690 (identical @origin/expansion) (BerryItemToTreatBuff default case)"
+   "source": "src/berry.c @origin/expansion L1049-1065 (gBerries[] entry, EX only); src/data/items.h @origin/expansion L7665 (gItems price ¥20, EX only); src/data/items.h @origin/expansion L7667-7668 (gItems hold effect: RESIST_BERRY, TYPE_DRAGON param); src/battle_util.c @origin/expansion L10305-10324 (GetDefenderItemsModifier: a dragon move that hits super effectively deals half damage, quarter with Ripen; no HP threshold, so the berry works at any HP); data/battle_scripts_1.s @origin/expansion L10062-10069 (BerryReduceDmg: the activation message, then the berry is removed); src/rogue_script.c @vanilla L689-690 (identical @origin/expansion) (BerryItemToTreatBuff default case)"
   },
   {
    "id": "colbur-berry",
@@ -2051,7 +2119,7 @@
     "ex"
    ],
    "price": 20,
-   "effect": "Tiny hooks on the surface latch onto Pokémon to reach far-off places.",
+   "effect": "Hold one on a battler and the moment a dark move hits super effectively, the berry is chewed up and the damage is cut in half. It works at any HP, so it's a one-time shield you choose the moment to spend. It has no party menu or in-battle use; it only works while held, and in the hub it bakes into a Friendship treat.",
    "treat": "Friendship",
    "flavor": {
     "spicy": 0,
@@ -2074,7 +2142,7 @@
      "source": "src/rogue_baked.c @vanilla L2774-2775 (identical @origin/expansion) (Rogue_BerryToPokeblock: ITEM_COLBUR_BERRY → ITEM_POKEBLOCK_DARK); data/maps/Rogue_Area_Market/scripts.pory @vanilla L76-136 (identical @origin/expansion) (the hub market blender NPCs)"
     }
    ],
-   "source": "src/berry.c @origin/expansion L1067-1083 (gBerries[] entry, EX only); src/data/items.h @origin/expansion L7678 (gItems price ¥20, EX only); src/rogue_script.c @vanilla L689-690 (identical @origin/expansion) (BerryItemToTreatBuff default case)"
+   "source": "src/berry.c @origin/expansion L1067-1083 (gBerries[] entry, EX only); src/data/items.h @origin/expansion L7678 (gItems price ¥20, EX only); src/data/items.h @origin/expansion L7680-7681 (gItems hold effect: RESIST_BERRY, TYPE_DARK param); src/battle_util.c @origin/expansion L10305-10324 (GetDefenderItemsModifier: a dark move that hits super effectively deals half damage, quarter with Ripen; no HP threshold, so the berry works at any HP); data/battle_scripts_1.s @origin/expansion L10062-10069 (BerryReduceDmg: the activation message, then the berry is removed); src/rogue_script.c @vanilla L689-690 (identical @origin/expansion) (BerryItemToTreatBuff default case)"
   },
   {
    "id": "babiri-berry",
@@ -2085,7 +2153,7 @@
     "ex"
    ],
    "price": 20,
-   "effect": "Very tough with a strong flavor. It was used to make medicine in the past.",
+   "effect": "Hold one on a battler and the moment a steel move hits super effectively, the berry is chewed up and the damage is cut in half. It works at any HP, so it's a one-time shield you choose the moment to spend. It has no party menu or in-battle use; it only works while held, and in the hub it bakes into a Friendship treat.",
    "treat": "Friendship",
    "flavor": {
     "spicy": 25,
@@ -2108,7 +2176,7 @@
      "source": "src/rogue_baked.c @vanilla L2750-2751 (identical @origin/expansion) (Rogue_BerryToPokeblock: ITEM_BABIRI_BERRY → ITEM_POKEBLOCK_STEEL); data/maps/Rogue_Area_Market/scripts.pory @vanilla L76-136 (identical @origin/expansion) (the hub market blender NPCs)"
     }
    ],
-   "source": "src/berry.c @origin/expansion L1085-1101 (gBerries[] entry, EX only); src/data/items.h @origin/expansion L7691 (gItems price ¥20, EX only); src/rogue_script.c @vanilla L689-690 (identical @origin/expansion) (BerryItemToTreatBuff default case)"
+   "source": "src/berry.c @origin/expansion L1085-1101 (gBerries[] entry, EX only); src/data/items.h @origin/expansion L7691 (gItems price ¥20, EX only); src/data/items.h @origin/expansion L7693-7694 (gItems hold effect: RESIST_BERRY, TYPE_STEEL param); src/battle_util.c @origin/expansion L10305-10324 (GetDefenderItemsModifier: a steel move that hits super effectively deals half damage, quarter with Ripen; no HP threshold, so the berry works at any HP); data/battle_scripts_1.s @origin/expansion L10062-10069 (BerryReduceDmg: the activation message, then the berry is removed); src/rogue_script.c @vanilla L689-690 (identical @origin/expansion) (BerryItemToTreatBuff default case)"
   },
   {
    "id": "roseli-berry",
@@ -2119,7 +2187,7 @@
     "ex"
    ],
    "price": 20,
-   "effect": "In nature, they grow in wide rings for reasons that are still unknown.",
+   "effect": "Hold one on a battler and the moment a fairy move hits super effectively, the berry is chewed up and the damage is cut in half. It works at any HP, so it's a one-time shield you choose the moment to spend. It has no party menu or in-battle use; it only works while held, and in the hub it bakes into a Friendship treat.",
    "treat": "Friendship",
    "flavor": {
     "spicy": 0,
@@ -2142,7 +2210,7 @@
      "source": "src/rogue_baked.c @vanilla L2777-2778 (identical @origin/expansion) (Rogue_BerryToPokeblock: ITEM_ROSELI_BERRY → ITEM_POKEBLOCK_FAIRY); data/maps/Rogue_Area_Market/scripts.pory @vanilla L76-136 (identical @origin/expansion) (the hub market blender NPCs)"
     }
    ],
-   "source": "src/berry.c @origin/expansion L1103-1119 (gBerries[] entry, EX only); src/data/items.h @origin/expansion L7704 (gItems price ¥20, EX only); src/rogue_script.c @vanilla L689-690 (identical @origin/expansion) (BerryItemToTreatBuff default case)"
+   "source": "src/berry.c @origin/expansion L1103-1119 (gBerries[] entry, EX only); src/data/items.h @origin/expansion L7704 (gItems price ¥20, EX only); src/data/items.h @origin/expansion L7706-7707 (gItems hold effect: RESIST_BERRY, TYPE_FAIRY param); src/battle_util.c @origin/expansion L10305-10324 (GetDefenderItemsModifier: a fairy move that hits super effectively deals half damage, quarter with Ripen; no HP threshold, so the berry works at any HP); data/battle_scripts_1.s @origin/expansion L10062-10069 (BerryReduceDmg: the activation message, then the berry is removed); src/rogue_script.c @vanilla L689-690 (identical @origin/expansion) (BerryItemToTreatBuff default case)"
   },
   {
    "id": "micle-berry",
@@ -2153,7 +2221,7 @@
     "ex"
    ],
    "price": 20,
-   "effect": "It makes other food eaten at the same time taste sweet.",
+   "effect": "The Micle Berry is the last-ditch accuracy saver. Held, it makes the holder's next attack 20% more accurate when its HP drops to a quarter of max HP or lower (half health with Gluttony), so a fussy move finally lands. It has no party menu or in-battle use; it only works while held, and in the hub it bakes into a Friendship treat.",
    "treat": "Friendship",
    "flavor": {
     "spicy": 0,
@@ -2176,7 +2244,7 @@
      "source": "src/rogue_baked.c @vanilla L2710-2711 (identical @origin/expansion) (Rogue_BerryToPokeblock: ITEM_MICLE_BERRY → ITEM_POKEBLOCK_HP); data/maps/Rogue_Area_Market/scripts.pory @vanilla L76-136 (identical @origin/expansion) (the hub market blender NPCs)"
     }
    ],
-   "source": "src/berry.c @origin/expansion L1265-1281 (gBerries[] entry, EX only); src/data/items.h @origin/expansion L7820 (gItems price ¥20, EX only); src/rogue_script.c @vanilla L689-690 (identical @origin/expansion) (BerryItemToTreatBuff default case)"
+   "source": "src/berry.c @origin/expansion L1265-1281 (gBerries[] entry, EX only); src/data/items.h @origin/expansion L7820 (gItems price ¥20, EX only); src/data/items.h @origin/expansion L7822-7823 (gItems hold effect: MICLE_BERRY, param 4); src/battle_util.c @origin/expansion L6820-6842, L6962-6980 (HasEnoughHpToEatBerry: a quarter of max HP, half with Gluttony; TrySetMicleBerry: checked at the end of the move and the end of the turn, sets the next-attack accuracy flag); src/battle_script_commands.c @origin/expansion L1798-1805 (GetTotalAccuracy: the holder's next attack is 20% more accurate, 40% with Ripen); src/rogue_script.c @vanilla L689-690 (identical @origin/expansion) (BerryItemToTreatBuff default case)"
   },
   {
    "id": "custap-berry",
@@ -2187,7 +2255,7 @@
     "ex"
    ],
    "price": 20,
-   "effect": "The flesh underneath the Custap Berry's skin is sweet and creamy soft.",
+   "effect": "The Custap Berry is the pinch-speed switch. Held, it kicks in when its HP drops to a quarter of max HP or lower (half health with Gluttony), letting the holder move first, just once, on any turn where the two moves tie on priority. It has no party menu or in-battle use; it only works while held, and in the hub it bakes into a Friendship treat.",
    "treat": "Friendship",
    "flavor": {
     "spicy": 0,
@@ -2210,7 +2278,7 @@
      "source": "src/rogue_baked.c @vanilla L2713-2714 (identical @origin/expansion) (Rogue_BerryToPokeblock: ITEM_CUSTAP_BERRY → ITEM_POKEBLOCK_SPEED); data/maps/Rogue_Area_Market/scripts.pory @vanilla L76-136 (identical @origin/expansion) (the hub market blender NPCs)"
     }
    ],
-   "source": "src/berry.c @origin/expansion L1283-1299 (gBerries[] entry, EX only); src/data/items.h @origin/expansion L7833 (gItems price ¥20, EX only); src/rogue_script.c @vanilla L689-690 (identical @origin/expansion) (BerryItemToTreatBuff default case)"
+   "source": "src/berry.c @origin/expansion L1283-1299 (gBerries[] entry, EX only); src/data/items.h @origin/expansion L7833 (gItems price ¥20, EX only); src/data/items.h @origin/expansion L7835-7836 (gItems hold effect: CUSTAP_BERRY, param 4); src/battle_main.c @origin/expansion L5302-5330, L5332-5372 (Custap: at a quarter of max HP or lower, half with Gluttony, the turn-order flag is set and the berry is consumed); src/battle_main.c @origin/expansion L4931-4934 (turn order: with tied move priorities, the Custap holder strikes first); data/battle_scripts_1.s @origin/expansion L10556-10562 (CustapBerryActivation: \"can act faster, thanks to ...\" and the berry is removed); src/rogue_script.c @vanilla L689-690 (identical @origin/expansion) (BerryItemToTreatBuff default case)"
   },
   {
    "id": "jaboca-berry",
@@ -2221,7 +2289,7 @@
     "ex"
    ],
    "price": 20,
-   "effect": "The drupelets that make up this berry pop rythmically if handled roughly.",
+   "effect": "The Jaboca Berry hits back at physical attacks. Held, whenever a physical move hits it for damage, it bites back: the attacker loses an eighth of its own max HP, doubled by Ripen. It has no party menu or in-battle use; it only works while held, and in the hub it bakes into a Friendship treat.",
    "treat": "Friendship",
    "flavor": {
     "spicy": 0,
@@ -2244,7 +2312,7 @@
      "source": "src/rogue_baked.c @vanilla L2716-2717 (identical @origin/expansion) (Rogue_BerryToPokeblock: ITEM_JABOCA_BERRY → ITEM_POKEBLOCK_ATK); data/maps/Rogue_Area_Market/scripts.pory @vanilla L76-136 (identical @origin/expansion) (the hub market blender NPCs)"
     }
    ],
-   "source": "src/berry.c @origin/expansion L1301-1317 (gBerries[] entry, EX only); src/data/items.h @origin/expansion L7846 (gItems price ¥20, EX only); src/rogue_script.c @vanilla L689-690 (identical @origin/expansion) (BerryItemToTreatBuff default case)"
+   "source": "src/berry.c @origin/expansion L1301-1317 (gBerries[] entry, EX only); src/data/items.h @origin/expansion L7846 (gItems price ¥20, EX only); src/data/items.h @origin/expansion L7848 (gItems hold effect: JABOCA_BERRY); src/battle_util.c @origin/expansion L8286-8304 (ITEMEFFECT_TARGET: consumed when a damaging physical move lands; the attacker takes an eighth of its own max HP, doubled by Ripen); data/battle_scripts_1.s @origin/expansion L10596-10609 (JabocaRowapBerryActivates: plays the activation, damages the attacker and removes the berry); src/rogue_script.c @vanilla L689-690 (identical @origin/expansion) (BerryItemToTreatBuff default case)"
   },
   {
    "id": "rowap-berry",
@@ -2255,7 +2323,7 @@
     "ex"
    ],
    "price": 20,
-   "effect": "People once worked top-shaped pieces of this berry free to use as toys.",
+   "effect": "The Rowap Berry hits back at special attacks. Held, whenever a special move hits it for damage, it bites back: the attacker loses an eighth of its own max HP, doubled by Ripen. It has no party menu or in-battle use; it only works while held, and in the hub it bakes into a Friendship treat.",
    "treat": "Friendship",
    "flavor": {
     "spicy": 10,
@@ -2278,7 +2346,7 @@
      "source": "src/rogue_baked.c @vanilla L2719-2720 (identical @origin/expansion) (Rogue_BerryToPokeblock: ITEM_ROWAP_BERRY → ITEM_POKEBLOCK_SPATK); data/maps/Rogue_Area_Market/scripts.pory @vanilla L76-136 (identical @origin/expansion) (the hub market blender NPCs)"
     }
    ],
-   "source": "src/berry.c @origin/expansion L1319-1335 (gBerries[] entry, EX only); src/data/items.h @origin/expansion L7858 (gItems price ¥20, EX only); src/rogue_script.c @vanilla L689-690 (identical @origin/expansion) (BerryItemToTreatBuff default case)"
+   "source": "src/berry.c @origin/expansion L1319-1335 (gBerries[] entry, EX only); src/data/items.h @origin/expansion L7858 (gItems price ¥20, EX only); src/data/items.h @origin/expansion L7860 (gItems hold effect: ROWAP_BERRY); src/battle_util.c @origin/expansion L8306-8324 (ITEMEFFECT_TARGET: consumed when a damaging special move lands; the attacker takes an eighth of its own max HP, doubled by Ripen); data/battle_scripts_1.s @origin/expansion L10596-10609 (JabocaRowapBerryActivates: plays the activation, damages the attacker and removes the berry); src/rogue_script.c @vanilla L689-690 (identical @origin/expansion) (BerryItemToTreatBuff default case)"
   },
   {
    "id": "kee-berry",
@@ -2289,7 +2357,7 @@
     "ex"
    ],
    "price": 20,
-   "effect": "A berry that is incredibly spicy at first, then extremely bitter.",
+   "effect": "The Kee Berry toughens up under physical pressure. Held, whenever a physical move hits it for damage, it raises the holder's Defense by one stage, two with Ripen. It has no party menu or in-battle use; it only works while held, and in the hub it bakes into a Friendship treat.",
    "treat": "Friendship",
    "flavor": {
     "spicy": 30,
@@ -2312,7 +2380,7 @@
      "source": "src/rogue_baked.c @vanilla L2707-2708 (identical @origin/expansion) (Rogue_BerryToPokeblock: ITEM_KEE_BERRY → ITEM_POKEBLOCK_FAIRY); data/maps/Rogue_Area_Market/scripts.pory @vanilla L76-136 (identical @origin/expansion) (the hub market blender NPCs)"
     }
    ],
-   "source": "src/berry.c @origin/expansion L1337-1353 (gBerries[] entry, EX only); src/data/items.h @origin/expansion L7870 (gItems price ¥20, EX only); src/rogue_script.c @vanilla L689-690 (identical @origin/expansion) (BerryItemToTreatBuff default case)"
+   "source": "src/berry.c @origin/expansion L1337-1353 (gBerries[] entry, EX only); src/data/items.h @origin/expansion L7870 (gItems price ¥20, EX only); src/data/items.h @origin/expansion L7872 (gItems hold effect: KEE_BERRY); src/battle_util.c @origin/expansion L7002-7029, L8326-8328 (DamagedStatBoostBerryEffect: consumed when a damaging physical move lands; Defense rises by one stage, two with Ripen); src/rogue_script.c @vanilla L689-690 (identical @origin/expansion) (BerryItemToTreatBuff default case)"
   },
   {
    "id": "maranga-berry",
@@ -2323,7 +2391,7 @@
     "ex"
    ],
    "price": 20,
-   "effect": "Its outside is very bitter, but its inside tastes like a sweet drink.",
+   "effect": "The Maranga Berry toughens up under special pressure. Held, whenever a special move hits it for damage, it raises the holder's Sp.Def by one stage, two with Ripen. It has no party menu or in-battle use; it only works while held, and in the hub it bakes into a Friendship treat.",
    "treat": "Friendship",
    "flavor": {
     "spicy": 10,
@@ -2346,7 +2414,7 @@
      "source": "src/rogue_baked.c @vanilla L2722-2723 (identical @origin/expansion) (Rogue_BerryToPokeblock: ITEM_MARANGA_BERRY → ITEM_POKEBLOCK_SPDEF); data/maps/Rogue_Area_Market/scripts.pory @vanilla L76-136 (identical @origin/expansion) (the hub market blender NPCs)"
     }
    ],
-   "source": "src/berry.c @origin/expansion L1355-1371 (gBerries[] entry, EX only); src/data/items.h @origin/expansion L7882 (gItems price ¥20, EX only); src/rogue_script.c @vanilla L689-690 (identical @origin/expansion) (BerryItemToTreatBuff default case)"
+   "source": "src/berry.c @origin/expansion L1355-1371 (gBerries[] entry, EX only); src/data/items.h @origin/expansion L7882 (gItems price ¥20, EX only); src/data/items.h @origin/expansion L7884 (gItems hold effect: MARANGA_BERRY); src/battle_util.c @origin/expansion L7002-7029, L8329-8331 (DamagedStatBoostBerryEffect: consumed when a damaging special move lands; Sp.Def rises by one stage, two with Ripen); src/rogue_script.c @vanilla L689-690 (identical @origin/expansion) (BerryItemToTreatBuff default case)"
   },
   {
    "id": "enigma-berry-e-reader",
@@ -2357,7 +2425,7 @@
     "ex"
    ],
    "price": 20,
-   "effect": "Pokéblock ingredient. Plant in loamy soil to grow a mystery. In EX the Enigma Berry splits in two: the plain berry is a held berry, and this E-Reader is the readable one. Planted, it grows from the stored enigma profile.",
+   "effect": "In EX the Enigma Berry splits in two, and this E-Reader is the readable half: once the game stores a hidden Enigma profile, a held E-Reader takes on that berry's hold effect, and a planted one grows as that berry. It cannot be stolen or lost in battle, but the Rogue build disables the item entirely, so it never drops or spawns and the mystery stays sealed. In the hub it bakes into a Friendship treat.",
    "treat": "Friendship",
    "flavor": {
     "spicy": 40,
@@ -2373,7 +2441,7 @@
    "stageDuration": 24,
    "firmness": "None",
    "interactions": [],
-   "source": "src/berry.c @origin/expansion L1373-1389 (gBerries[] entry, EX only); src/data/items.h @origin/expansion L7892-7902 (gItems entry: name, price ¥20, EX only); src/rogue_script.c @vanilla L689-690 (identical @origin/expansion) (BerryItemToTreatBuff default case); src/berry.c @origin/expansion L1480-1486 (GetBerryInfo: planted E-Readers grow from the stored enigma profile); src/data/text/item_descriptions.h @origin/expansion L3033-3037 (in-game item description)"
+   "source": "src/berry.c @origin/expansion L1373-1389 (gBerries[] entry, EX only); src/data/items.h @origin/expansion L7892-7902 (gItems entry: name, price ¥20, EX only); src/data/items.h @origin/expansion L7898-7900 (gItems: bag use dispatched to ItemUseOutOfBattle_EnigmaBerry); src/battle_util.c @origin/expansion L8641-8659 (GetBattlerHoldEffect: a held E-Reader takes the stored enigma profile's hold effect and param); src/battle_util.c @origin/expansion L11238-11245 (CanBattlerGetOrLoseItem: the E-Reader cannot be stolen or lost); src/rogue_controller.c @origin/expansion L2523-2524 (Rogue_IsItemEnabled: the E-Reader is disabled, so it never drops or spawns in the Rogue build); src/rogue_script.c @vanilla L689-690 (identical @origin/expansion) (BerryItemToTreatBuff default case); src/berry.c @origin/expansion L1480-1486 (GetBerryInfo: planted E-Readers grow from the stored enigma profile); src/data/text/item_descriptions.h @origin/expansion L3033-3037 (in-game item description)"
   },
   {
    "id": "pokeblock-flavor-spicy",
@@ -2384,9 +2452,9 @@
     "vanilla",
     "ex"
    ],
-   "effect": "One of the five Pokéblock tastes. Every berry carries a 0–40 spicy value, the highest 40 held by Enigma Berry, Liechi Berry, Petaya Berry and Spelon Berry. The hub blender sums the berries’ five taste values (plus firmness) to work out the blended block’s flavour and feel. In this fork the taste values are reference data: the block you receive is the berry’s mapped type, not a taste.",
+   "effect": "One of the five Pokéblock tastes. Every berry carries a 0–40 spicy value, the highest 40 held by Enigma Berry, Liechi Berry, Petaya Berry and Spelon Berry. The hub blender sums the berries’ five taste values plus each berry’s smoothness, the hidden per-berry number behind the block’s feel. In this fork the taste values are reference data: the block you receive is the berry’s mapped type, not a taste.",
    "interactions": [],
-   "source": "include/constants/berry.h @vanilla L13-18 (identical @origin/expansion) (FLAVOR_SPICY–FLAVOR_SOUR, FLAVOR_COUNT 5); include/pokeblock.h @vanilla L26-34 (identical @origin/expansion) (PBLOCK_SPICY–PBLOCK_FEEL: the stored block fields); src/berry_blender.c @vanilla L2322-2427 / @origin/expansion L2325-2430 (CalculatePokeblock: sums the berries’ taste values, last slot = feel)"
+   "source": "include/constants/berry.h @vanilla L13-18 (identical @origin/expansion) (FLAVOR_SPICY–FLAVOR_SOUR, FLAVOR_COUNT 5); include/pokeblock.h @vanilla L26-34 (identical @origin/expansion) (PBLOCK_SPICY–PBLOCK_FEEL: the stored block fields); src/berry.c @vanilla L117-892 / @origin/expansion L165-1390 (gBerries[]: every berry’s five taste values, 40 the ceiling); include/global.berry.h @vanilla L10, L22 / @origin/expansion L10, L22 (struct Berry stores firmness and smoothness as two independent u8 fields); src/berry_blender.c @vanilla L1223 / @origin/expansion L1230 (ConvertItemToBlenderBerry: the 6th summed slot is berryInfo->smoothness, not firmness); src/berry_blender.c @vanilla L2322-2427 / @origin/expansion L2325-2430 (CalculatePokeblock: sums FLAVOR_COUNT + 1 slots, the five tastes plus feel)"
   },
   {
    "id": "pokeblock-flavor-dry",
@@ -2397,9 +2465,9 @@
     "vanilla",
     "ex"
    ],
-   "effect": "One of the five Pokéblock tastes. Every berry carries a 0–40 dry value, the highest 40 held by Apicot Berry, Enigma Berry, Ganlon Berry, Micle Berry and Pamtre Berry. The hub blender sums the berries’ five taste values (plus firmness) to work out the blended block’s flavour and feel. In this fork the taste values are reference data: the block you receive is the berry’s mapped type, not a taste.",
+   "effect": "One of the five Pokéblock tastes. Every berry carries a 0–40 dry value, the highest 40 held by Apicot Berry, Enigma Berry, Ganlon Berry, Micle Berry and Pamtre Berry. The hub blender sums the berries’ five taste values plus each berry’s smoothness, the hidden per-berry number behind the block’s feel. In this fork the taste values are reference data: the block you receive is the berry’s mapped type, not a taste.",
    "interactions": [],
-   "source": "include/constants/berry.h @vanilla L13-18 (identical @origin/expansion) (FLAVOR_SPICY–FLAVOR_SOUR, FLAVOR_COUNT 5); include/pokeblock.h @vanilla L26-34 (identical @origin/expansion) (PBLOCK_SPICY–PBLOCK_FEEL: the stored block fields); src/berry_blender.c @vanilla L2322-2427 / @origin/expansion L2325-2430 (CalculatePokeblock: sums the berries’ taste values, last slot = feel)"
+   "source": "include/constants/berry.h @vanilla L13-18 (identical @origin/expansion) (FLAVOR_SPICY–FLAVOR_SOUR, FLAVOR_COUNT 5); include/pokeblock.h @vanilla L26-34 (identical @origin/expansion) (PBLOCK_SPICY–PBLOCK_FEEL: the stored block fields); src/berry.c @vanilla L117-892 / @origin/expansion L165-1390 (gBerries[]: every berry’s five taste values, 40 the ceiling); include/global.berry.h @vanilla L10, L22 / @origin/expansion L10, L22 (struct Berry stores firmness and smoothness as two independent u8 fields); src/berry_blender.c @vanilla L1223 / @origin/expansion L1230 (ConvertItemToBlenderBerry: the 6th summed slot is berryInfo->smoothness, not firmness); src/berry_blender.c @vanilla L2322-2427 / @origin/expansion L2325-2430 (CalculatePokeblock: sums FLAVOR_COUNT + 1 slots, the five tastes plus feel)"
   },
   {
    "id": "pokeblock-flavor-sweet",
@@ -2410,9 +2478,9 @@
     "vanilla",
     "ex"
    ],
-   "effect": "One of the five Pokéblock tastes. Every berry carries a 0–40 sweet value, the highest 40 held by Custap Berry, Enigma Berry, Liechi Berry, Salac Berry and Watmel Berry. The hub blender sums the berries’ five taste values (plus firmness) to work out the blended block’s flavour and feel. In this fork the taste values are reference data: the block you receive is the berry’s mapped type, not a taste.",
+   "effect": "One of the five Pokéblock tastes. Every berry carries a 0–40 sweet value, the highest 40 held by Custap Berry, Enigma Berry, Liechi Berry, Salac Berry and Watmel Berry. The hub blender sums the berries’ five taste values plus each berry’s smoothness, the hidden per-berry number behind the block’s feel. In this fork the taste values are reference data: the block you receive is the berry’s mapped type, not a taste.",
    "interactions": [],
-   "source": "include/constants/berry.h @vanilla L13-18 (identical @origin/expansion) (FLAVOR_SPICY–FLAVOR_SOUR, FLAVOR_COUNT 5); include/pokeblock.h @vanilla L26-34 (identical @origin/expansion) (PBLOCK_SPICY–PBLOCK_FEEL: the stored block fields); src/berry_blender.c @vanilla L2322-2427 / @origin/expansion L2325-2430 (CalculatePokeblock: sums the berries’ taste values, last slot = feel)"
+   "source": "include/constants/berry.h @vanilla L13-18 (identical @origin/expansion) (FLAVOR_SPICY–FLAVOR_SOUR, FLAVOR_COUNT 5); include/pokeblock.h @vanilla L26-34 (identical @origin/expansion) (PBLOCK_SPICY–PBLOCK_FEEL: the stored block fields); src/berry.c @vanilla L117-892 / @origin/expansion L165-1390 (gBerries[]: every berry’s five taste values, 40 the ceiling); include/global.berry.h @vanilla L10, L22 / @origin/expansion L10, L22 (struct Berry stores firmness and smoothness as two independent u8 fields); src/berry_blender.c @vanilla L1223 / @origin/expansion L1230 (ConvertItemToBlenderBerry: the 6th summed slot is berryInfo->smoothness, not firmness); src/berry_blender.c @vanilla L2322-2427 / @origin/expansion L2325-2430 (CalculatePokeblock: sums FLAVOR_COUNT + 1 slots, the five tastes plus feel)"
   },
   {
    "id": "pokeblock-flavor-bitter",
@@ -2423,9 +2491,9 @@
     "vanilla",
     "ex"
    ],
-   "effect": "One of the five Pokéblock tastes. Every berry carries a 0–40 bitter value, the highest 40 held by Durin Berry, Enigma Berry, Ganlon Berry, Jaboca Berry and Petaya Berry. The hub blender sums the berries’ five taste values (plus firmness) to work out the blended block’s flavour and feel. In this fork the taste values are reference data: the block you receive is the berry’s mapped type, not a taste.",
+   "effect": "One of the five Pokéblock tastes. Every berry carries a 0–40 bitter value, the highest 40 held by Durin Berry, Enigma Berry, Ganlon Berry, Jaboca Berry and Petaya Berry. The hub blender sums the berries’ five taste values plus each berry’s smoothness, the hidden per-berry number behind the block’s feel. In this fork the taste values are reference data: the block you receive is the berry’s mapped type, not a taste.",
    "interactions": [],
-   "source": "include/constants/berry.h @vanilla L13-18 (identical @origin/expansion) (FLAVOR_SPICY–FLAVOR_SOUR, FLAVOR_COUNT 5); include/pokeblock.h @vanilla L26-34 (identical @origin/expansion) (PBLOCK_SPICY–PBLOCK_FEEL: the stored block fields); src/berry_blender.c @vanilla L2322-2427 / @origin/expansion L2325-2430 (CalculatePokeblock: sums the berries’ taste values, last slot = feel)"
+   "source": "include/constants/berry.h @vanilla L13-18 (identical @origin/expansion) (FLAVOR_SPICY–FLAVOR_SOUR, FLAVOR_COUNT 5); include/pokeblock.h @vanilla L26-34 (identical @origin/expansion) (PBLOCK_SPICY–PBLOCK_FEEL: the stored block fields); src/berry.c @vanilla L117-892 / @origin/expansion L165-1390 (gBerries[]: every berry’s five taste values, 40 the ceiling); include/global.berry.h @vanilla L10, L22 / @origin/expansion L10, L22 (struct Berry stores firmness and smoothness as two independent u8 fields); src/berry_blender.c @vanilla L1223 / @origin/expansion L1230 (ConvertItemToBlenderBerry: the 6th summed slot is berryInfo->smoothness, not firmness); src/berry_blender.c @vanilla L2322-2427 / @origin/expansion L2325-2430 (CalculatePokeblock: sums FLAVOR_COUNT + 1 slots, the five tastes plus feel)"
   },
   {
    "id": "pokeblock-flavor-sour",
@@ -2436,9 +2504,9 @@
     "vanilla",
     "ex"
    ],
-   "effect": "One of the five Pokéblock tastes. Every berry carries a 0–40 sour value, the highest 40 held by Apicot Berry, Belue Berry, Enigma Berry, Rowap Berry and Salac Berry. The hub blender sums the berries’ five taste values (plus firmness) to work out the blended block’s flavour and feel. In this fork the taste values are reference data: the block you receive is the berry’s mapped type, not a taste.",
+   "effect": "One of the five Pokéblock tastes. Every berry carries a 0–40 sour value, the highest 40 held by Apicot Berry, Belue Berry, Enigma Berry, Rowap Berry and Salac Berry. The hub blender sums the berries’ five taste values plus each berry’s smoothness, the hidden per-berry number behind the block’s feel. In this fork the taste values are reference data: the block you receive is the berry’s mapped type, not a taste.",
    "interactions": [],
-   "source": "include/constants/berry.h @vanilla L13-18 (identical @origin/expansion) (FLAVOR_SPICY–FLAVOR_SOUR, FLAVOR_COUNT 5); include/pokeblock.h @vanilla L26-34 (identical @origin/expansion) (PBLOCK_SPICY–PBLOCK_FEEL: the stored block fields); src/berry_blender.c @vanilla L2322-2427 / @origin/expansion L2325-2430 (CalculatePokeblock: sums the berries’ taste values, last slot = feel)"
+   "source": "include/constants/berry.h @vanilla L13-18 (identical @origin/expansion) (FLAVOR_SPICY–FLAVOR_SOUR, FLAVOR_COUNT 5); include/pokeblock.h @vanilla L26-34 (identical @origin/expansion) (PBLOCK_SPICY–PBLOCK_FEEL: the stored block fields); src/berry.c @vanilla L117-892 / @origin/expansion L165-1390 (gBerries[]: every berry’s five taste values, 40 the ceiling); include/global.berry.h @vanilla L10, L22 / @origin/expansion L10, L22 (struct Berry stores firmness and smoothness as two independent u8 fields); src/berry_blender.c @vanilla L1223 / @origin/expansion L1230 (ConvertItemToBlenderBerry: the 6th summed slot is berryInfo->smoothness, not firmness); src/berry_blender.c @vanilla L2322-2427 / @origin/expansion L2325-2430 (CalculatePokeblock: sums FLAVOR_COUNT + 1 slots, the five tastes plus feel)"
   },
   {
    "id": "pokeblock-firmness",
@@ -2449,9 +2517,9 @@
     "vanilla",
     "ex"
    ],
-   "effect": "The firmness axis alongside the five tastes: Very Soft, Soft, Hard, Very Hard and Super Hard. Every berry has exactly one firmness (the Enigma Berry’s is unknown in Vanilla and Hard in EX); the blender folds it into the block’s “feel” together with the five taste values.",
+   "effect": "A display label that sits alongside the five tastes: Very Soft, Soft, Hard, Very Hard and Super Hard, plus an unknown slot the game renders as three question marks. Every berry has exactly one firmness (the Enigma Berry’s is unknown in Vanilla and Hard in EX). It is a label, not a lever: the Berry Tag screen prints it and no other code in either build reads it, so the blender never sees it. What sets a block’s feel is a different number entirely, smoothness, a per-berry value the game never shows.",
    "interactions": [],
-   "source": "include/constants/berry.h @vanilla L6-11 (identical @origin/expansion) (BERRY_FIRMNESS_VERY_SOFT–SUPER_HARD); include/pokeblock.h @vanilla L26-34 (identical @origin/expansion) (PBLOCK_FEEL: the block’s firmness slot); src/berry.c @vanilla L117-892 / @origin/expansion L165-1390 (every berry’s .firmness value in gBerries[])"
+   "source": "include/constants/berry.h @vanilla L6-11 (identical @origin/expansion) (BERRY_FIRMNESS_UNKNOWN 0, then VERY_SOFT 1 through SUPER_HARD 5: six constants, five named levels); include/global.berry.h @vanilla L10, L22 / @origin/expansion L10, L22 (struct Berry stores firmness and smoothness as two independent u8 fields); src/berry_tag_screen.c @vanilla L448-456 / @origin/expansion L451-459 (PrintBerryFirmness: the only reader of berry->firmness in either build, printing sBerryFirmnessStrings[firmness - 1], or gText_ThreeMarks when the value is 0); src/strings.c @vanilla L219, L355-359 / @origin/expansion L219, L355-359 (gText_ThreeMarks and the five gBerryFirmnessString_* labels); src/berry.c @vanilla L117-892 / @origin/expansion L165-1390 (every berry’s .firmness value in gBerries[]); src/berry.c @vanilla L878 / @origin/expansion L1250 (the Enigma Berry’s .firmness: BERRY_FIRMNESS_UNKNOWN in Vanilla, BERRY_FIRMNESS_HARD in EX); src/berry_blender.c @vanilla L1223 / @origin/expansion L1230 (the blender’s 6th summed slot takes berryInfo->smoothness, never firmness); include/pokeblock.h @vanilla L26-34 (identical @origin/expansion) (PBLOCK_FEEL: the block’s feel slot, filled from smoothness, not from firmness)"
   },
   {
    "id": "normal-shard",
@@ -3432,7 +3500,7 @@
    "differences": {
     "ex": "EX price ¥200 (Vanilla ¥100)."
    },
-   "source": "src/data/items.h @vanilla L601 / src/data/items.h @origin/expansion L660 (gItems entry); src/data/text/item_descriptions.h @vanilla L213-216 / src/data/text/item_descriptions.h @origin/expansion L290-293 (in-game description); src/pokemon.c @vanilla L5395-5479 (HEAL_HP / REVIVE effect handling); src/data/pokemon/item_effects.h @vanilla L152-155 (gItemEffect_BerryJuice); src/battle_util.c @vanilla L3438-3450 (held: heals 20 HP when the holder is hit)"
+   "source": "src/data/items.h @vanilla L601 / src/data/items.h @origin/expansion L660 (gItems entry); src/data/text/item_descriptions.h @vanilla L213-216 / src/data/text/item_descriptions.h @origin/expansion L290-293 (in-game description); src/pokemon.c @vanilla L5395-5479 (HEAL_HP / REVIVE effect handling); src/data/pokemon/item_effects.h @vanilla L152-155 (gItemEffect_BerryJuice); src/battle_util.c @vanilla L3438-3448 (held: restores 20 HP at turn end once the holder is at half max HP or less)"
   },
   {
    "id": "sacred-ash",

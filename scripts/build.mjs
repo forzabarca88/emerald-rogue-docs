@@ -151,7 +151,13 @@ function* staleEntries(live, fresh) {
 }
 
 const ALLOWED_VERSIONS = new Set(['vanilla', 'ex']);
-const DIFFERENCE_FIELDS = new Set(['description', 'trigger', 'rewards', 'requirements', 'display_group']);
+/* The structured-overlay field allow-list. The quests page scopes its
+ * overlays to the first five (quests.js DIFF_KEYS); the items page
+ * scopes its berry treat overlays to "treat" (items.js DIFF_KEYS: the
+ * four EX stat-treat berries carry a differences.vanilla { treat:
+ * "Friendship" } overlay, BerryItemToTreatBuff's ROGUE_EXPANSION
+ * split). */
+const DIFFERENCE_FIELDS = new Set(['description', 'trigger', 'rewards', 'requirements', 'display_group', 'treat']);
 const errors = [];
 
 /**

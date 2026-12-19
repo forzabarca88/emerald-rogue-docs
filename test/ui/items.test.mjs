@@ -12,7 +12,7 @@
  * PAGED at data/site.json `items.pageSize` (24): page 1 is the stream's
  * first page (berries lead), so a page spans one or more sections.
  *
- * The suite pins the contract's sixteen behaviours (a)–(p):
+ * The suite pins the contract's seventeen behaviours (a)–(q):
  *   (a) page 1 renders the derived page-1 slice (card ids, subgroup
  *       block, section/subgroup/strip STREAM counts, the exact result
  *       line, the pager's page-1 state);
@@ -54,7 +54,15 @@
  *       have) and a reload of the result keeps the scope;
  *   (p) a record deep link OUT OF a #items-<category> scope strips the
  *       stale category hash and resets the scope (the URL may never claim
- *       a category the view has left).
+ *       a category the view has left);
+ *   (q) the version-scoped treat chip: the EX stat-treat berries
+ *       (Liechi/Ganlon/Petaya/Apicot) carry a typed
+ *       differences.vanilla { treat: "Friendship" } overlay (ADR-0004:
+ *       BerryItemToTreatBuff maps the four to stat buffs only under
+ *       ROGUE_EXPANSION; Vanilla falls through to BERRY_BUFF_FRIEND), so
+ *       under Vanilla the card shows "Treat · Friendship" while EX keeps
+ *       the stat chip, and the Treats cell aggregates each build's own
+ *       effective treats.
  *
  * Every expectation is derived at load from data/items.json +
  * data/site.json (the same values items.js renders from) — no hardcoded
@@ -215,6 +223,64 @@ const BERRY = EX.find(
 );
 if (!BERRY) throw new Error('data/items.json: no full-featured berry off page 1');
 const BERRY_PAGE = pageOf(EX, EX.indexOf(BERRY));
+
+/* (q) the version-scoped treat case: Liechi Berry, one of the four EX
+ * stat-treat berries (BerryItemToTreatBuff, src/rogue_script.c: the
+ * Liechi/Ganlon/Petaya/Apicot cases sit inside #ifdef ROGUE_EXPANSION;
+ * in Vanilla they fall through to BERRY_BUFF_FRIEND). The records carry
+ * the Vanilla override as a typed differences.vanilla overlay
+ * (ADR-0004): the EX-mode chip is the record's top-level treat, the
+ * Vanilla-mode chip the overlay's. */
+const TREAT_BERRY = itemsData.records.find((r) => r.id === 'liechi-berry');
+if (!TREAT_BERRY || TREAT_BERRY.category !== 'berries' || !TREAT_BERRY.treat) {
+  throw new Error('data/items.json: no liechi-berry with a treat (the version-scoped treat case needs one)');
+}
+
+/** The record's treat for a version: the structured differences.<v>
+ *  overlay's treat when the record carries one, else the top-level
+ *  (EX baseline) treat — the same rule ROGUE.effective applies. */
+const effTreatOf = (r, v) => {
+  const diff = r.differences;
+  const side = diff && typeof diff === 'object' && !Array.isArray(diff) ? diff[v] : null;
+  return side && typeof side === 'object' && typeof side.treat === 'string' ? side.treat : r.treat;
+};
+
+/** The Treats cell's expected chips for a version: the first-appearance
+ *  order of the version-scoped berries' EFFECTIVE treats (the same
+ *  aggregation the page performs over its version-scoped stream). */
+const expectedTreats = (v) => {
+  const seen = [];
+  for (const r of streamOf(v)) {
+    if (r.category !== 'berries') continue;
+    const treat = effTreatOf(r, v);
+    if (treat && !seen.includes(treat)) seen.push(treat);
+  }
+  return seen;
+};
+
+/** The card's treat chip text (null when the card or chip is absent). */
+const readTreatChip = (page, id) =>
+  page.evaluate((cardId) => {
+    const el = document.getElementById('rec-items-' + cardId);
+    return el ? el.querySelector('.item-card__treatrow .chip')?.textContent ?? null : null;
+  }, id);
+
+/** The card's "Differs in …" footnote text (null when absent). */
+const readDiffNote = (page, id) =>
+  page.evaluate((cardId) => {
+    const el = document.getElementById('rec-items-' + cardId);
+    return el ? el.querySelector('.card__diff')?.textContent ?? null : null;
+  }, id);
+
+/** The berry-mechanics Treats cell's chips in DOM order (null when the
+ *  cell is not on the page). */
+const readTreatsCell = (page) =>
+  page.evaluate(() => {
+    const cell = [...document.querySelectorAll('.item-mech__card')].find(
+      (c) => (c.querySelector('.field-label')?.textContent ?? '').trim() === 'Treats'
+    );
+    return cell ? [...cell.querySelectorAll('.chip')].map((ch) => ch.textContent.trim()) : null;
+  });
 
 /* (h) the filter haystack — the SAME field union items.js renders into
  *  each card's data-search (name + effect + every interaction's
@@ -1347,6 +1413,41 @@ test('(p) items.html#items-<category>: a record deep link out of the scope STRIP
     assert.ok(landed.scrollY > 100, `the jump scrolled the page to the record (scrollY ${landed.scrollY})`);
     assert.ok(landed.top >= 0 && landed.top < landed.vh, `the record is on screen after the jump (card top ${landed.top} in a ${landed.vh}px viewport)`);
     await assertNoDeadEnd(page, 'after a record deep link out of a category scope');
+    assert.deepEqual(errors, [], `unexpected page errors: ${errors.join('; ')}`);
+  } finally {
+    await close();
+  }
+});
+
+test('(q) items.html: the treat chip is version-scoped — the EX stat-treat berries show their Vanilla Friendship treat under Vanilla', async (t) => {
+  if (skipIfNoPlaywright(t)) return;
+  const { page, errors, close } = await openItems({ path: 'items.html' });
+  try {
+    assert.deepEqual(errors, [], `unexpected page errors: ${errors.join('; ')}`);
+
+    /* ARRANGE — the EX baseline: the card carries the record's top-level
+     * (EX) treat, the footnote points at the Vanilla difference, and the
+     * Treats cell aggregates the EX berries' treats. */
+    assert.equal(await page.evaluate((id) => window.ROGUE.itemsNavigate(id), TREAT_BERRY.id), true, `ROGUE.itemsNavigate("${TREAT_BERRY.id}") must report the record as handled`);
+    await page.waitForFunction((id) => !!document.getElementById('rec-items-' + id), TREAT_BERRY.id, { timeout: SETTLE_TIMEOUT_MS });
+    assert.equal(await readTreatChip(page, TREAT_BERRY.id), 'Treat \u00B7 ' + TREAT_BERRY.treat, `under ${VERSION} the chip should read the record's own treat "${TREAT_BERRY.treat}"`);
+    const exNote = await readDiffNote(page, TREAT_BERRY.id);
+    assert.ok(exNote && exNote.includes('Differs in Vanilla') && exNote.includes('Friendship'), `the ${VERSION} card's footnote must still point at the Vanilla treat difference (got ${JSON.stringify(exNote)})`);
+    assert.deepEqual(await readTreatsCell(page), expectedTreats(VERSION), `the Treats cell must aggregate the ${VERSION} berries' effective treats`);
+
+    /* ACT — flip to Vanilla and jump back to the same card. */
+    await page.click('.version-toggle__option[data-version="vanilla"]');
+    await page.waitForFunction((n) => (document.querySelector('#items-result')?.textContent ?? '').trim() === n, `${VA.length} items`, { timeout: SETTLE_TIMEOUT_MS });
+    assert.equal(await page.evaluate((id) => window.ROGUE.itemsNavigate(id), TREAT_BERRY.id), true, 'ROGUE.itemsNavigate must report the record as handled under Vanilla');
+    await page.waitForFunction((id) => !!document.getElementById('rec-items-' + id), TREAT_BERRY.id, { timeout: SETTLE_TIMEOUT_MS });
+
+    /* ASSERT — Vanilla shows the build's OWN treat: BerryItemToTreatBuff
+     * maps this berry to a stat buff only under ROGUE_EXPANSION; in
+     * Vanilla it is a Friendship treat (src/rogue_script.c). */
+    assert.equal(await readTreatChip(page, TREAT_BERRY.id), 'Treat \u00B7 Friendship', 'the Vanilla-mode chip must read "Treat · Friendship" (the stat mapping is EX-only)');
+    const vaNote = await readDiffNote(page, TREAT_BERRY.id);
+    assert.ok(vaNote && vaNote.includes('Differs in EX') && vaNote.includes('Friendship'), `the Vanilla card's footnote must still carry the EX difference (got ${JSON.stringify(vaNote)})`);
+    assert.deepEqual(await readTreatsCell(page), expectedTreats('vanilla'), 'the Treats cell must aggregate the Vanilla berries\u2019 effective treats');
     assert.deepEqual(errors, [], `unexpected page errors: ${errors.join('; ')}`);
   } finally {
     await close();
