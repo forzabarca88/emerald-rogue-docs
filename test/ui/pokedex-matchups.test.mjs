@@ -205,7 +205,7 @@ const mapOf = (entries) => Object.fromEntries(entries.map((e) => [e.type, e.mult
  * Literals the contract mandates, NOT data — the group labels below are the
  * contract's own words in the contract's own order (array order IS render
  * order). The notes' \u2014 separators became ": " in the issue #197 style-scope
- * PR A (zero-em-dash site policy); `×` stays \u00D7. */
+ * PR A (em-dash ban on user-facing copy); `×` stays \u00D7. */
 const FIELD_LABEL = 'Type matchups';
 const PANE_HEADS = { off: 'What it hits for', def: 'What hits it' };
 const PANE_NOTES = {

@@ -30,9 +30,10 @@ import { fileURLToPath } from 'node:url';
 
 const root = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..');
 
-/** The 16 content data files — every data/*.json except site.json. */
+/** The 17 content data files — every data/*.json except site.json. */
 const CONTENT_FILES = [
   'adventure',
+  'ai',
   'campaigns',
   'charms',
   'followmons',
@@ -104,6 +105,7 @@ function expectedPage(fileId, record) {
       return './gameplay';
     case 'campaigns':
       return record.id === 'campaign-trigger' ? './config' : './mechanics';
+    case 'ai':
     case 'charms':
     case 'followmons':
     case 'gameshow':
@@ -261,6 +263,8 @@ test('record entries anchor at the per-card deep-link id (issue #45); prose entr
         return r.category === 'boss' ? '#gp-boss' : '#gp-rooms';
       case 'campaigns':
         return r.id === 'campaign-trigger' ? undefined : '#mech-campaigns';
+      case 'ai':
+        return '#mech-ai';
       case 'charms':
         return '#mech-charms';
       case 'followmons':

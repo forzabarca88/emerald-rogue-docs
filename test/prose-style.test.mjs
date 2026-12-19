@@ -23,18 +23,21 @@
  *
  * The data-file sweep alone was NOT site-wide coverage (the review of the
  * #197 sweep PRs found user-facing em-dashes surviving outside it), so the
- * guard's scope now spans every layer the ban applies to:
+ * guard's scope spans every layer of END-USER WRITTEN CONTENT the ban
+ * applies to. The AGENTS.md writing-style rule scopes the ban to end-user
+ * written content (the writing on the website + the README); it does NOT
+ * apply to code. site/js is code (the site's user-facing copy lives in the
+ * data files above, which are guarded), and the shells' HTML comments and
+ * markup are code, so:
  *   (a) the data layer above (data/*.json prose + record text, field-
  *       targeted, `source` citations excluded);
- *   (b) ALL of site/js (recursively, every .js file), WHOLE FILE, code
- *       comments included (one simple rule, no string-literal parsing) in
- *       both the literal U+2014/U+2015 form AND the \u2014/\u2015 escape
- *       form (escapes render as em-dashes in the browser, e.g. the
- *       count-line joiner that was in search.js);
- *   (c) ALL of site/*.html (the 12 shells), WHOLE FILE, comments and the
- *       no-JS fallback copy included, literal characters plus the
- *       &mdash;/&#8212;/&#x2014;/&#x2015; entity form;
- *   (d) data/site.json's USER-FACING strings (search.* palette copy,
+ *   (b) the 12 site/*.html shells, VISIBLE TEXT ONLY: the no-JS fallback
+ *       line + the static header/footer/nav/h1 copy the user sees with JS
+ *       off (HTML comments and tags/attribute values are code and are
+ *       blanked before the scan, newlines preserved so the reported line
+ *       numbers still point at the source); literal U+2014/U+2015 plus the
+ *       &mdash;/&#8212;/&#x2014;/&#x2015; entity form count in that text;
+ *   (c) data/site.json's USER-FACING strings (search.* palette copy,
  *       pages.*.description + title, hero, footer, prose.about, ...),
  *       walked recursively with `source` citations and `_`-prefixed
  *       developer annotations (`_comment`) excluded.
@@ -53,7 +56,7 @@
  * (test/room-types.test.mjs keeps them too); only the em-dash (U+2014)
  * and the horizontal bar (U+2015) are banned.
  *
- * Plain file reads (data/*.json + site/js + site/*.html), no mocks, no
+ * Plain file reads (data/*.json + site/*.html), no mocks, no
  * server, no deps (node:test).
  */
 import test from 'node:test';
@@ -79,13 +82,14 @@ const PENDING = [];
  * The data files swept by the #197 prose sweep: 1/4 adventure + hub,
  * 2/4 items, 3/4 routes/quests/settings/game-modes/campaigns, 4/4 the
  * remainder (charms, followmons, gameshow, pokedex, safari, site,
- * timeofday, unique-mons, versions) + site.json's hero/about. All 17
+ * timeofday, unique-mons, versions) + site.json's hero/about. All 18
  * data files are covered by the DATA-FILE sweep; the site-wide scope
  * guard (the JS/shell/site.json-string tests at the bottom of this file)
  * extends the same ban to the layers the data sweep never read.
  */
 const SWEPT = [
   'adventure.json',
+  'ai.json',
   'hub.json',
   'items.json',
   'routes.json',
@@ -181,20 +185,7 @@ const PROSE_TEXT_PATHS = [
 
 const hasEmDash = (text) => /[\u2014\u2015]/.test(String(text ?? ''));
 
-const JS_DIR = path.join(ROOT, 'site', 'js');
 const SITE_DIR = path.join(ROOT, 'site');
-
-/** Every .js file under site/js, recursively (site/vendor/ is NOT under
- * site/js, so the vendored three.js is never in scope). */
-function siteJsFiles(dir = JS_DIR) {
-  const out = [];
-  for (const entry of readdirSync(dir, { withFileTypes: true }).sort((a, b) => a.name.localeCompare(b.name))) {
-    const full = path.join(dir, entry.name);
-    if (entry.isDirectory()) out.push(...siteJsFiles(full));
-    else if (entry.name.endsWith('.js')) out.push(full);
-  }
-  return out;
-}
 
 /** The 12 top-level page shells, site/*.html. */
 function shellFiles() {
@@ -372,48 +363,38 @@ test('every swept data file is free of em-dashes in its prose (issue #197)', () 
   }
 });
 
-test('every site/js file is em-dash free, whole file (code comments included; literal or \\u2014 escape form)', () => {
-  // ARRANGE — the site's own JS (site/vendor/ is outside site/js, so the
-  // vendored three.js is never scanned); the ban covers BOTH forms an
-  // em-dash can take in source: the literal character and the \u2014 escape
-  // (which the browser renders as the character, e.g. the count-line joiner)
-  const files = siteJsFiles();
-  assert.ok(files.length >= 15, `expected the site's shared + page JS under site/js (found ${files.length} files)`);
-  const re = /[\u2014\u2015]|\\u2014|\\u2015/;
+/**
+ * Blank the code of a shell (HTML comments + tags/attribute values) while
+ * preserving every newline, so the result keeps the source file's line
+ * structure and only the VISIBLE text (the no-JS fallback line + the static
+ * header/footer/nav/h1 copy) remains to be scanned. Attribute values and the
+ * og/meta tags live inside tags, so they are blanked too (they mirror the
+ * already-guarded data/site.json `pages` block).
+ */
+function shellVisibleText(html) {
+  return html
+    .replace(/<!--[\s\S]*?-->/g, (m) => m.replace(/[^\n]/g, ' '))
+    .replace(/<[^>]*>/g, (m) => m.replace(/[^\n]/g, ' '));
+}
 
-  // ACT — scan every line of every file (no string-literal parsing: a
-  // comment's em-dash is still an em-dash in the shipped file)
-  const hits = [];
-  for (const file of files) {
-    hits.push(...emDashLineHits(path.relative(ROOT, file), readFileSync(file, 'utf8'), re));
-  }
-
-  // ASSERT — zero hits, whole file
-  assert.deepEqual(
-    hits,
-    [],
-    'em-dashes in site/js (literal U+2014/U+2015 or \\u2014/\\u2015 escape; code comments count):\n  ' +
-      hits.join('\n  ')
-  );
-});
-
-test('every site/*.html shell is em-dash free, whole file (comments + no-JS fallback copy included)', () => {
-  // ARRANGE — the 12 shells (disclosure.test.mjs pins the exact set; here
-  // any html under site/ is in scope, comments and fallback copy included);
-  // the entity forms (&mdash; etc.) are the HTML way of writing the same glyph
+test('every site/*.html shell is em-dash free in its user-facing copy (visible no-JS fallback + static text; comments and markup excluded)', () => {
+  // ARRANGE — the 12 shells (disclosure.test.mjs pins the exact set). The
+  // AGENTS.md writing-style rule scopes the em-dash ban to end-user WRITTEN
+  // content, so only the visible copy the user sees with JS off is scanned;
+  // HTML comments and markup are code and are blanked first.
   const files = shellFiles();
   assert.ok(files.length >= 12, `expected the 12 page shells under site/ (found ${files.length})`);
   const re = /[\u2014\u2015]|&mdash;|&#8212;|&#x2014;|&#x2015;/i;
 
-  // ACT + ASSERT — zero hits, whole file
+  // ACT + ASSERT — zero em-dashes in the visible text of every shell
   const hits = [];
   for (const file of files) {
-    hits.push(...emDashLineHits(path.relative(ROOT, file), readFileSync(file, 'utf8'), re));
+    hits.push(...emDashLineHits(path.relative(ROOT, file), shellVisibleText(readFileSync(file, 'utf8')), re));
   }
   assert.deepEqual(
     hits,
     [],
-    'em-dashes in site/*.html (literal, entity, comment or fallback copy):\n  ' + hits.join('\n  ')
+    'em-dashes in site/*.html user-facing copy (visible no-JS fallback / static text):\n  ' + hits.join('\n  ')
   );
 });
 

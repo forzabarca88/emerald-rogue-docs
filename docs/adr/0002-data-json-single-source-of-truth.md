@@ -22,7 +22,8 @@
 - **Related:** Assumed by ADR-0003 (records must carry `source`), ADR-0004 (versions/differences
   schema), ADR-0006 (the build is the test target), ADR-0008 (search derives from data), ADR-0009
   (`meta.lazy` chunking), ADR-0010 (visuals read data fields), ADR-0012 (data-owned flags), ADR-0016
-  (extractor-owned `functional`). Depends on ADR-0001 (zero dependencies, no build step).
+  (extractor-owned `functional`), ADR-0020 (the per-system `data/ai.json` backing the mechanics
+  page's Battle AI section). Depends on ADR-0001 (zero dependencies, no build step).
 
 ## Context
 

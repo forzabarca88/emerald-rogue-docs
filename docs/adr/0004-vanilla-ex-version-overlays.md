@@ -18,7 +18,8 @@
     render cleanly per-version".
 - **Related:** Assumed by ADR-0008 (edition-scoped haystacks, per-edition URLs), ADR-0009 (per-page
   chunks are version-agnostic), ADR-0012 (vanilla/EX faithful rewrites), ADR-0016 (vanilla no-op for
-  forms). Depends on ADR-0002 (the build validates the version shape); depends on ADR-0001
+  forms), ADR-0020 (the Battle AI section's per-record `versions` + string-sided `differences`
+  overlays). Depends on ADR-0002 (the build validates the version shape); depends on ADR-0001
   (client-side version state, no server).
 
 ## Context

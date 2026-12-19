@@ -1,0 +1,145 @@
+{
+  "meta": {
+    "id": "ai",
+    "title": "Battle AI",
+    "description": "How the other side thinks: the AI controller, the move-scoring pass, the switching logic, and the generated trainer teams behind every trainer battle."
+  },
+  "prose": [
+    {
+      "id": "the-controller",
+      "heading": "Two questions per turn",
+      "text": "Every trainer battle in Emerald Rogue boils down to two questions: what does the active Pokémon do this turn, and if the answer is to switch, which teammate comes in? The AI controller asks them in that order. It first checks whether to switch or to use an item, and only when the Pokémon stays does it pick a move. The switch destination comes later, once the battle prompts for a new Pokémon.\n\nThe two builds split up the work. Vanilla computes both answers on the spot, the instant the battle asks for them. EX gets a head start: before the turn's action prompt, it precomputes the move the AI would pick and its best switch-in candidate, and the controller simply reads the saved decision when the prompt arrives.\n\nOne thing neither build ever does in these battles: use trainer items. Rogue zeroes out every trainer's four item slots before a fight starts, so the AI's item branch is always looking at an empty bag.",
+      "source": "src/battle_controller_opponent.c @vanilla L1550-1554 (OpponentHandleChooseAction: the switch/item check runs before any move) + L1561-1623 (OpponentHandleChooseMove: BattleAI_SetupAIData + BattleAI_ChooseMoveOrAction on the spot) + L1631-1686 (OpponentHandleChoosePokemon: GetMostSuitableMonToSwitchInto with a first-usable-mon fallback) / @origin/expansion L526-530 (the same handler per battler) + L532-654 (OpponentHandleChooseMove reads the precomputed aiMoveOrAction, AI_CHOICE_SWITCH included) + L662-720 (OpponentHandleChoosePokemon: the ace-mon guard on the fallback); src/battle_main.c @origin/expansion L4182-4183 (EX precomputes the switch-in candidate and the move score before the action prompt); src/battle_ai_script_commands.c @vanilla L289-335 (BattleAI_HandleItemUseBeforeAISetup: only non-ITEM_NONE trainer items enter the battle history); src/battle_ai_main.c @origin/expansion L97-141 (BattleAI_SetupItems: the same override loop); src/rogue_controller.c @vanilla L7697-7707 (Rogue_OverrideTrainerItems: all four slots set to ITEM_NONE, returns TRUE) / @origin/expansion L7688-7698 (same function)"
+    },
+    {
+      "id": "move-scoring",
+      "heading": "How a move earns its score",
+      "text": "When the AI commits to moving, every usable move starts the scoring at 100, and anything that cannot be used this turn (no PP, or a charged attack with no setup turn) starts at 0. Then the trainer's AI flags decide which scripts get to walk the list: for each flag bit that is set, one script revisits every move and nudges its score up or down. Vanilla ships these scripts as assembly routines in a lookup table, and EX rewrites the same idea as C functions behind a wider flag set.\n\nThe highest score wins. Ties go to a coin flip, so even a perfectly scored team can surprise you. EX adds one more escape hatch: if a healthy, reasonably strong Pokémon can switch and every one of its moves lands under the threshold, the AI may bail out with a switch instead of forcing a bad move.",
+      "source": "src/battle_ai_script_commands.c @vanilla L337-410 (BattleAI_SetupAIData: 100 for usable moves, 0 for limited ones, a random target in doubles, the trainer's aiFlags) + L426-476 (ChooseMoveOrAction_Singles: one script per set flag bit, then the top score, ties picked at random) + L602-646 (BattleAI_DoAIProcessing: runs the table's script for the current bit); data/battle_ai_scripts.s @vanilla L15-42 (gBattleAI_ScriptsTable: the ten per-move scripts plus the three battle-type scripts); include/constants/battle_ai.h @vanilla L37-50 (the ten per-move bits and the three battle-type bits); src/battle_ai_main.c @origin/expansion L59-93 (sBattleAiFuncTable: nine per-move C functions plus the three battle-type scripts) + L206-239 (BattleAI_SetupAIData: AI_SCORE_DEFAULT 100, limited moves zeroed, per-battler state) + L260-265 (ComputeBattleAiScores: the precompute the turn loop calls) + L495-553 (AI_ShouldSwitchIfBadMoves: switch out when every move scores below the threshold) + L555-612 (ChooseMoveOrAction_Singles: the same flag loop, plus AI_CHOICE_SWITCH) + L746-779 (BattleAI_DoAIProcessing: the table dispatch); include/constants/battle_ai.h @origin/expansion L28-48 (the eighteen flag bits) + L57 (AI_SCORE_DEFAULT 100); include/battle_ai_main.h @origin/expansion L4-8 (AI_CHOICE_SWITCH: the switch return value)"
+    },
+    {
+      "id": "switching",
+      "heading": "When it switches, and to what",
+      "text": "Before it picks a move, the AI asks itself one question: is staying actually a good idea? The first checks are about being stuck: wrapped, rooted, pinned by Shadow Tag or Arena Trap, or the last Pokémon standing, and the answer is stay. After that come the reasons to leave: a Perish Song counter about to hit, Wonder Guard about to wall the team, an opponent move that gets absorbed, or a status that a switch would cure.\n\nEX runs a longer list. It guards the very first turn of a single battle, checks that a switch-in would survive the field hazards, and compares the damage before committing. It also holds its ace in reserve: the last party member is not counted as a switch option until it is the only one left.\n\nWhich teammate it actually picks is a different calculation. Vanilla first looks for a well typed teammate that also carries a super effective move, and falls back to whichever available Pokémon hits hardest. EX hands the job to a smarter selector for trainers flagged for it, which weighs offence and defence differently depending on whether the switch is a forced one after a faint or a voluntary one.",
+      "source": "src/battle_ai_switch_items.c @vanilla L430-529 (ShouldSwitch: the stuck checks, then Perish Song, Wonder Guard, move absorption, Natural Cure; stay when a super effective move or raised stats) + L531-606 (AI_TrySwitchOrUseItem: the trainer-only switch/item decision) + L632-796 (GetMostSuitableMonToSwitchInto: the typing loop with the documented damage-comparison quirk, then the most-damage fallback) + L814-950 (ShouldUseItem: the branch that finds no items); src/battle_ai_switch_items.c @origin/expansion L42-49 (IsAceMon: the ace is not a switch option) + L589-598 (ShouldPreventFirstTurnSwitching) + L810-872 (CanMonSurviveHazardSwitchin) + L957-1073 (ShouldSwitch: the extended checklist) + L1075-1142 (AI_TrySwitchOrUseItem per battler) + L1936-2032 (GetMostSuitableMonToSwitchInto: the precomputed choice, the SMART_MON_CHOICES routing, the ace as last resort)"
+    },
+    {
+      "id": "teams-are-generated",
+      "heading": "Teams are rolled, not written",
+      "text": "No trainer in Emerald Rogue has a fixed team. Every encounter rolls a fresh one. The game picks a trainer class for the difficulty at hand, computes a level and a flat IV from the difficulty range (easy through brutal), and sizes the party, with key trainers such as gym leaders, rivals and the Elite Four scaling up as the run goes on. Each slot is then filled by a species query over the active dex and a competitive preset that supplies the moves, ability and held item. The finished team is ordered: key trainers lead with their strongest mon, with a gentler clamp early in the run so a weak early battle doesn't get an unfairly strong lead.\n\nThe same pass also decides how well the trainer fights. A handful of AI strategy flags are switched on per difficulty range, and the smarter the setting, the more of them: trying to faint the player's active, setting up on turn one, thinking hard about switching, and saving the ace. The Auto Battler campaign, or a curse that forces a dumb AI, flips them off for the duration: in Vanilla every strategy flag is cleared, in EX most of them are.",
+      "source": "src/rogue_trainers.c @vanilla L939-1010 (Rogue_ChooseTrainerId: the trainer pick) + L118-121 (Rogue_IsKeyTrainer: boss, rival or team boss) + L123-142 (GetTrainerLevel) + L389-434 (Rogue_CalculateTrainerMonLvl: the calm/average/tough level formulas) + L1681-1789 (CalculateMonFixedIV: flat IVs per difficulty) + L1853-1988 (CalculatePartyMonCount) + L2127-2200 (Rogue_CreateTrainerParty: pokeballs, reorder, special mons) + L2202-2320 (CreateTrainerPartyInternal: level, IV, count, scratch settings) + L2890-3076 (SampleNextSpeciesInternal: the species query) + L3202-3308 (UseCompetitiveMoveset) + L3335-3629 (SelectNextPreset: the moves/ability/item preset) + L4022-4106 (ReorderPartyMons: key trainers re-sorted by sort score, the pre-Elite-Four clamp) (identical @origin/expansion); src/rogue_trainers.c @origin/expansion L4200-4283 (AssignAnySpecialMons: the EX-only Dynamax/Tera slot); src/rogue_baked.c @vanilla L904-979 (Rogue_ModifyTrainer: the AI flag assembly and the dumb-AI carve-out) (identical @origin/expansion); include/constants/rogue.h @vanilla L379-383 (the difficulty anchors: gyms start at 0, gym mid at 4, the Elite Four at 8, the Champion at 12, the final battle at 13) / @origin/expansion L379-383 (same values)"
+    }
+  ],
+  "records": [
+    {
+      "id": "ai-script-table",
+      "name": "The AI script table",
+      "description": "Move choice is a scoring pass. Each of the four moves gets a score, then the highest wins and ties are broken by a coin flip. The scores are shaped by per-move AI scripts, one per flag bit, that walk the move list and nudge scores up or down.",
+      "steps": [
+        "SetupAIData zeroes the AI thinking state, seeds each usable move at 100 (limited moves at 0), picks a target, and loads the trainer's aiFlags.",
+        "ChooseMoveOrAction_Singles shifts the flag bits one at a time; each set bit runs its script over all four moves.",
+        "Vanilla resolves scripts through gBattleAI_ScriptsTable (ten assembly entries); EX resolves them through sBattleAiFuncTable (nine C functions).",
+        "The top score wins, ties picked at random; EX can also return AI_CHOICE_SWITCH when AI_ShouldSwitchIfBadMoves trips."
+      ],
+      "versions": ["vanilla", "ex"],
+      "differences": {
+        "vanilla": "Ten assembly scripts in data/battle_ai_scripts.s, behind the AI_SCRIPT_* bits of include/constants/battle_ai.h.",
+        "ex": "Nine C functions in src/battle_ai_main.c, behind the AI_FLAG_* bits; the header marks bit 7 (double battle) as removed and split into the bad-move and good-move checks, though the table still holds AI_DoubleBattle in that slot."
+      },
+      "source": "data/battle_ai_scripts.s @vanilla L15-42 (gBattleAI_ScriptsTable); src/battle_ai_script_commands.c @vanilla L337-410 (score seeding and aiFlags) + L426-476 (the flag loop, the top score, the random tie-break) + L602-646 (dispatch through gBattleAI_ScriptsTable); include/constants/battle_ai.h @vanilla L37-50 (the vanilla bits); src/battle_ai_main.c @origin/expansion L59-93 (sBattleAiFuncTable) + L206-239 (BattleAI_SetupAIData) + L555-612 (the flag loop plus AI_CHOICE_SWITCH) + L746-779 (dispatch); include/constants/battle_ai.h @origin/expansion L28-48 (the EX bits) + L57 (AI_SCORE_DEFAULT); include/battle_ai_main.h @origin/expansion L4-8 (AI_CHOICE_SWITCH)"
+    },
+    {
+      "id": "trainer-ai-flags",
+      "name": "Trainer AI flags",
+      "description": "Rogue_ModifyTrainer assigns each trainer its AI flags when the battle is created. Both builds start from the base of check bad moves plus check viability, then add try to faint and setup on the first turn from the same difficulty predicates; EX adds more (see the EX strategy flags).",
+      "steps": [
+        "Key trainers are bosses, rivals and team bosses (Rogue_IsKeyTrainer).",
+        "Easy: base only; key trainers get try to faint from run difficulty 2, and setup on turn one from difficulty 2.",
+        "Average: key trainers always get try to faint, other trainers from difficulty 3; setup on turn one is key trainer only.",
+        "Hard: everyone gets try to faint; setup on turn one from difficulty 5.",
+        "Brutal: everything on.",
+        "Dumb AI (the Auto Battler campaign or the forced dumb AI curse): Vanilla clears every flag, EX clears the strategy flags but keeps smart switching and the ace."
+      ],
+      "versions": ["vanilla", "ex"],
+      "differences": {
+        "vanilla": "Only the four script bits: CHECK_BAD_MOVE and CHECK_VIABILITY always, TRY_TO_FAINT from the smart predicate, SETUP_FIRST_TURN from the setup predicate. The double battle bit is added by SetupAIData itself during doubles.",
+        "ex": "The base grows to CHECK_BAD_MOVE | CHECK_VIABILITY | WILL_SUICIDE; the smart predicate adds TRY_TO_FAINT | HELP_PARTNER | SMART_MON_CHOICES; separate predicates add SMART_SWITCHING and DOUBLE_BATTLE, and a gimmick battle adds ACE_POKEMON."
+      },
+      "source": "src/rogue_baked.c @vanilla L904-979 (Rogue_ModifyTrainer: both the ROGUE_EXPANSION and the plain branches, the dumb-AI carve-out, and the commented-out automation flag) (identical @origin/expansion); src/rogue_trainers.c @vanilla L118-121 (Rogue_IsKeyTrainer) + L552-610 (Rogue_ShouldTrainerSmartSwitch) + L612-635 (Rogue_ShouldTrainerBeDoubleAware) + L638-666 (Rogue_ShouldTrainerTrySetup) + L668-693 (Rogue_ShouldTrainerBeSmart) + L735-745 (Rogue_ShouldTrainerSaveAceMon) (identical @origin/expansion); include/constants/battle_ai.h @vanilla L37-50 (the vanilla script bits) / @origin/expansion L28-48 (the EX flag bits); include/constants/rogue.h @vanilla L379-383 (the difficulty anchors the predicates compare against) / @origin/expansion L379-383 (same values); include/constants/rogue.h @vanilla L30 (ROGUE_FEATURE_AUTOMATION, commented out) / @origin/expansion L30 (same line)"
+    },
+    {
+      "id": "ex-strategy-flags",
+      "name": "EX strategy flags",
+      "description": "EX grows the AI flag set from nine bits to eighteen (Vanilla has no strategy flags at all, only the four script bits plus the double battle bit SetupAIData adds in doubles). Beyond the per-move script bits, Rogue grants trainers WILL_SUICIDE (always set, so the AI may use self destruct moves), HELP_PARTNER, SMART_MON_CHOICES, SETUP_FIRST_TURN, SMART_SWITCHING, DOUBLE_BATTLE and ACE_POKEMON, each gated by its own difficulty predicate. A handicap bit, NEGATE_UNAWARE, makes the AI unaware of negating effects, but Rogue never sets it.",
+      "steps": [
+        "SMART_SWITCHING: easy, key trainers from difficulty 12; average, key trainers from 7 and other trainers from 8; hard, key trainers from 2 and other trainers from 4; brutal, everyone.",
+        "DOUBLE_BATTLE: only during doubles; average, key trainers only; hard and brutal, everyone.",
+        "ACE_POKEMON: only when a Dynamax or Tera battle is on, and the trainer is outside the gimmick's best slot.",
+        "HELP_PARTNER and SMART_MON_CHOICES ride the smart predicate (see the trainer AI flags)."
+      ],
+      "versions": ["ex"],
+      "source": "src/rogue_baked.c @origin/expansion L923-945 (the ROGUE_EXPANSION branch of Rogue_ModifyTrainer: the WILL_SUICIDE base and the five gated additions); include/constants/battle_ai.h @origin/expansion L28-50 (the eighteen bits, NEGATE_UNAWARE at bit 9); src/rogue_trainers.c @origin/expansion L552-610 (Rogue_ShouldTrainerSmartSwitch) + L612-635 (Rogue_ShouldTrainerBeDoubleAware) + L638-666 (Rogue_ShouldTrainerTrySetup) + L668-693 (Rogue_ShouldTrainerBeSmart) + L735-745 (Rogue_ShouldTrainerSaveAceMon) (identical @origin/expansion)"
+    },
+    {
+      "id": "switching-decisions",
+      "name": "When the AI switches",
+      "description": "Before choosing a move, the AI runs ShouldSwitch. A stuck Pokémon never leaves: wrapped, rooted, pinned, or the last mon standing. Otherwise the checklist decides: the vanilla list is short, the EX list is long, and the ace is held back.",
+      "steps": [
+        "Both: no switch when wrapped, rooted, or pinned (Shadow Tag and Arena Trap in Vanilla; any escape-preventing ability in EX), and a teammate must be ready to come in.",
+        "Vanilla: switch when Perish Song is counting down, Wonder Guard walls the team, an opponent move is about to be absorbed, or a switch would cure a status (Natural Cure); stay when the active has a super effective move or raised stats.",
+        "EX: adds a first-turn guard for singles, a hazard check (a SMART_SWITCHING trainer will not switch into a mon that cannot survive the field), all moves too weak, a better-ability teammate, the active being encored, or lowered attack stats.",
+        "EX: the ace mon (ACE_POKEMON) is not a switch option, unless it is the only mon left."
+      ],
+      "versions": ["vanilla", "ex"],
+      "differences": {
+        "vanilla": "The checklist is short: Perish Song, Wonder Guard, move absorption, Natural Cure, then the stay checks and the super effective move pair.",
+        "ex": "The same function grows a long checklist of named helpers (ShouldSwitchIfGameStatePrompt, ShouldSwitchIfAllBadMoves, ShouldSwitchIfAbilityBenefit, HasBadOdds, ShouldSwitchIfEncored, AreAttackingStatsLowered) plus the first-turn guard, the hazard check, and the ace reservation."
+      },
+      "source": "src/battle_ai_switch_items.c @vanilla L430-529 (ShouldSwitch: the stuck checks and the checklist) + L531-606 (AI_TrySwitchOrUseItem: trainer battles only); src/battle_ai_switch_items.c @origin/expansion L42-49 (IsAceMon) + L73-218 (HasBadOdds) + L220-233 (ShouldSwitchIfAllBadMoves) + L235-299 (ShouldSwitchIfWonderGuard) + L418-587 (ShouldSwitchIfGameStatePrompt) + L589-598 (ShouldPreventFirstTurnSwitching) + L600-657 (ShouldSwitchIfAbilityBenefit) + L810-872 (CanMonSurviveHazardSwitchin) + L957-1073 (ShouldSwitch: the extended checklist) + L1075-1142 (AI_TrySwitchOrUseItem per battler)"
+    },
+    {
+      "id": "switch-mon-selection",
+      "name": "Picking the switch-in",
+      "description": "Once the AI decides to switch, it picks the teammate. Vanilla scores candidates by typing: it wants a mon that resists the opponent and carries at least one super effective move, falling back to whichever available mon hits hardest. EX's SMART_MON_CHOICES trainers get an integrated selector that weighs offence and defence, and the ace is the last resort.",
+      "steps": [
+        "Vanilla: the typing loop modulates each candidate against the active opponent's types and applies a documented quirk in the comparison, then requires a super effective move; the fallback loop computes real damage per move and takes the hardest hitter.",
+        "EX: GetMostSuitableMonToSwitchInto reuses a precomputed choice when one exists; SMART_MON_CHOICES trainers route to GetBestMonIntegrated, which weighs offence and defence with different weights for a forced switch after a faint; everyone else runs the baton pass, type matchup, and damage helpers in order.",
+        "EX: the ace mon is excluded from every helper and only comes in when it is the last mon left; the forced-switch fallback in the controller skips it unless nothing else is alive."
+      ],
+      "versions": ["vanilla", "ex"],
+      "differences": {
+        "vanilla": "Typing first, damage second; the typing comparison is a documented quirk (it keeps the type that takes the most damage).",
+        "ex": "A smarter selector behind AI_FLAG_SMART_MON_CHOICES, with the ace mon reserved and a precomputed switch-in candidate the controller reads first."
+      },
+      "source": "src/battle_ai_switch_items.c @vanilla L632-796 (GetMostSuitableMonToSwitchInto: the typing loop, the documented quirk, the super effective move check, the damage fallback); src/battle_ai_switch_items.c @origin/expansion L1146-1175 (GetBestMonBatonPass) + L1177-1238 (GetBestMonTypeMatchup) + L1240-1271 (GetBestMonDmg) + L1715-1934 (GetBestMonIntegrated: the SMART_MON_CHOICES selector) + L1936-2032 (GetMostSuitableMonToSwitchInto: the precomputed choice, the smart routing, the ace reservation); src/battle_main.c @origin/expansion L4182-4183 (the precomputed switch-in candidate); src/battle_controller_opponent.c @origin/expansion L662-720 (OpponentHandleChoosePokemon: the ace-mon guard on the forced-switch fallback)"
+    },
+    {
+      "id": "team-generation",
+      "name": "Generated trainer teams",
+      "description": "No trainer has a fixed team. Every encounter rolls one: a trainer class for the difficulty at hand, a level and a flat IV from the difficulty range, a party size, then a species query and a competitive preset per slot. Key trainers get the best leads.",
+      "steps": [
+        "Rogue_ChooseTrainerId picks the trainer for the difficulty; GetTrainerLevel resolves bosses and rivals first, then any level override, then the run formula.",
+        "Rogue_CalculateTrainerMonLvl maps the run's difficulty modifier to a level (the calm/average/tough formulas); CalculateMonFixedIV sets a flat IV per difficulty; CalculatePartyMonCount sizes the party.",
+        "CreateTrainerPartyInternal fills the party: ConfigurePartyScratchSettings seeds the generator, SampleNextSpeciesInternal queries a species per slot, UseCompetitiveMoveset decides whether a mon gets a competitive set, and SelectNextPreset picks the moves, ability and held item.",
+        "ReorderPartyMons re-sorts key trainers' parties by a per-mon sort score (strongest lead up front, clamped before the Elite Four so an early-run lead isn't forced); AssignAnySpecialMons (EX) places the Dynamax or Tera mon."
+      ],
+      "versions": ["vanilla", "ex"],
+      "differences": {
+        "vanilla": "No special-mon step: Dynamax and Tera battles are not part of the vanilla build.",
+        "ex": "AssignAnySpecialMons reserves the gimmick slot (Dynamax or Tera) when the battle uses one."
+      },
+      "source": "src/rogue_trainers.c @vanilla L939-1010 (Rogue_ChooseTrainerId) + L123-142 (GetTrainerLevel) + L389-434 (Rogue_CalculateTrainerMonLvl) + L1681-1789 (CalculateMonFixedIV) + L1853-1988 (CalculatePartyMonCount) + L2127-2200 (Rogue_CreateTrainerParty) + L2202-2320 (CreateTrainerPartyInternal) + L2890-3076 (SampleNextSpeciesInternal) + L3202-3308 (UseCompetitiveMoveset) + L3335-3629 (SelectNextPreset) + L4022-4106 (ReorderPartyMons) (identical @origin/expansion); src/rogue_trainers.c @origin/expansion L4200-4283 (AssignAnySpecialMons: the EX-only gimmick slot)"
+    },
+    {
+      "id": "trainers-never-use-items",
+      "name": "No trainer items",
+      "description": "Trainers never use items in trainer battles. Rogue_OverrideTrainerItems sets every one of the four slots to ITEM_NONE and returns TRUE, so the item setup (BattleAI_HandleItemUseBeforeAISetup in Vanilla, BattleAI_SetupItems in EX) copies nothing into the battle history and the AI's ShouldUseItem branch always finds an empty bag.",
+      "versions": ["vanilla", "ex"],
+      "differences": {
+        "vanilla": "The override is called from BattleAI_HandleItemUseBeforeAISetup, which also seeds the AI setup for the move choice.",
+        "ex": "The override is called from BattleAI_SetupItems, the item half of the EX AI setup."
+      },
+      "source": "src/rogue_controller.c @vanilla L7697-7707 (Rogue_OverrideTrainerItems: all four slots ITEM_NONE, returns TRUE) / @origin/expansion L7688-7698 (same function); src/battle_ai_script_commands.c @vanilla L289-335 (BattleAI_HandleItemUseBeforeAISetup: only non-ITEM_NONE items enter the battle history); src/battle_ai_main.c @origin/expansion L97-141 (BattleAI_SetupItems: the same loop); include/data.h @vanilla L8 (MAX_TRAINER_ITEMS 4) / @origin/expansion L8 (same value)"
+    }
+  ]
+}

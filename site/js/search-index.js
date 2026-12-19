@@ -68,8 +68,8 @@
  * description, anchor ''), data/site.json's own home-page content: the
  * `hero` block (eyebrow, title, subtitle, the stat value+label pairs)
  * and every `prose` block (heading + text; issue #50): every `prose`
- * block of the 16 content data files (heading + text + the structured
- * diagram fields), and every record of the 16 content files (name +
+ * block of the 17 content data files (heading + text + the structured
+ * diagram fields), and every record of the 17 content files (name +
  * description + the per-version variant fields + the data-specific chip
  * text the rendering page emits + the structured diagram fields + both
  * string-form `differences` notes). The pokedex file is a LAZY chunk
@@ -239,9 +239,10 @@
   var VERSION_IDS = ['vanilla', 'ex'];
   var BOTH_VERSIONS = ['vanilla', 'ex'];
 
-  /** The 16 content data files (every data/*.json except site.json). */
+  /** The 17 content data files (every data/*.json except site.json). */
   var CONTENT_FILES = [
     'adventure',
+    'ai',
     'campaigns',
     'charms',
     'followmons',
@@ -562,6 +563,9 @@
       page: 'gameplay',
       map: { 'how-the-path-works': '#gp-run', 'boss-ladder': '#gp-boss', 'reading-the-rooms': '#gp-rooms' }
     },
+    // the mechanics AI section (issue #221 T3b): the page-local prose
+    // blocks + the record cards render into #mech-ai
+    ai: { page: 'mechanics', anchor: '#mech-ai' },
     campaigns: { page: 'mechanics', anchor: '#mech-campaigns' },
     charms: { page: 'mechanics', anchor: '#mech-charms' },
     followmons: { page: 'mechanics', anchor: '#mech-followmons' },
@@ -642,6 +646,8 @@
     switch (fileId) {
       case 'adventure':
         return { page: 'gameplay', anchor: card, section: record.category === 'boss' ? '#gp-boss' : '#gp-rooms' };
+      case 'ai':
+        return { page: 'mechanics', anchor: card, section: '#mech-ai' };
       case 'campaigns':
         // config.js owns the trigger record (the easter-egg phrase table
         // is parsed out of its description): it has no card of its own,
@@ -711,6 +717,15 @@
 
   var RECORD_EXTRACTORS = {
     adventure: descriptionParts,
+    // the AI record cards render their `steps` list as card content
+    // (pages/mechanics.js, issue #221 T3b): the guard scans the same
+    // fields (test/prose-style.test.mjs RECORD_TEXT_PATHS)
+    ai: function (r) {
+      var parts = descriptionParts(r);
+      var steps = arr(r.steps);
+      for (var i = 0; i < steps.length; i++) parts = parts.concat(toParts(steps[i]));
+      return parts;
+    },
     campaigns: descriptionParts,
     charms: descriptionParts,
     followmons: descriptionParts,
@@ -1219,7 +1234,7 @@
   /**
    * Build the full site search index (version-independent: see the
    * header doc). Every nav page, data/site.json's own hero + prose
-   * blocks, and every prose block and record of the 16 content data
+   * blocks, and every prose block and record of the 17 content data
    * files gets one entry (three prose blocks also render on the gameplay
    * page and get a second entry there).
    */
@@ -1357,7 +1372,7 @@
 
   /**
    * Structural sanity over a built index. Silent when healthy: measured, not
-   * assumed: 0 sanity warnings over the index built from all 17 bundled data
+   * assumed: 0 sanity warnings over the index built from all 18 bundled data
    * files. Warns once on any violation: a real check that should only fire if
    * the mapping tables and data drift apart.
    *
@@ -1367,7 +1382,7 @@
    * site.json's `prose`, and NONE of those carries a table-derived `page`,
    * which is exactly what the nav-membership check below guards. Both were
    * measured side by side: 13 entries / 0 sanity warnings unbundled against
-   * 2290 / 0 bundled, the whole difference being the 16 content files.
+   * 2301 / 0 bundled, the whole difference being the 17 content files.
    */
   function sanityCheck(entries) {
     var problems = [];

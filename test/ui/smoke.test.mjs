@@ -88,6 +88,23 @@ if (ROOM_CARD_ANCHORS === 0 || ROOM_MODE_CHIPS === 0) {
   );
 }
 
+// issue #221: the Battle AI section (the 7th mechanics page section) —
+// the version-scoped records of data/ai.json render as .mech-card cards
+// (mechanics.js), and the records carrying a `steps` array also render
+// one numbered .step-strip of one .step-strip__step cell per step
+// (mechanics.js aiSteps; the contract .step-strip from components.css).
+const ai = JSON.parse(readFileSync(path.join(root, 'data', 'ai.json'), 'utf8'));
+const AI_RECORDS = (Array.isArray(ai.records) ? ai.records : []).filter(
+  (r) => Array.isArray(r.versions) && r.versions.includes(VERSION)
+);
+const AI_STEP_RECORDS = AI_RECORDS.filter((r) => Array.isArray(r.steps) && r.steps.length);
+const AI_STEPS = AI_STEP_RECORDS.reduce((n, r) => n + r.steps.length, 0);
+if (AI_RECORDS.length === 0 || AI_STEPS === 0) {
+  throw new Error(
+    `data/ai.json: the issue #221 Battle AI fixture drifted (${AI_RECORDS.length} records, ${AI_STEPS} steps for version ${VERSION})`
+  );
+}
+
 let server;
 before(async () => {
   // No Playwright → every test self-skips; skip the dist/ build too so a
@@ -465,8 +482,23 @@ const PAGES = [
       },
       mechCards: {
         sel: '.mech-card',
-        expected: 98,
-        why: `every record card on the page under version ${VERSION}: 43 charms.json + 13 followmons.json + 10 gameshow.json + 8 timeofday.json (includes the 1 EX-only seasonal-species record) + 14 unique-mons.json + 10 campaigns.json = 98 (mechanics.js grid)`,
+        expected: 98 + AI_RECORDS.length,
+        why: `every record card on the page under version ${VERSION}: 43 charms.json + 13 followmons.json + 10 gameshow.json + 8 timeofday.json (includes the 1 EX-only seasonal-species record) + 14 unique-mons.json + 10 campaigns.json = 98, plus ${AI_RECORDS.length} Battle AI records from data/ai.json (${AI_RECORDS.length} of the ${ai.records.length} records carry version ${VERSION}) (mechanics.js grid, issue #221)`,
+      },
+      aiSection: {
+        sel: '#mech-ai',
+        expected: 1,
+        why: `data/ai.json: the Battle AI section is the 7th mechanics page section (#mech-ai, after Legacy Campaigns; mechanics.js ROGUE.section, issue #221)`,
+      },
+      aiStepStrips: {
+        sel: '#mech-ai .step-strip',
+        expected: AI_STEP_RECORDS.length,
+        why: `data/ai.json: ${AI_STEP_RECORDS.length} of the ${AI_RECORDS.length} version-${VERSION} AI records carry a non-empty \`steps\` array (the No trainer items record carries none) → one numbered .step-strip per such record inside its card (mechanics.js aiSteps, issue #221)`,
+      },
+      aiStepCells: {
+        sel: '#mech-ai .step-strip__step',
+        expected: AI_STEPS,
+        why: `data/ai.json: the six AI records' \`steps\` arrays hold ${AI_STEPS} steps in total (4 + 6 + 4 + 4 + 3 + 4) → one .step-strip__step cell per step (mechanics.js aiSteps, issue #221)`,
       },
       stackRows: {
         sel: '.stacks__row',

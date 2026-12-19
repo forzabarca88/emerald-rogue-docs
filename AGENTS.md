@@ -14,6 +14,10 @@
 
 ## Important Notes
 
+### Game knowledge
+
+- **NEVER use pre-existing Pokémon knowledge** when documenting or reasoning about the game. Emerald Rogue is a vastly modified game in terms of mechanics. Every assumption about game behaviour **must** be verified against the Emerald Rogue source code (`references/pokeemerald-rogue`) only.
+
 ### AI Use Disclosure
 
 All content intended for end-users (such as `README.md`, as well as the footer for every page of the website) **must** contain the following note in an appropriate section:
