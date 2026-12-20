@@ -12,11 +12,11 @@
  *   5. Unique mons (the lab)
  *   6. Legacy Campaigns: the hidden-phrase unlock record plus all seven
  *      campaign-mode records
- *   7. Battle AI (issue #221): the four plain prose blocks (the
- *      controller, move scoring, switching, team generation: each with
- *      its source citation), then the record cards; the six records that
- *      carry a `steps` array render a compact numbered step strip inside
- *      the card (ADR-0010 data-derived visual)
+ *   7. Battle AI (issue #221): the single plain prose block (the
+ *      sixty-second version: with its source citation), then the record
+ *      cards; the two records that carry a `steps` array (the move
+ *      pipeline and the switching decision) render a compact numbered
+ *      step strip inside the card (ADR-0010 data-derived visual)
  *
  * Every card carries its version badge, a per-version "differs in" note
  * where the record has `differences`, and its source citation. An

@@ -493,12 +493,12 @@ const PAGES = [
       aiStepStrips: {
         sel: '#mech-ai .step-strip',
         expected: AI_STEP_RECORDS.length,
-        why: `data/ai.json: ${AI_STEP_RECORDS.length} of the ${AI_RECORDS.length} version-${VERSION} AI records carry a non-empty \`steps\` array (the No trainer items record carries none) → one numbered .step-strip per such record inside its card (mechanics.js aiSteps, issue #221)`,
+        why: `data/ai.json: ${AI_STEP_RECORDS.length} of the ${AI_RECORDS.length} version-${VERSION} AI records carry a non-empty \`steps\` array (the move pipeline and the switching decision records) → one numbered .step-strip per such record inside its card (mechanics.js aiSteps, issue #221)`,
       },
       aiStepCells: {
         sel: '#mech-ai .step-strip__step',
         expected: AI_STEPS,
-        why: `data/ai.json: the six AI records' \`steps\` arrays hold ${AI_STEPS} steps in total (4 + 6 + 4 + 4 + 3 + 4) → one .step-strip__step cell per step (mechanics.js aiSteps, issue #221)`,
+        why: `data/ai.json: the ${AI_STEP_RECORDS.length} step-carrying records' \`steps\` arrays hold ${AI_STEPS} steps in total (${AI_STEP_RECORDS.map((r) => r.steps.length).join(' + ')}) → one .step-strip__step cell per step (mechanics.js aiSteps, issue #221)`,
       },
       stackRows: {
         sel: '.stacks__row',

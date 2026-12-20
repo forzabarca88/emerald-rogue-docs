@@ -717,13 +717,25 @@
 
   var RECORD_EXTRACTORS = {
     adventure: descriptionParts,
-    // the AI record cards render their `steps` list as card content
-    // (pages/mechanics.js, issue #221 T3b): the guard scans the same
-    // fields (test/prose-style.test.mjs RECORD_TEXT_PATHS)
-    ai: function (r) {
-      var parts = descriptionParts(r);
+    // the AI record cards render their `steps` list as card content and
+    // their `factors` rows as a scored-evidence table (label + note;
+    // pages/mechanics.js, issue #221): the guard scans the same fields
+    // (test/prose-style.test.mjs RECORD_TEXT_PATHS). Factor rows are
+    // edition-scoped (a row's `versions` absent = always visible, the
+    // same convention as the record-level versions); the delta numbers
+    // stay OUT of the haystack (ADR-0008: structured numbers are data,
+    // the rendered table carries them).
+    ai: function (r, edition) {
+      var parts = descriptionParts(r, edition);
       var steps = arr(r.steps);
       for (var i = 0; i < steps.length; i++) parts = parts.concat(toParts(steps[i]));
+      var factors = arr(r.factors);
+      for (var j = 0; j < factors.length; j++) {
+        var f = factors[j];
+        if (!f || typeof f !== 'object') continue;
+        if (edition && Array.isArray(f.versions) && f.versions.indexOf(edition) === -1) continue;
+        parts = parts.concat(toParts(f.label), toParts(f.note));
+      }
       return parts;
     },
     campaigns: descriptionParts,

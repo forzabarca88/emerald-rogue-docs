@@ -123,12 +123,16 @@ const SWEPT = [
  * Sweep 3/4 fixed the settings notes, the game-modes rules and the
  * routes `differences`; sweep 4/4 fixed the last of these fields in the
  * swept files (safari short/steps, charms/gameshow differences, ...).
+ * Issue #221 added the Battle AI `factors` rows (label + note), which
+ * are swept from here on so the em-dash ban covers the new copy.
  */
 const RECORD_TEXT_PATHS = [
   'description',
   'effect',
   'short',
   'note',
+  'factors[].label',
+  'factors[].note',
   'gateNote',
   'steps[]',
   'rules[].label',
