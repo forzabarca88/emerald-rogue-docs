@@ -133,7 +133,7 @@ export function buildPrPayload({ head, base, title, body = '', issue }) {
       : typeof issue === 'string' && /^\d+$/.test(issue.trim())
         ? Number.parseInt(issue.trim(), 10)
         : null;
-  const closing = issueNumber ? `Closes #${issueNumber}` : null;
+  const closing = issueNumber !== null && issueNumber > 0 ? `Closes #${issueNumber}` : null;
   // Word-boundary check: `Closes #2230` must not suppress appending
   // `Closes #223`, and extra whitespace between `Closes` and `#N`
   // still counts as an existing closing line.
@@ -292,9 +292,17 @@ class GithubWorkflowClient {
         commitSha =
           (await this.exec(['git', 'rev-parse', branch])).stdout.trim() ||
           (this.dryRun ? '<resolved-local-sha>' : '');
-      } catch {
-        // A failed rev-parse (e.g. a missing local ref) is an argument
-        // problem, not an API failure: surface it as a usage error.
+      } catch (err) {
+        // Only an unknown revision / ambiguous argument means the local
+        // ref does not exist, which is an argument problem: surface it
+        // as a usage error. Any other failure (timeout, missing git
+        // binary, permission error, ...) is an environment problem and
+        // must surface as the original generic error (exit 1), not exit 2.
+        // `exec()` folds stderr into the wrapped message, so inspect both.
+        const detail = `${err?.message ?? ''} ${err?.stderr ?? ''}`;
+        if (!detail.includes('unknown revision') && !detail.includes('ambiguous argument')) {
+          throw err;
+        }
         throw new UsageError(
           `Could not resolve a commit SHA for branch "${branch}": git rev-parse failed. ` +
             'The local ref may not exist; pass --sha <sha> to branch from an explicit SHA instead.',
@@ -602,7 +610,7 @@ export async function main(argv, deps = {}) {
     switch (command) {
       case 'create-branch': {
         if (!positionals[0]) throw new UsageError('create-branch requires a <branch> argument.');
-        await client.createBranch(positionals[0], flags.sha);
+        await client.createBranch(positionals[0], stringFlag(flags, 'sha'));
         break;
       }
       case 'push': {

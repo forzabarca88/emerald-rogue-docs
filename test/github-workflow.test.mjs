@@ -268,6 +268,27 @@ test('createBranch turns a failed git rev-parse into a usage error, not a generi
   assert.deepEqual(gitCalls, [['git', 'rev-parse', 'missing-branch']]);
 });
 
+test('createBranch rethrows non-unknown-revision git failures as generic errors, not usage errors', async () => {
+  // ARRANGE — a git transport that fails without an unknown-revision
+  // signal (a missing git binary), not a missing local ref.
+  const { fetchImpl, calls } = fakeFetch(() => ({
+    body: { ref: 'refs/heads/some-branch', object: { sha: 'abc123' } },
+  }));
+  const run = async () => {
+    const err = new Error('spawn git ENOENT');
+    err.code = 'ENOENT';
+    throw err;
+  };
+  const client = makeClient({ fetch: fetchImpl, run });
+  // ACT + ASSERT — the original generic error surfaces (exit 1 via
+  // main), not a UsageError, and no API call is made.
+  await assert.rejects(
+    client.createBranch('some-branch'),
+    (err) => err instanceof Error && !(err instanceof UsageError) && /ENOENT/.test(err.message),
+  );
+  assert.equal(calls.length, 0);
+});
+
 test('bare string flags (--base, --head-sha) are usage errors, not values', async () => {
   // ARRANGE — recording transports that must stay untouched.
   const { fetchImpl, calls } = fakeFetch(() => ({ body: {} }));
@@ -311,6 +332,19 @@ test('buildPrPayload ignores a non-numeric issue instead of corrupting the Close
   // value; the digit string is coerced to the integer issue.
   assert.equal(nonNumeric.body, 'What changed.');
   assert.equal(numericString.body, 'What changed.\n\nCloses #223');
+});
+
+test('buildPrPayload ignores issue 0 and negative issues instead of emitting Closes #0 / Closes #-1', () => {
+  // ARRANGE — zero and negative issue values, as direct API callers
+  // can pass them (the CLI intFlag rejects negatives separately).
+  // ACT — build payloads for each.
+  const zero = buildPrPayload({ head: 'b', base: 'main', title: 't', body: 'What changed.', issue: 0 });
+  const negative = buildPrPayload({ head: 'b', base: 'main', title: 't', body: 'What changed.', issue: -1 });
+  const negativeString = buildPrPayload({ head: 'b', base: 'main', title: 't', body: 'What changed.', issue: '-1' });
+  // ASSERT — no closing line for any of them.
+  assert.equal(zero.body, 'What changed.');
+  assert.equal(negative.body, 'What changed.');
+  assert.equal(negativeString.body, 'What changed.');
 });
 
 test('CI predicate: only completed + success is green; waitForCi polls then throws on terminal non-success', async () => {
