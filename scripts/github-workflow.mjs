@@ -125,11 +125,19 @@ export function buildCreateRefPayload(branch, sha) {
  * line is appended to the body (once; an existing one is left alone).
  */
 export function buildPrPayload({ head, base, title, body = '', issue }) {
-  const closing = issue ? `Closes #${issue}` : null;
+  // Only an integer (or digit-string) issue may reach the RegExp below;
+  // a non-numeric value is ignored rather than corrupting the pattern.
+  const issueNumber =
+    Number.isInteger(issue)
+      ? issue
+      : typeof issue === 'string' && /^\d+$/.test(issue.trim())
+        ? Number.parseInt(issue.trim(), 10)
+        : null;
+  const closing = issueNumber ? `Closes #${issueNumber}` : null;
   // Word-boundary check: `Closes #2230` must not suppress appending
   // `Closes #223`, and extra whitespace between `Closes` and `#N`
   // still counts as an existing closing line.
-  const hasClosing = closing ? new RegExp(`Closes\\s+#${issue}\\b`).test(body) : false;
+  const hasClosing = closing ? new RegExp(`Closes\\s+#${issueNumber}\\b`).test(body) : false;
   const finalBody = closing && !hasClosing ? `${body}\n\n${closing}` : body;
   return { head, base, title, body: finalBody };
 }
@@ -272,14 +280,26 @@ class GithubWorkflowClient {
   }
 
   async createBranch(branch, sha) {
+    if (sha !== undefined && typeof sha !== 'string') {
+      throw new UsageError('--sha requires a value; pass --sha <sha> or omit it to resolve the SHA from the local ref.');
+    }
     let commitSha = sha;
     if (commitSha === undefined) {
       // Dry-run `exec()` returns empty stdout by design, so synthesise
       // a placeholder rather than failing: the plan still shows the
       // POST /git/refs call, with the SHA marked as unresolved.
-      commitSha =
-        (await this.exec(['git', 'rev-parse', branch])).stdout.trim() ||
-        (this.dryRun ? '<resolved-local-sha>' : '');
+      try {
+        commitSha =
+          (await this.exec(['git', 'rev-parse', branch])).stdout.trim() ||
+          (this.dryRun ? '<resolved-local-sha>' : '');
+      } catch {
+        // A failed rev-parse (e.g. a missing local ref) is an argument
+        // problem, not an API failure: surface it as a usage error.
+        throw new UsageError(
+          `Could not resolve a commit SHA for branch "${branch}": git rev-parse failed. ` +
+            'The local ref may not exist; pass --sha <sha> to branch from an explicit SHA instead.',
+        );
+      }
     }
     if (!commitSha) throw new UsageError(`Could not resolve a commit SHA for branch "${branch}".`);
     const result = await this.request({
@@ -478,6 +498,15 @@ function parseArgs(argv) {
   return { command: positionals[0], flags, positionals: positionals.slice(1) };
 }
 
+/** String flag value, or a usage error when a bare flag parsed as `true`. */
+function stringFlag(flags, name) {
+  const value = flags[name];
+  if (value !== undefined && typeof value !== 'string') {
+    throw new UsageError(`--${name} requires a value.`);
+  }
+  return value;
+}
+
 function intFlag(flags, name, fallback) {
   const value = flags[name];
   if (value === undefined) return fallback;
@@ -553,9 +582,12 @@ export async function main(argv, deps = {}) {
       return flags.help ? 0 : 2;
     }
     const config = {};
-    if (flags.owner !== undefined) config.owner = flags.owner;
-    if (flags.repo !== undefined) config.repo = flags.repo;
-    if (flags.base !== undefined) config.base = flags.base;
+    const owner = stringFlag(flags, 'owner');
+    if (owner !== undefined) config.owner = owner;
+    const repo = stringFlag(flags, 'repo');
+    if (repo !== undefined) config.repo = repo;
+    const baseFlag = stringFlag(flags, 'base');
+    if (baseFlag !== undefined) config.base = baseFlag;
     if (flags['request-timeout-ms'] !== undefined) {
       config.requestTimeoutMs = intFlag(flags, 'request-timeout-ms', DEFAULTS.requestTimeoutMs);
     }
@@ -579,19 +611,23 @@ export async function main(argv, deps = {}) {
         break;
       }
       case 'open-pr': {
-        if (!flags.head || !flags.title) throw new UsageError('open-pr requires --head and --title.');
+        const head = stringFlag(flags, 'head');
+        const title = stringFlag(flags, 'title');
+        const body = stringFlag(flags, 'body') ?? '';
+        if (!head || !title) throw new UsageError('open-pr requires --head and --title.');
         await client.openPr({
-          head: flags.head,
-          base: flags.base,
-          title: flags.title,
-          body: flags.body ?? '',
+          head,
+          base: baseFlag,
+          title,
+          body,
           issue: flags.issue !== undefined ? intFlag(flags, 'issue', 0) : undefined,
         });
         break;
       }
       case 'wait-ci': {
-        if (!flags['head-sha']) throw new UsageError('wait-ci requires --head-sha.');
-        await client.waitForCi({ headSha: flags['head-sha'], ...commonCi });
+        const headSha = stringFlag(flags, 'head-sha');
+        if (!headSha) throw new UsageError('wait-ci requires --head-sha.');
+        await client.waitForCi({ headSha, ...commonCi });
         break;
       }
       case 'merge': {
@@ -610,14 +646,17 @@ export async function main(argv, deps = {}) {
         break;
       }
       case 'ship': {
-        if (!flags.branch || !flags.title) throw new UsageError('ship requires --branch and --title.');
+        const branch = stringFlag(flags, 'branch');
+        const title = stringFlag(flags, 'title');
+        const body = stringFlag(flags, 'body') ?? '';
+        if (!branch || !title) throw new UsageError('ship requires --branch and --title.');
         await client.ship({
-          branch: flags.branch,
-          title: flags.title,
-          body: flags.body ?? '',
+          branch,
+          title,
+          body,
           issue: flags.issue !== undefined ? intFlag(flags, 'issue', 0) : undefined,
-          base: flags.base,
-          headSha: flags['head-sha'],
+          base: baseFlag,
+          headSha: stringFlag(flags, 'head-sha'),
           ...commonCi,
         });
         break;

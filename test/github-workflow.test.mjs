@@ -34,6 +34,7 @@ import {
   CiFailedError,
   CiTimeoutError,
   GithubApiError,
+  UsageError,
   main,
   scrubText,
 } from '../scripts/github-workflow.mjs';
@@ -208,6 +209,108 @@ test('createBranch posts the ref payload, and dry-run without --sha prints a pla
   assert.ok(!logs.some((line) => line.startsWith('Created branch')));
   assert.equal(dryFetch.calls.length, 0);
   assert.equal(dryRun.calls.length, 0);
+});
+
+test('createBranch rejects a bare --sha (non-string) as a usage error without touching transports', async () => {
+  // ARRANGE — recording transports that must stay untouched.
+  const { fetchImpl, calls } = fakeFetch(() => ({
+    body: { ref: 'refs/heads/test-branch', object: { sha: 'abc123' } },
+  }));
+  const { run, calls: gitCalls } = fakeRun('abc123\n');
+  const client = makeClient({ fetch: fetchImpl, run });
+  // ACT + ASSERT — the client rejects a non-string SHA, not passing
+  // `true` through to the POST /git/refs body.
+  await assert.rejects(
+    client.createBranch('test-branch', true),
+    (err) => err instanceof UsageError && /--sha/.test(err.message),
+  );
+  assert.equal(calls.length, 0);
+  assert.equal(gitCalls.length, 0);
+
+  // ARRANGE — the same bare flag through main() in dry-run mode.
+  const errors = [];
+  // ACT — run the CLI entry point.
+  const code = await main(['--dry-run', 'create-branch', 'test-branch', '--sha'], {
+    fetch: fetchImpl,
+    run,
+    env: {},
+    log: () => {},
+    err: (line) => errors.push(String(line)),
+    sleep: () => Promise.resolve(),
+  });
+  // ASSERT — exit 2 (usage error), no transport call, message names the flag.
+  assert.equal(code, 2);
+  assert.equal(calls.length, 0);
+  assert.equal(gitCalls.length, 0);
+  assert.match(errors.join('\n'), /--sha/);
+});
+
+test('createBranch turns a failed git rev-parse into a usage error, not a generic failure', async () => {
+  // ARRANGE — a git transport that fails like a missing local ref.
+  const { fetchImpl, calls } = fakeFetch(() => ({
+    body: { ref: 'refs/heads/missing-branch', object: { sha: 'abc123' } },
+  }));
+  const gitCalls = [];
+  const run = async (argv) => {
+    gitCalls.push(argv);
+    const err = new Error('Command failed: git rev-parse missing-branch');
+    err.stderr = "fatal: ambiguous argument 'missing-branch': unknown revision";
+    throw err;
+  };
+  const client = makeClient({ fetch: fetchImpl, run });
+  // ACT + ASSERT — a missing local ref is an argument error (exit 2
+  // via UsageError) pointing at --sha, and no API call is made.
+  await assert.rejects(
+    client.createBranch('missing-branch'),
+    (err) => err instanceof UsageError && /missing-branch/.test(err.message) && /--sha/.test(err.message),
+  );
+  assert.equal(calls.length, 0);
+  assert.deepEqual(gitCalls, [['git', 'rev-parse', 'missing-branch']]);
+});
+
+test('bare string flags (--base, --head-sha) are usage errors, not values', async () => {
+  // ARRANGE — recording transports that must stay untouched.
+  const { fetchImpl, calls } = fakeFetch(() => ({ body: {} }));
+  const { run, calls: gitCalls } = fakeRun('');
+  const deps = {
+    fetch: fetchImpl,
+    run,
+    env: { GH_TOKEN: 'test-token' },
+    log: () => {},
+    err: () => {},
+    sleep: () => Promise.resolve(),
+  };
+  // ACT — a bare --base on open-pr, then a bare --head-sha on wait-ci.
+  const baseCode = await main(['open-pr', '--head', 'b', '--title', 't', '--body', 'x', '--base'], deps);
+  const headShaCode = await main(['wait-ci', '--head-sha'], deps);
+  // ASSERT — both exit 2 and neither reaches a transport.
+  assert.equal(baseCode, 2);
+  assert.equal(headShaCode, 2);
+  assert.equal(calls.length, 0);
+  assert.equal(gitCalls.length, 0);
+});
+
+test('buildPrPayload ignores a non-numeric issue instead of corrupting the Closes check', () => {
+  // ARRANGE — a non-numeric issue value and a numeric string.
+  // ACT — build both payloads.
+  const nonNumeric = buildPrPayload({
+    head: 'b',
+    base: 'main',
+    title: 't',
+    body: 'What changed.',
+    issue: '223(', 
+  });
+  const numericString = buildPrPayload({
+    head: 'b',
+    base: 'main',
+    title: 't',
+    body: 'What changed.',
+    issue: '223',
+  });
+  // ASSERT — no corrupted RegExp / closing line for the non-numeric
+  // value; the digit string is coerced to the integer issue.
+  assert.equal(nonNumeric.body, 'What changed.');
+  assert.equal(numericString.body, 'What changed.\n\nCloses #223');
 });
 
 test('CI predicate: only completed + success is green; waitForCi polls then throws on terminal non-success', async () => {
