@@ -87,20 +87,24 @@
  *                       #rec-quests-THE_FINAL_RUN is the same in both,
  *                       so the deep link lands on the card under either)
  *   "pokmon"          — the fuzzy tier (issue #46): one edit from
- *                       "pokemon". 502 index entries carry the whole token
- *                       "pokemon" under EX (344 pre-items + the 158 item
+ *                       "pokemon". 496 index entries carry the whole token
+ *                       "pokemon" under EX (338 pre-items + the 158 item
  *                       entries that carry it) → the list caps at the 30-row
- *                       maxResults with the overflow suffix (472 more);
+ *                       maxResults with the overflow suffix (466 more);
  *                       every row is FUZZY (no exact substring) so NO row
  *                       carries a .search-palette__highlight mark, and row
  *                       0 is the first such entry in index order (the home
- *                       page, "Home"). The clean word "pokemon" (503
- *                       entries, 345 pre-items) is exact-only: capped too
- *                       (473 more), and (issue #153 copy: the
+ *                       page, "Home"). The clean word "pokemon" (497
+ *                       entries, 339 pre-items) is exact-only: capped too
+ *                       (467 more), and (issue #153 copy: the
  *                       unique-mon-pools record's phantom "Unique Pokémon
  *                       page" reference became the real "Unique mons"
  *                       section label — one fewer entry carries the token:
- *                       340→339 / 339→338 pre-items), and its tier-0 row 0
+ *                       340→339 / 339→338 pre-items; issue #221 copy: the
+ *                       Battle AI rewrite took the ai.json user-facing copy
+ *                       from six token-carrying entries (3 prose blocks +
+ *                       3 records) to none, 344→338 / 345→339 pre-items),
+ *                       and its tier-0 row 0
  *                       (the site hero, title "Pokémon Emerald Rogue")
  *                       highlights "Pokémon" in its original casing.
  *                       "zzzzqqqq" (beyond distance 1) → 0 rows under both
@@ -453,10 +457,10 @@ test('hub.html: "/" opens the palette, a second "/" types into it, Escape closes
     // 103 index entries contain a "/" (40 pre-items + the 63 item entries
     // whose text carries a "/") → the maxResults cap, and the pre-cap
     // total (103) exceeds the rows shown → the moreResults overflow suffix.
-    // (The last two pre-items entries: the AI ai-script-table record's
-    // vanilla diff note (data/battle_ai_scripts.s) and the team-generation
-    // record's calm/average/tough step; before them the game-modes
-    // rule-application prose, whose eligibility fold carries the 'Challenge
+    // (The AI's two "/"-carrying entries: the ai-random-ties record's EX
+    // viability note (which cites src/battle_ai_util.c) and the ai-no-items
+    // record's "switch/item decision" phrasing; the game-modes
+    // rule-application prose's eligibility fold also carries the 'Challenge
     // Inactive / Current Mode' popup name.)
     await page.keyboard.press('/');
     await page.waitForFunction(() => document.querySelector('.search-palette__input').value === '/', null, { timeout: SETTLE_TIMEOUT_MS });
@@ -652,14 +656,14 @@ test('index.html: a typo query ("pokmon") shows the fuzzy tier 3 — capped, unh
     await page.click('#site-search-trigger');
     await waitForOpen(page, 'index.html (trigger open)');
 
-    // "pokmon" (one edit from "pokemon"): 502 index entries carry the
-    // whole token "pokemon" under EX (344 pre-items + the 158 item entries
+    // "pokmon" (one edit from "pokemon"): 496 index entries carry the
+    // whole token "pokemon" under EX (338 pre-items + the 158 item entries
     // that carry it; data-derived over the real index) → the list caps at
-    // 30 rows and the count line signposts the 472 hidden matches
+    // 30 rows and the count line signposts the 466 hidden matches
     await typeQuery(page, 'pokmon');
-    await waitForCount(page, COUNT_OVERFLOW(MAX_RESULTS, 472, 'pokmon'), 'index.html (EX, "pokmon" — fuzzy, capped)');
+    await waitForCount(page, COUNT_OVERFLOW(MAX_RESULTS, 466, 'pokmon'), 'index.html (EX, "pokmon" — fuzzy, capped)');
     let f = await page.evaluate(paletteFacts);
-    assert.equal(f.rows.length, MAX_RESULTS, 'the fuzzy result caps at exactly search.maxResults rows (502 pre-cap, data-derived)');
+    assert.equal(f.rows.length, MAX_RESULTS, 'the fuzzy result caps at exactly search.maxResults rows (496 pre-cap, data-derived)');
     assert.equal(f.rows[0].name, 'Home', 'tier 3 keeps the stable index order: the first "pokemon" entry (the home page) is row 0');
     assert.ok(f.rows.every((r) => r.snippet.length > 0), 'every fuzzy row carries a snippet centred on the aligned token');
     // the fuzzy rows are UNHIGHLIGHTED: the span centres the snippet but
@@ -670,11 +674,11 @@ test('index.html: a typo query ("pokmon") shows the fuzzy tier 3 — capped, unh
     assert.deepEqual(fuzzyMarks, new Array(MAX_RESULTS).fill(0), 'no fuzzy row carries a .search-palette__highlight mark');
 
     // and the exact rows of the same root word still highlight: "pokemon"
-    // (503 entries, 345 pre-items — data-derived) is exact-only — capped at
-    // 30 rows with the 473-more overflow, tier-0 row 0 (the site hero)
+    // (497 entries, 339 pre-items — data-derived) is exact-only — capped at
+    // 30 rows with the 467-more overflow, tier-0 row 0 (the site hero)
     // highlighting "Pokémon" in its original casing
     await typeQuery(page, 'pokemon');
-    await waitForCount(page, COUNT_OVERFLOW(MAX_RESULTS, 473, 'pokemon'), 'index.html (EX, "pokemon" — exact, capped)');
+    await waitForCount(page, COUNT_OVERFLOW(MAX_RESULTS, 467, 'pokemon'), 'index.html (EX, "pokemon" — exact, capped)');
     f = await page.evaluate(paletteFacts);
     const exactHl = await page.evaluate(() => {
       const row = document.querySelector('.search-palette__row');

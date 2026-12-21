@@ -2,144 +2,345 @@
   "meta": {
     "id": "ai",
     "title": "Battle AI",
-    "description": "How the other side thinks: the AI controller, the move-scoring pass, the switching logic, and the generated trainer teams behind every trainer battle."
+    "description": "What the AI will do to your team, move by move: the questions players actually ask about Battle AI, answered from the game's own code."
   },
   "prose": [
     {
-      "id": "the-controller",
-      "heading": "Two questions per turn",
-      "text": "Every trainer battle in Emerald Rogue boils down to two questions: what does the active Pokémon do this turn, and if the answer is to switch, which teammate comes in? The AI controller asks them in that order. It first checks whether to switch or to use an item, and only when the Pokémon stays does it pick a move. The switch destination comes later, once the battle prompts for a new Pokémon.\n\nThe two builds split up the work. Vanilla computes both answers on the spot, the instant the battle asks for them. EX gets a head start: before the turn's action prompt, it precomputes the move the AI would pick and its best switch-in candidate, and the controller simply reads the saved decision when the prompt arrives.\n\nOne thing neither build ever does in these battles: use trainer items. Rogue zeroes out every trainer's four item slots before a fight starts, so the AI's item branch is always looking at an empty bag.",
-      "source": "src/battle_controller_opponent.c @vanilla L1550-1554 (OpponentHandleChooseAction: the switch/item check runs before any move) + L1561-1623 (OpponentHandleChooseMove: BattleAI_SetupAIData + BattleAI_ChooseMoveOrAction on the spot) + L1631-1686 (OpponentHandleChoosePokemon: GetMostSuitableMonToSwitchInto with a first-usable-mon fallback) / @origin/expansion L526-530 (the same handler per battler) + L532-654 (OpponentHandleChooseMove reads the precomputed aiMoveOrAction, AI_CHOICE_SWITCH included) + L662-720 (OpponentHandleChoosePokemon: the ace-mon guard on the fallback); src/battle_main.c @origin/expansion L4182-4183 (EX precomputes the switch-in candidate and the move score before the action prompt); src/battle_ai_script_commands.c @vanilla L289-335 (BattleAI_HandleItemUseBeforeAISetup: only non-ITEM_NONE trainer items enter the battle history); src/battle_ai_main.c @origin/expansion L97-141 (BattleAI_SetupItems: the same override loop); src/rogue_controller.c @vanilla L7697-7707 (Rogue_OverrideTrainerItems: all four slots set to ITEM_NONE, returns TRUE) / @origin/expansion L7688-7698 (same function)"
-    },
-    {
-      "id": "move-scoring",
-      "heading": "How a move earns its score",
-      "text": "When the AI commits to moving, every usable move starts the scoring at 100, and anything that cannot be used this turn (no PP, or a charged attack with no setup turn) starts at 0. Then the trainer's AI flags decide which scripts get to walk the list: for each flag bit that is set, one script revisits every move and nudges its score up or down. Vanilla ships these scripts as assembly routines in a lookup table, and EX rewrites the same idea as C functions behind a wider flag set.\n\nThe highest score wins. Ties go to a coin flip, so even a perfectly scored team can surprise you. EX adds one more escape hatch: if a healthy, reasonably strong Pokémon can switch and every one of its moves lands under the threshold, the AI may bail out with a switch instead of forcing a bad move.",
-      "source": "src/battle_ai_script_commands.c @vanilla L337-410 (BattleAI_SetupAIData: 100 for usable moves, 0 for limited ones, a random target in doubles, the trainer's aiFlags) + L426-476 (ChooseMoveOrAction_Singles: one script per set flag bit, then the top score, ties picked at random) + L602-646 (BattleAI_DoAIProcessing: runs the table's script for the current bit); data/battle_ai_scripts.s @vanilla L15-42 (gBattleAI_ScriptsTable: the ten per-move scripts plus the three battle-type scripts); include/constants/battle_ai.h @vanilla L37-50 (the ten per-move bits and the three battle-type bits); src/battle_ai_main.c @origin/expansion L59-93 (sBattleAiFuncTable: nine per-move C functions plus the three battle-type scripts) + L206-239 (BattleAI_SetupAIData: AI_SCORE_DEFAULT 100, limited moves zeroed, per-battler state) + L260-265 (ComputeBattleAiScores: the precompute the turn loop calls) + L495-553 (AI_ShouldSwitchIfBadMoves: switch out when every move scores below the threshold) + L555-612 (ChooseMoveOrAction_Singles: the same flag loop, plus AI_CHOICE_SWITCH) + L746-779 (BattleAI_DoAIProcessing: the table dispatch); include/constants/battle_ai.h @origin/expansion L28-48 (the eighteen flag bits) + L57 (AI_SCORE_DEFAULT 100); include/battle_ai_main.h @origin/expansion L4-8 (AI_CHOICE_SWITCH: the switch return value)"
-    },
-    {
-      "id": "switching",
-      "heading": "When it switches, and to what",
-      "text": "Before it picks a move, the AI asks itself one question: is staying actually a good idea? The first checks are about being stuck: wrapped, rooted, pinned by Shadow Tag or Arena Trap, or the last Pokémon standing, and the answer is stay. After that come the reasons to leave: a Perish Song counter about to hit, Wonder Guard about to wall the team, an opponent move that gets absorbed, or a status that a switch would cure.\n\nEX runs a longer list. It guards the very first turn of a single battle, checks that a switch-in would survive the field hazards, and compares the damage before committing. It also holds its ace in reserve: the last party member is not counted as a switch option until it is the only one left.\n\nWhich teammate it actually picks is a different calculation. Vanilla first looks for a well typed teammate that also carries a super effective move, and falls back to whichever available Pokémon hits hardest. EX hands the job to a smarter selector for trainers flagged for it, which weighs offence and defence differently depending on whether the switch is a forced one after a faint or a voluntary one.",
-      "source": "src/battle_ai_switch_items.c @vanilla L430-529 (ShouldSwitch: the stuck checks, then Perish Song, Wonder Guard, move absorption, Natural Cure; stay when a super effective move or raised stats) + L531-606 (AI_TrySwitchOrUseItem: the trainer-only switch/item decision) + L632-796 (GetMostSuitableMonToSwitchInto: the typing loop with the documented damage-comparison quirk, then the most-damage fallback) + L814-950 (ShouldUseItem: the branch that finds no items); src/battle_ai_switch_items.c @origin/expansion L42-49 (IsAceMon: the ace is not a switch option) + L589-598 (ShouldPreventFirstTurnSwitching) + L810-872 (CanMonSurviveHazardSwitchin) + L957-1073 (ShouldSwitch: the extended checklist) + L1075-1142 (AI_TrySwitchOrUseItem per battler) + L1936-2032 (GetMostSuitableMonToSwitchInto: the precomputed choice, the SMART_MON_CHOICES routing, the ace as last resort)"
-    },
-    {
-      "id": "teams-are-generated",
-      "heading": "Teams are rolled, not written",
-      "text": "No trainer in Emerald Rogue has a fixed team. Every encounter rolls a fresh one. The game picks a trainer class for the difficulty at hand, computes a level and a flat IV from the difficulty range (easy through brutal), and sizes the party, with key trainers such as gym leaders, rivals and the Elite Four scaling up as the run goes on. Each slot is then filled by a species query over the active dex and a competitive preset that supplies the moves, ability and held item. The finished team is ordered: key trainers lead with their strongest mon, with a gentler clamp early in the run so a weak early battle doesn't get an unfairly strong lead.\n\nThe same pass also decides how well the trainer fights. A handful of AI strategy flags are switched on per difficulty range, and the smarter the setting, the more of them: trying to faint the player's active, setting up on turn one, thinking hard about switching, and saving the ace. The Auto Battler campaign, or a curse that forces a dumb AI, flips them off for the duration: in Vanilla every strategy flag is cleared, in EX most of them are.",
-      "source": "src/rogue_trainers.c @vanilla L939-1010 (Rogue_ChooseTrainerId: the trainer pick) + L118-121 (Rogue_IsKeyTrainer: boss, rival or team boss) + L123-142 (GetTrainerLevel) + L389-434 (Rogue_CalculateTrainerMonLvl: the calm/average/tough level formulas) + L1681-1789 (CalculateMonFixedIV: flat IVs per difficulty) + L1853-1988 (CalculatePartyMonCount) + L2127-2200 (Rogue_CreateTrainerParty: pokeballs, reorder, special mons) + L2202-2320 (CreateTrainerPartyInternal: level, IV, count, scratch settings) + L2890-3076 (SampleNextSpeciesInternal: the species query) + L3202-3308 (UseCompetitiveMoveset) + L3335-3629 (SelectNextPreset: the moves/ability/item preset) + L4022-4106 (ReorderPartyMons: key trainers re-sorted by sort score, the pre-Elite-Four clamp) (identical @origin/expansion); src/rogue_trainers.c @origin/expansion L4200-4283 (AssignAnySpecialMons: the EX-only Dynamax/Tera slot); src/rogue_baked.c @vanilla L904-979 (Rogue_ModifyTrainer: the AI flag assembly and the dumb-AI carve-out) (identical @origin/expansion); include/constants/rogue.h @vanilla L379-383 (the difficulty anchors: gyms start at 0, gym mid at 4, the Elite Four at 8, the Champion at 12, the final battle at 13) / @origin/expansion L379-383 (same values)"
+      "id": "sixty-second-version",
+      "heading": "The sixty-second version",
+      "text": "Every trainer battle in Emerald Rogue runs the same scoring code. Each of the AI's four moves starts at 100 points, then its review passes add and subtract points for what each move can and cannot do to YOUR team. The highest score acts, and exact ties are settled by a coin flip. Switching gets its own decision first, and the smarter the trainer, the more the AI weighs before it commits. The cards below answer the questions players actually ask: why it went for that KO, when it heals, when it switches, and why a move that looks random sometimes wins. Every answer here is traced to the game's own code, line by line.",
+      "source": "src/battle_ai_script_commands.c @vanilla L337-410 (BattleAI_SetupAIData: every usable move starts at 100, unusable moves at 0) + L426-476 (ChooseMoveOrAction_Singles: the flag loop, the top score, ties picked at random); src/battle_ai_main.c @origin/expansion L59-93 (sBattleAiFuncTable: the same review passes as C functions) + L206-239 (BattleAI_SetupAIData) + L555-612 (ChooseMoveOrAction_Singles: the flag loop, the best-move scan, the tie coin flip at L611) + L746-779 (BattleAI_DoAIProcessing: the table dispatch); include/constants/battle_ai.h @vanilla L37-50 (the vanilla script bits) / @origin/expansion L28-48 (the EX flag bits) + L57 (AI_SCORE_DEFAULT 100)"
     }
   ],
   "records": [
     {
-      "id": "ai-script-table",
-      "name": "The AI script table",
-      "description": "Move choice is a scoring pass. Each of the four moves gets a score, then the highest wins and ties are broken by a coin flip. The scores are shaped by per-move AI scripts, one per flag bit, that walk the move list and nudge scores up or down.",
+      "id": "ai-how-moves-are-chosen",
+      "name": "How does the AI pick a move?",
+      "description": "Every move starts the scoring at 100 points; a move that cannot be used this turn starts at 0. The trainer's difficulty decides which review passes walk the move list, adding and subtracting points for what each move can and cannot do to your team. The highest score wins, and exact ties are settled by a coin flip between the tied moves. EX adds one escape hatch: when every move lands under the cap set by the trainer's review passes (95 when the viability pass is switched on, 93 when it is not, in singles and doubles alike), a healthy, reasonably strong benched mon can trigger a switch instead of a bad move.",
       "steps": [
-        "SetupAIData zeroes the AI thinking state, seeds each usable move at 100 (limited moves at 0), picks a target, and loads the trainer's aiFlags.",
-        "ChooseMoveOrAction_Singles shifts the flag bits one at a time; each set bit runs its script over all four moves.",
-        "Vanilla resolves scripts through gBattleAI_ScriptsTable (ten assembly entries); EX resolves them through sBattleAiFuncTable (nine C functions).",
-        "The top score wins, ties picked at random; EX can also return AI_CHOICE_SWITCH when AI_ShouldSwitchIfBadMoves trips."
+        "Every usable move starts at 100 points; a move that cannot be used this turn starts at 0.",
+        "The trainer's difficulty switches on a set of review passes; each one walks all four moves and adds or subtracts points.",
+        "The try-to-faint pass, when the trainer has it, boosts any move that can knock out your active mon.",
+        "The highest score wins.",
+        "Exact ties go to a coin flip between the tied moves."
       ],
       "versions": ["vanilla", "ex"],
       "differences": {
-        "vanilla": "Ten assembly scripts in data/battle_ai_scripts.s, behind the AI_SCRIPT_* bits of include/constants/battle_ai.h.",
-        "ex": "Nine C functions in src/battle_ai_main.c, behind the AI_FLAG_* bits; the header marks bit 7 (double battle) as removed and split into the bad-move and good-move checks, though the table still holds AI_DoubleBattle in that slot."
+        "vanilla": "The review passes are assembly routines in a lookup table; the scoring shape is the same, the numbers differ.",
+        "ex": "The review passes are C functions behind a wider flag set, with the extra below-threshold switch escape hatch."
       },
-      "source": "data/battle_ai_scripts.s @vanilla L15-42 (gBattleAI_ScriptsTable); src/battle_ai_script_commands.c @vanilla L337-410 (score seeding and aiFlags) + L426-476 (the flag loop, the top score, the random tie-break) + L602-646 (dispatch through gBattleAI_ScriptsTable); include/constants/battle_ai.h @vanilla L37-50 (the vanilla bits); src/battle_ai_main.c @origin/expansion L59-93 (sBattleAiFuncTable) + L206-239 (BattleAI_SetupAIData) + L555-612 (the flag loop plus AI_CHOICE_SWITCH) + L746-779 (dispatch); include/constants/battle_ai.h @origin/expansion L28-48 (the EX bits) + L57 (AI_SCORE_DEFAULT); include/battle_ai_main.h @origin/expansion L4-8 (AI_CHOICE_SWITCH)"
+      "source": "src/battle_ai_script_commands.c @vanilla L337-410 (BattleAI_SetupAIData: 100 for usable moves, 0 for unusable ones) + L426-476 (ChooseMoveOrAction_Singles: one pass per set flag bit, the top score, ties picked at random) + L602-646 (BattleAI_DoAIProcessing: the table dispatch); data/battle_ai_scripts.s @vanilla L15-45 (gBattleAI_ScriptsTable: the per-move review passes) + L49-648 (AI_CheckBadMove) + L650-2588 (AI_CheckViability) + L2589-2609 (AI_TryToFaint) + L2611-2620 (AI_SetupFirstTurn); include/constants/battle_ai.h @vanilla L37-50 (the vanilla script bits); src/battle_ai_main.c @origin/expansion L59-93 (sBattleAiFuncTable: the same passes as C functions) + L206-239 (BattleAI_SetupAIData: AI_SCORE_DEFAULT 100, unusable moves zeroed) + L555-612 (ChooseMoveOrAction_Singles: the flag loop, the best-move scan, the tie coin flip at L611) + L746-779 (BattleAI_DoAIProcessing: the table dispatch); include/constants/battle_ai.h @origin/expansion L28-48 (the eighteen EX flag bits) + L57 (AI_SCORE_DEFAULT 100); src/battle_ai_main.c @origin/expansion L495-553 (AI_ShouldSwitchIfBadMoves: the below-threshold switch escape hatch; the flag-based 95/93 cap at L508 and the BST 310 / HP 50% gates) + src/battle_ai_switch_items.c @origin/expansion L220-233 (ShouldSwitchIfAllBadMoves: commits the already-decided switch)"
     },
     {
-      "id": "trainer-ai-flags",
-      "name": "Trainer AI flags",
-      "description": "Rogue_ModifyTrainer assigns each trainer its AI flags when the battle is created. Both builds start from the base of check bad moves plus check viability, then add try to faint and setup on the first turn from the same difficulty predicates; EX adds more (see the EX strategy flags).",
+      "id": "ai-worked-example",
+      "name": "One turn, scored: a worked example",
+      "description": "Setup: an EX trainer with the try-to-faint and setup-on-turn-one flags, their lead moves first and outspeeds your mon, and your mon cannot KO it, so EX's 'no point setting up if you will faint' guard (it needs a slower AI that your mon could KO) cannot fire. Your mon is at 25% HP. The rival lead carries four moves that exist in both builds: Earthquake, Rock Slide, Swords Dance and Toxic. Every move starts at 100; here is what moves the score. The punchline: Earthquake and Rock Slide finish level on points, so the AI flips a coin between them. Which one hits you is literally a coin toss.",
+      "factors": [
+        {
+          "label": "Earthquake: it can KO your mon, and the AI strikes first",
+          "delta": 5,
+          "note": "EX adds +5 for a KO when the AI moves first (L2779-2782), taking the score to 105. Vanilla adds +4 for any potential KO (L2606-2607), so it lands at 104 there."
+        },
+        {
+          "label": "Rock Slide: it can KO your mon, and the AI strikes first",
+          "delta": 5,
+          "note": "The same KO bonus as Earthquake: 105 in EX, 104 in vanilla. The two KO threats finish tied at the top."
+        },
+        {
+          "label": "Swords Dance: the first-turn setup bonus",
+          "delta": 2,
+          "note": "EX hands setup moves a guaranteed +2 on turn one only (L5013-5123), landing at 102. Vanilla rolls the same +2 on a roughly 69% coin (L2617-2618), so it can miss."
+        },
+        {
+          "label": "Toxic: nothing moves its score",
+          "note": "Your mon is neither Poison nor Steel and carries no status, so no rule fires on Toxic and it keeps its opening 100 in both builds."
+        }
+      ],
+      "versions": ["vanilla", "ex"],
+      "source": "src/battle_ai_main.c @origin/expansion L2769-2794 (AI_TryToFaint: +5 for a first-strike KO at L2779-2782) + L5013-5123 (AI_SetupFirstTurn: the deterministic first-turn +2; the -20 'you will faint' guard at L5019-5025 needs a slower AI, which the setup rules out) + L1473-1477 (the Poison/Toxic can-land check) + L611 (the tie coin flip); data/battle_ai_scripts.s @vanilla L2589-2609 (AI_TryToFaint: +4 for any KO at L2606-2607) + L2611-2620 (AI_SetupFirstTurn: the ~69% first-turn coin at L2617-2618) + L339-351 (AI_CBM_Toxic: the Poison/Steel/status blocks that do not fire here); src/rogue_baked.c @origin/expansion L926-930 (the try-to-faint and setup-on-turn-one flag grants)"
+    },
+    {
+      "id": "ai-status-moves",
+      "name": "When does the AI use a status move?",
+      "description": "There is no 'status moves are bad' rule: a status move starts at the same 100 points as any attack. Points move only when the status cannot land, is already up, or the moment is wrong. The one welcome comes on turn one, when setup moves get a first-turn push. So a well-timed Thunder Wave or Toxic is exactly what a smart AI will send at you.",
+      "factors": [
+        {
+          "label": "A type immunity blocks it",
+          "delta": -20,
+          "versions": ["ex"],
+          "note": "EX takes -20 off a move that the target's type fully negates (L835-840)."
+        },
+        {
+          "label": "A type immunity blocks it",
+          "delta": -10,
+          "versions": ["vanilla"],
+          "note": "Vanilla only checks outright immunities for other-power moves and takes -10 (L55-58)."
+        },
+        {
+          "label": "The target already carries that status",
+          "delta": -10,
+          "note": "Sleep, poison, burn and paralysis all check first: if the status is already up the move scores -10 in both builds (EX L1092-1095, L1473-1477, L1517-1520, L1795-1798; Vanilla L214-220, L339-351, L395-402, L529-535)."
+        },
+        {
+          "label": "A stat cannot rise any further",
+          "delta": -10,
+          "note": "A boost move scores -10 when the stat is already at its cap (EX L1123-1128 checks BattlerStatCanRise; Vanilla scores its stat-up cases at -10 when the stat is maxed, L247-274)."
+        },
+        {
+          "label": "Screens or hazards are already up",
+          "delta": -10,
+          "versions": ["ex"],
+          "note": "EX scores -10 for a screen already up on the AI's own side (L1478-1488) and for Spikes at 3 layers on the foe's side (L1615-1621)."
+        },
+        {
+          "label": "Screens are already up",
+          "delta": -8,
+          "versions": ["vanilla"],
+          "note": "Vanilla scores -8 for Light Screen (L352-355) or Reflect (L391-393) already up on the AI's own side."
+        },
+        {
+          "label": "Spikes are already up",
+          "delta": -10,
+          "versions": ["vanilla"],
+          "note": "Vanilla scores -10 as soon as Spikes are already up on the foe's side (L437-439)."
+        },
+        {
+          "label": "First turn of the battle: a setup move gets a welcome",
+          "delta": 2,
+          "note": "EX gives the listed setup effects a guaranteed +2 on turn one only (L5013-5123). Vanilla rolls the same +2 on about a 69% coin (L2611-2620)."
+        },
+        {
+          "label": "A hardy type takes it poorly",
+          "delta": -10,
+          "versions": ["ex"],
+          "note": "EX shaves -10 off status moves that land for a quarter or an eighth of normal damage (L841-844); Vanilla only applies weak-effectiveness penalties to Will-O-Wisp (L534-535)."
+        }
+      ],
+      "versions": ["vanilla", "ex"],
+      "source": "src/battle_ai_main.c @origin/expansion L835-844 (the type-effectiveness penalties on status moves: -20 at x0, -10 at x0.25/x0.125) + L1092-1095 (Sleep: -10 when it cannot land) + L1473-1477 (Poison/Toxic: -10 when it cannot land) + L1517-1520 (Paralyze: -10 when it cannot land) + L1795-1798 (Will-O-Wisp: -10 when it cannot land) + L1123-1128 (stat boosts: -10 when the stat cannot rise) + L1478-1488 (Light Screen / Reflect: -10 when already up or a partner brings it) + L1615-1621 (Spikes: -10 at 3 layers) + L5013-5123 (AI_SetupFirstTurn: the deterministic first-turn +2, turn-0 gate at L5015-5017); src/battle_ai_util.c @origin/expansion L2812 (AI_CanPutToSleep) + L2853 (AI_CanPoison) + L2879 (AI_CanParalyze) + L2952 (AI_CanBurn); data/battle_ai_scripts.s @vanilla L55-58 (type immunity: -10) + L214-220 (Sleep blocks) + L247-274 (stat-up cases: -10 at max stat stage) + L339-351 (Toxic blocks) + L352-355 (Light Screen already up: -8) + L391-393 (Reflect already up: -8) + L395-402 (Paralyze blocks) + L437-439 (Spikes already up: -10) + L529-535 (Will-O-Wisp blocks, incl. the x0.5/x0.25 penalties at L534-535) + L2611-2620 (AI_SetupFirstTurn: the ~69% first-turn coin at L2617-2618); src/battle_ai_script_commands.c @vanilla L693-701 (Cmd_if_random_less_than: Random() % 256 < param)"
+    },
+    {
+      "id": "ai-hazards-field",
+      "name": "When do hazards, terrain and Trick Room matter?",
+      "description": "Hazards, terrain and Trick Room matter at two moments. First, the AI scores its own versions of these moves against what is already on the field: a hazard already at its cap (or a partner bringing the last layer) turns the move into a -10 waste, and the same goes for a terrain or screen that is already up or that a partner is bringing. Second, hazards gate the EX switch: a smart-switching trainer will not switch in a mon that the hazards would KO, unless another party mon can clear them (see the switching card below).",
+      "factors": [
+        {
+          "label": "Rapid Spin with nothing to clear",
+          "delta": -6,
+          "versions": ["ex"],
+          "note": "EX subtracts -6 when Rapid Spin finds no hazards on the AI's own side (L1738-1743). Vanilla never evaluates Rapid Spin at all: the effect constant exists but no AI case uses it."
+        },
+        {
+          "label": "Defog would blow away hazards on YOUR side",
+          "delta": -10,
+          "versions": ["ex"],
+          "note": "The AI keeps hazards sitting on your side alive, because they chip you every time you switch ('Don't blow away opposing hazards', -10, L2151-2155)."
+        },
+        {
+          "label": "A partner already brings hazard removal",
+          "delta": -10,
+          "versions": ["ex"],
+          "note": "'Only need one hazards removal': if screens or mist are up on the foe's side, or hazards are up on the AI's own side, and a partner carries the same removal move, this Defog is redundant, -10 (L2139-2149). In doubles it also refuses Defog when the partner sets hazards first (L2157-2165)."
+        },
+        {
+          "label": "Spikes are already up on the foe's side",
+          "delta": -10,
+          "note": "Vanilla subtracts -10 as soon as any layer is already up (L437-439; the side flag is set on the first layer). EX only refuses at the cap: -10 once 3 layers are up, or when a partner brings the last layer (L1615-1621)."
+        },
+        {
+          "label": "Stealth Rock, Toxic Spikes or Sticky Web are already up",
+          "delta": -10,
+          "versions": ["ex"],
+          "note": "EX scores -10 when Stealth Rock is already up, or a partner sets it (L1622-1627), when Toxic Spikes reach 2 layers, or a partner sets the second layer at 1 (L1628-1631), and when Sticky Web is already up (L1634-1635). None of the three moves exists in Vanilla."
+        },
+        {
+          "label": "Terrain is already up, or the partner is setting it",
+          "delta": -10,
+          "versions": ["ex"],
+          "note": "All four terrain moves score -10 when the terrain is already on the field or the partner brings one (L2396-2411). Terrain moves are an EX addition; none of them exist in Vanilla."
+        },
+        {
+          "label": "Trick Room would be redundant either way",
+          "delta": -10,
+          "versions": ["ex"],
+          "note": "Measured on side speed averages: keep Trick Room up if your side is slower, keep it down if faster; either redundancy scores -10, plus -10 when a partner already brought it (L2425-2439). Trick Room is an EX addition; the move does not exist in Vanilla."
+        }
+      ],
+      "versions": ["vanilla", "ex"],
+      "source": "src/battle_ai_main.c @origin/expansion L1738-1743 (Rapid Spin: -6 when the AI's side has no hazards) + L2138-2171 (Defog: the partner duplicate -10 at L2139-2149, the opposing-hazards -10 at L2151-2155, the doubles partner -10 at L2157-2165) + L1615-1621 (Spikes at 3 layers) + L1622-1638 (Stealth Rock / Toxic Spikes / Sticky Web already up) + L2396-2411 (terrain moves: already up or partner setting) + L2425-2439 (Trick Room: redundant either way, measured on side speed averages); src/battle_ai_switch_items.c @origin/expansion L810-872 (CanMonSurviveHazardSwitchin: the hazard-survival gate behind the switch decision, applied at L1046-1047); data/battle_ai_scripts.s @vanilla L437-439 (AI_CBM_Spikes: -10 when the target's side already has Spikes); include/constants/battle_move_effects.h @vanilla L133 (EFFECT_RAPID_SPIN exists, but data/battle_ai_scripts.s carries zero references to it)"
+    },
+    {
+      "id": "ai-rival-low-hp",
+      "name": "Why didn't the AI heal when it was hurt?",
+      "description": "Usually it does: healing is only penalised near full health, so a hurt mon almost always picks the heal. Two catches. EX's escape hatch for an all-bad move list needs the mon at 50% HP or more (and a base stat total of 310 or higher), so a badly hurt mon is more likely to be forced into a bad move than to switch out. And trainers cannot use items at all in Rogue, so there is no Potion fallback either (see the items card below).",
+      "factors": [
+        {
+          "label": "Healing at full HP",
+          "delta": -10,
+          "versions": ["ex"],
+          "note": "EX takes -10 at full HP for Roost and the restoring heals (L1914-1919)."
+        },
+        {
+          "label": "Healing at full HP",
+          "delta": -3,
+          "versions": ["vanilla"],
+          "note": "Vanilla takes -3 at exactly 100% HP (L1329-1330 via AI_CV_Heal3, in the heal cases at L1319-1346)."
+        },
+        {
+          "label": "Healing above 90% HP",
+          "delta": -9,
+          "versions": ["ex"],
+          "note": "EX widens the band: -9 for any heal while the mon sits at 90% HP or higher, Roost included, and -8 for Purify in the same band (L1914-1919, L1931-1941). Vanilla has no 90% band at all."
+        },
+        {
+          "label": "Healing when the foe does not strike first",
+          "delta": -8,
+          "versions": ["vanilla"],
+          "note": "Vanilla subtracts -8 when the foe does not strike first (the target is not faster, L1321-1322); EX has no such rule."
+        },
+        {
+          "label": "Healing in rain, sandstorm or hail",
+          "delta": -3,
+          "versions": ["ex"],
+          "note": "EX subtracts -3 for Morning Sun, Synthesis and Moonlight in rain, sandstorm or hail (L1920-1930)."
+        },
+        {
+          "label": "Healing in rain, sandstorm or hail",
+          "delta": -2,
+          "versions": ["vanilla"],
+          "note": "Vanilla subtracts -2 in rain, sandstorm or hail, before its heal scoring (L1310-1318)."
+        }
+      ],
+      "versions": ["vanilla", "ex"],
+      "source": "src/battle_ai_main.c @origin/expansion L1914-1919 (Roost: -10 at full HP, -9 at 90%+ HP) + L1920-1930 (Morning Sun / Synthesis / Moonlight: -3 in rain, sandstorm or hail, then the same full-HP and 90% bands) + L1931-1941 (Purify: -8 in the 90% band) + L495-553 (AI_ShouldSwitchIfBadMoves: the all-bad escape hatch needs HP >= 50% and BST >= 310, gates at L505-506); data/battle_ai_scripts.s @vanilla L1310-1318 (AI_CV_HealWeather: -2 in rain, sandstorm or hail) + L1319-1346 (AI_CV_Heal: -3 at exactly 100% HP via AI_CV_Heal3 at L1329-1330, and -8 when the foe does not strike first at L1321-1322); src/battle_ai_switch_items.c @vanilla L531-606 (AI_TrySwitchOrUseItem: Vanilla decides switching BEFORE move selection, so an all-bad move list never triggers a switch); src/rogue_controller.c @vanilla L7697-7707 (Rogue_OverrideTrainerItems) / @origin/expansion L7688-7698 (same function)"
+    },
+    {
+      "id": "ai-your-mon-low-hp",
+      "name": "Why did the AI go for the KO when my mon was low?",
+      "description": "Because the AI is actively hunting the knockout. The try-to-faint pass, switched on by the trainer's difficulty, pays bonus points for any move that can finish your active mon. Vanilla even re-rolls a random 85-100% damage multiplier per move slot each turn, so its idea of 'lethal' can shift between turns: a move that looked safe one turn can read as a KO the next.",
+      "factors": [
+        {
+          "label": "A move that can KO your mon, with the AI striking first",
+          "delta": 5,
+          "versions": ["ex"],
+          "note": "EX adds +5 when the AI moves first and the move finishes your mon (L2779-2782)."
+        },
+        {
+          "label": "A move that can KO your mon, with the AI striking first",
+          "delta": 4,
+          "versions": ["vanilla"],
+          "note": "Vanilla adds +4 for any potential KO regardless of speed (L2606-2607), landing at 104."
+        },
+        {
+          "label": "A move that can KO your mon, with the AI moving slower",
+          "delta": 4,
+          "note": "EX still pays +4 when the KO is available but the AI strikes later (L2783-2784); Vanilla pays the same +4 for any KO move (L2606-2607)."
+        },
+        {
+          "label": "A Quick Attack that can KO",
+          "delta": 2,
+          "versions": ["vanilla"],
+          "note": "Vanilla adds a further +2 on top of the +4 for a Quick Attack knockout, six points in total (L2604-2607 fall through); EX has no Quick Attack special case. Explosion is excluded from the bonus entirely (L2603)."
+        },
+        {
+          "label": "The AI is slower, your mon can KO it, and the move has priority",
+          "delta": 2,
+          "versions": ["ex"],
+          "note": "EX adds +2 in that exact spot: the AI is slower, your mon can KO its active, and the move strikes first anyway (L2786-2791, 'If slower and target can kill'): a parting stab."
+        }
+      ],
+      "versions": ["vanilla", "ex"],
+      "source": "src/battle_ai_main.c @origin/expansion L2769-2794 (AI_TryToFaint: +5 for a first-strike KO at L2779-2782, +4 for a slower KO at L2783-2784, the +2 priority parting shot at L2786-2791); src/battle_ai_util.c @origin/expansion L1934-1944 (CanIndexMoveFaintTarget: the per-move-slot damage simulation behind 'can KO'); data/battle_ai_scripts.s @vanilla L2589-2609 (AI_TryToFaint: +4 for any KO at L2606-2607, the Quick Attack +2 at L2604-2605 falling through to the +4, Explosion excluded at L2603, -1 for the weakest move at L2593, the ~69% x4 coin at L2597-2600); src/battle_ai_script_commands.c @vanilla L371 (the per-turn 85-100% simulatedRNG re-roll) + L1749-1776 (Cmd_if_can_faint applies it) + L1241 + L1795; src/rogue_baked.c @vanilla L949-950 (the try-to-faint flag grant) / @origin/expansion L926-927 (same grant)"
+    },
+    {
+      "id": "ai-random-ties",
+      "name": "Why does the AI sometimes pick what looks random?",
+      "description": "The AI is not faking randomness: three real sources sit behind the 'why that move?' moments. Exact ties at the top score are settled by a coin flip. Some scoring rules are themselves coin flips: Protect streaks, ability guesses, and EX's scattered viability judgments. And Vanilla's damage simulation re-rolls its multiplier every turn, so the AI's KO read can shift between turns. Two near-misses worth naming: EX adds +1 to the damaging move with the fewest predicted hits to KO (L3225-3321), and accuracy is worked out up front and stored for later passes (L399-410, stored at L439), so a shaky move can be marked down when a later pass uses that number, without the accuracy check itself zeroing a score; neither is randomness.",
+      "factors": [
+        {
+          "label": "Exact ties at the top score",
+          "note": "When two moves finish level, the AI picks between them with Random(): EX picks from the tied array (L611), Vanilla does the same (L475). The tie itself is the coin."
+        },
+        {
+          "label": "Protect used once before: the streak coin",
+          "delta": -6,
+          "versions": ["ex"],
+          "note": "EX rolls a 50% coin when Protect has been used once (protectUses == 1, L2097) and subtracts -6 in singles or -10 in doubles (L2097-2103); once Protect has been used twice or more it is a flat -10 (L2104-2107)."
+        },
+        {
+          "label": "Protect used once before: the streak coin",
+          "versions": ["vanilla"],
+          "note": "Vanilla takes one unconditional -1 once Protect has been used (in AI_CV_Protect4, L1906-1908), with a ~50% coin governing only a second -1 (L1909-1910); a first ~50% coin can add another -1 before that (L1903-1904), and more than one prior use takes a flat -2 instead (L1880, L1917-1918)."
+        },
+        {
+          "label": "EX viability coin flips",
+          "versions": ["ex"],
+          "note": "EX's viability pass decides some judgments with literal coin flips: AI_RandLessThan (Random() % 0xFF < val, src/battle_ai_util.c L380-385) is sprinkled through AI_CheckViability (L3323-5010), so some calls genuinely are coins."
+        },
+        {
+          "label": "Guessing which of your two abilities you have",
+          "versions": ["vanilla"],
+          "note": "Vanilla's AI has no knowledge of your ability, so it guesses with a 50% coin: Random() & 1 inside the ability command (src/battle_ai_script_commands.c, function from L1380, coin at L1413)."
+        },
+        {
+          "label": "The damage simulation re-rolls every turn",
+          "versions": ["vanilla"],
+          "note": "Vanilla re-rolls a random 85-100% damage multiplier per move slot each turn (L371, applied at L1241, L1766 and L1795), so the AI's idea of 'lethal' can shift between turns."
+        }
+      ],
+      "versions": ["vanilla", "ex"],
+      "source": "src/battle_ai_main.c @origin/expansion L555-612 (ChooseMoveOrAction_Singles: the tie coin flip at L611) + L2055-2136 (EFFECT_PROTECT: the streak coin at L2097, the flat -10 once Protect has been used twice or more at L2104-2107) + L3225-3321 (AI_CompareDamagingMoves: the +1 fewest-hits bonus) + L399-410 (Ai_SetMoveAccuracy: the accuracy checks) + L3323-5010 (AI_CheckViability: the AI_RandLessThan coin flips); src/battle_ai_util.c @origin/expansion L380-385 (AI_RandLessThan: Random() % 0xFF < val); include/battle_ai_util.h @origin/expansion L12 (the AI_RandLessThan declaration); src/battle_ai_script_commands.c @vanilla L475 (the tie coin flip) + L1380-1413 (Cmd_get_ability: the 50% ability-guess coin at L1413) + L371 (the per-turn 85-100% simulatedRNG re-roll, applied at L1241, L1766, L1795); data/battle_ai_scripts.s @vanilla L1878-1920 (AI_CV_Protect: the first ~50% flip at L1903, the unconditional -1 once Protect has been used at L1906-1908, the second coin at L1909, and the flat -2 for more than one prior use at L1880 and L1917-1918)"
+    },
+    {
+      "id": "ai-switching",
+      "name": "When does the AI switch out?",
+      "description": "Before the move choice, the AI asks whether staying is actually a good idea. A trapped mon never leaves: the wrap, root and pin checks come first in both builds. Otherwise a checklist decides, short in Vanilla and much longer in EX, and the ace is held back until there is nothing else. The decision is emitted as a switch command and committed when the battle prompts for a new mon.",
       "steps": [
-        "Key trainers are bosses, rivals and team bosses (Rogue_IsKeyTrainer).",
-        "Easy: base only; key trainers get try to faint from run difficulty 2, and setup on turn one from difficulty 2.",
-        "Average: key trainers always get try to faint, other trainers from difficulty 3; setup on turn one is key trainer only.",
-        "Hard: everyone gets try to faint; setup on turn one from difficulty 5.",
-        "Brutal: everything on.",
-        "Dumb AI (the Auto Battler campaign or the forced dumb AI curse): Vanilla clears every flag, EX clears the strategy flags but keeps smart switching and the ace."
+        "Trapped? Never switch: the wrap, root and pin checks come first in both builds.",
+        "EX adds two gates: no switching on the very first turn of a single battle, and no switch-in that the field hazards would KO.",
+        "The checklist runs: Perish Song countdown, Wonder Guard coverage, move absorption, Natural Cure; EX adds encored mons, bad odds, ace handling, ability benefits and game-state prompts.",
+        "Stay put when the active has a super effective move against the foe, or its stats are raised.",
+        "EX holds its ace back: the last party member only comes in when it is the only one left."
       ],
       "versions": ["vanilla", "ex"],
       "differences": {
-        "vanilla": "Only the four script bits: CHECK_BAD_MOVE and CHECK_VIABILITY always, TRY_TO_FAINT from the smart predicate, SETUP_FIRST_TURN from the setup predicate. The double battle bit is added by SetupAIData itself during doubles.",
-        "ex": "The base grows to CHECK_BAD_MOVE | CHECK_VIABILITY | WILL_SUICIDE; the smart predicate adds TRY_TO_FAINT | HELP_PARTNER | SMART_MON_CHOICES; separate predicates add SMART_SWITCHING and DOUBLE_BATTLE, and a gimmick battle adds ACE_POKEMON."
+        "vanilla": "The checklist is short: Perish Song, Wonder Guard, move absorption, Natural Cure, then the stay checks and the super effective move pair. Switching is decided before move selection, so an all-bad move list never triggers a switch.",
+        "ex": "The same function grows a long checklist (encored, bad odds, ace handling, ability benefit, game-state prompts) plus the first-turn guard, the hazard-survival gate, and the ace reservation."
       },
-      "source": "src/rogue_baked.c @vanilla L904-979 (Rogue_ModifyTrainer: both the ROGUE_EXPANSION and the plain branches, the dumb-AI carve-out, and the commented-out automation flag) (identical @origin/expansion); src/rogue_trainers.c @vanilla L118-121 (Rogue_IsKeyTrainer) + L552-610 (Rogue_ShouldTrainerSmartSwitch) + L612-635 (Rogue_ShouldTrainerBeDoubleAware) + L638-666 (Rogue_ShouldTrainerTrySetup) + L668-693 (Rogue_ShouldTrainerBeSmart) + L735-745 (Rogue_ShouldTrainerSaveAceMon) (identical @origin/expansion); include/constants/battle_ai.h @vanilla L37-50 (the vanilla script bits) / @origin/expansion L28-48 (the EX flag bits); include/constants/rogue.h @vanilla L379-383 (the difficulty anchors the predicates compare against) / @origin/expansion L379-383 (same values); include/constants/rogue.h @vanilla L30 (ROGUE_FEATURE_AUTOMATION, commented out) / @origin/expansion L30 (same line)"
+      "source": "src/battle_ai_switch_items.c @vanilla L430-445 (ShouldSwitch: the trapped gates) + L446-529 (the short checklist: Perish Song, Wonder Guard, absorption, Natural Cure, the stay checks) + L531-606 (AI_TrySwitchOrUseItem: the trainer-only decision, made before move selection); src/battle_ai_switch_items.c @origin/expansion L42-49 (IsAceMon) + L73-218 (HasBadOdds) + L220-233 (ShouldSwitchIfAllBadMoves) + L235-299 (ShouldSwitchIfWonderGuard) + L301-416 (FindMonThatAbsorbsOpponentsMove) + L418-587 (ShouldSwitchIfGameStatePrompt) + L589-598 (ShouldPreventFirstTurnSwitching) + L600-657 (ShouldSwitchIfAbilityBenefit) + L810-872 (CanMonSurviveHazardSwitchin) + L874-894 (ShouldSwitchIfEncored) + L896-955 (AreAttackingStatsLowered) + L957-1073 (ShouldSwitch: the extended checklist, the hazard gate at L1046-1047) + L1075-1142 (AI_TrySwitchOrUseItem: the ShouldSwitch call at L1090); include/battle_ai_main.h @origin/expansion L4-8 (AI_CHOICE_SWITCH: the switch return value); src/rogue_baked.c @origin/expansion L938-939 (the ACE_POKEMON flag grant)"
     },
     {
-      "id": "ex-strategy-flags",
-      "name": "EX strategy flags",
-      "description": "EX grows the AI flag set from nine bits to eighteen (Vanilla has no strategy flags at all, only the four script bits plus the double battle bit SetupAIData adds in doubles). Beyond the per-move script bits, Rogue grants trainers WILL_SUICIDE (always set, so the AI may use self destruct moves), HELP_PARTNER, SMART_MON_CHOICES, SETUP_FIRST_TURN, SMART_SWITCHING, DOUBLE_BATTLE and ACE_POKEMON, each gated by its own difficulty predicate. A handicap bit, NEGATE_UNAWARE, makes the AI unaware of negating effects, but Rogue never sets it.",
-      "steps": [
-        "SMART_SWITCHING: easy, key trainers from difficulty 12; average, key trainers from 7 and other trainers from 8; hard, key trainers from 2 and other trainers from 4; brutal, everyone.",
-        "DOUBLE_BATTLE: only during doubles; average, key trainers only; hard and brutal, everyone.",
-        "ACE_POKEMON: only when a Dynamax or Tera battle is on, and the trainer is outside the gimmick's best slot.",
-        "HELP_PARTNER and SMART_MON_CHOICES ride the smart predicate (see the trainer AI flags)."
-      ],
-      "versions": ["ex"],
-      "source": "src/rogue_baked.c @origin/expansion L923-945 (the ROGUE_EXPANSION branch of Rogue_ModifyTrainer: the WILL_SUICIDE base and the five gated additions); include/constants/battle_ai.h @origin/expansion L28-50 (the eighteen bits, NEGATE_UNAWARE at bit 9); src/rogue_trainers.c @origin/expansion L552-610 (Rogue_ShouldTrainerSmartSwitch) + L612-635 (Rogue_ShouldTrainerBeDoubleAware) + L638-666 (Rogue_ShouldTrainerTrySetup) + L668-693 (Rogue_ShouldTrainerBeSmart) + L735-745 (Rogue_ShouldTrainerSaveAceMon) (identical @origin/expansion)"
-    },
-    {
-      "id": "switching-decisions",
-      "name": "When the AI switches",
-      "description": "Before choosing a move, the AI runs ShouldSwitch. A stuck Pokémon never leaves: wrapped, rooted, pinned, or the last mon standing. Otherwise the checklist decides: the vanilla list is short, the EX list is long, and the ace is held back.",
-      "steps": [
-        "Both: no switch when wrapped, rooted, or pinned (Shadow Tag and Arena Trap in Vanilla; any escape-preventing ability in EX), and a teammate must be ready to come in.",
-        "Vanilla: switch when Perish Song is counting down, Wonder Guard walls the team, an opponent move is about to be absorbed, or a switch would cure a status (Natural Cure); stay when the active has a super effective move or raised stats.",
-        "EX: adds a first-turn guard for singles, a hazard check (a SMART_SWITCHING trainer will not switch into a mon that cannot survive the field), all moves too weak, a better-ability teammate, the active being encored, or lowered attack stats.",
-        "EX: the ace mon (ACE_POKEMON) is not a switch option, unless it is the only mon left."
-      ],
+      "id": "ai-switch-target",
+      "name": "Which mon does it switch to?",
+      "description": "Once the switch is decided, the AI picks the teammate. Vanilla scores candidates by typing: it wants a mon that resists the opponent and carries at least one super effective move, falling back to whichever available mon hits hardest. EX precomputes the best switch-in candidate at battle start, and its smartest trainers get an integrated selector that weighs offence and defence differently for a forced switch after a faint. The ace is the last resort in every path.",
       "versions": ["vanilla", "ex"],
       "differences": {
-        "vanilla": "The checklist is short: Perish Song, Wonder Guard, move absorption, Natural Cure, then the stay checks and the super effective move pair.",
-        "ex": "The same function grows a long checklist of named helpers (ShouldSwitchIfGameStatePrompt, ShouldSwitchIfAllBadMoves, ShouldSwitchIfAbilityBenefit, HasBadOdds, ShouldSwitchIfEncored, AreAttackingStatsLowered) plus the first-turn guard, the hazard check, and the ace reservation."
+        "vanilla": "Typing first, damage second; the typing comparison keeps the type that takes the most damage (a documented quirk).",
+        "ex": "A smarter selector behind the smart-mon-choices flag, with the ace mon reserved and a precomputed switch-in candidate the controller reads first."
       },
-      "source": "src/battle_ai_switch_items.c @vanilla L430-529 (ShouldSwitch: the stuck checks and the checklist) + L531-606 (AI_TrySwitchOrUseItem: trainer battles only); src/battle_ai_switch_items.c @origin/expansion L42-49 (IsAceMon) + L73-218 (HasBadOdds) + L220-233 (ShouldSwitchIfAllBadMoves) + L235-299 (ShouldSwitchIfWonderGuard) + L418-587 (ShouldSwitchIfGameStatePrompt) + L589-598 (ShouldPreventFirstTurnSwitching) + L600-657 (ShouldSwitchIfAbilityBenefit) + L810-872 (CanMonSurviveHazardSwitchin) + L957-1073 (ShouldSwitch: the extended checklist) + L1075-1142 (AI_TrySwitchOrUseItem per battler)"
+      "source": "src/battle_ai_switch_items.c @vanilla L632-796 (GetMostSuitableMonToSwitchInto: the typing loop, the documented quirk, the super effective move check, the damage fallback); src/battle_ai_switch_items.c @origin/expansion L1146-1175 (GetBestMonBatonPass) + L1177-1238 (GetBestMonTypeMatchup) + L1240-1271 (GetBestMonDmg) + L1715-1934 (GetBestMonIntegrated: the smart selector, hazard-aware via L1833) + L1936-2032 (GetMostSuitableMonToSwitchInto: the precomputed choice, the smart routing, the ace reservation); src/battle_main.c @origin/expansion L4182-4183 (the precomputed switch-in candidate); src/battle_controller_opponent.c @origin/expansion L662-720 (OpponentHandleChoosePokemon: the ace-mon guard on the forced-switch fallback)"
     },
     {
-      "id": "switch-mon-selection",
-      "name": "Picking the switch-in",
-      "description": "Once the AI decides to switch, it picks the teammate. Vanilla scores candidates by typing: it wants a mon that resists the opponent and carries at least one super effective move, falling back to whichever available mon hits hardest. EX's SMART_MON_CHOICES trainers get an integrated selector that weighs offence and defence, and the ace is the last resort.",
-      "steps": [
-        "Vanilla: the typing loop modulates each candidate against the active opponent's types and applies a documented quirk in the comparison, then requires a super effective move; the fallback loop computes real damage per move and takes the hardest hitter.",
-        "EX: GetMostSuitableMonToSwitchInto reuses a precomputed choice when one exists; SMART_MON_CHOICES trainers route to GetBestMonIntegrated, which weighs offence and defence with different weights for a forced switch after a faint; everyone else runs the baton pass, type matchup, and damage helpers in order.",
-        "EX: the ace mon is excluded from every helper and only comes in when it is the last mon left; the forced-switch fallback in the controller skips it unless nothing else is alive."
-      ],
-      "versions": ["vanilla", "ex"],
-      "differences": {
-        "vanilla": "Typing first, damage second; the typing comparison is a documented quirk (it keeps the type that takes the most damage).",
-        "ex": "A smarter selector behind AI_FLAG_SMART_MON_CHOICES, with the ace mon reserved and a precomputed switch-in candidate the controller reads first."
-      },
-      "source": "src/battle_ai_switch_items.c @vanilla L632-796 (GetMostSuitableMonToSwitchInto: the typing loop, the documented quirk, the super effective move check, the damage fallback); src/battle_ai_switch_items.c @origin/expansion L1146-1175 (GetBestMonBatonPass) + L1177-1238 (GetBestMonTypeMatchup) + L1240-1271 (GetBestMonDmg) + L1715-1934 (GetBestMonIntegrated: the SMART_MON_CHOICES selector) + L1936-2032 (GetMostSuitableMonToSwitchInto: the precomputed choice, the smart routing, the ace reservation); src/battle_main.c @origin/expansion L4182-4183 (the precomputed switch-in candidate); src/battle_controller_opponent.c @origin/expansion L662-720 (OpponentHandleChoosePokemon: the ace-mon guard on the forced-switch fallback)"
-    },
-    {
-      "id": "team-generation",
-      "name": "Generated trainer teams",
-      "description": "No trainer has a fixed team. Every encounter rolls one: a trainer class for the difficulty at hand, a level and a flat IV from the difficulty range, a party size, then a species query and a competitive preset per slot. Key trainers get the best leads.",
-      "steps": [
-        "Rogue_ChooseTrainerId picks the trainer for the difficulty; GetTrainerLevel resolves bosses and rivals first, then any level override, then the run formula.",
-        "Rogue_CalculateTrainerMonLvl maps the run's difficulty modifier to a level (the calm/average/tough formulas); CalculateMonFixedIV sets a flat IV per difficulty; CalculatePartyMonCount sizes the party.",
-        "CreateTrainerPartyInternal fills the party: ConfigurePartyScratchSettings seeds the generator, SampleNextSpeciesInternal queries a species per slot, UseCompetitiveMoveset decides whether a mon gets a competitive set, and SelectNextPreset picks the moves, ability and held item.",
-        "ReorderPartyMons re-sorts key trainers' parties by a per-mon sort score (strongest lead up front, clamped before the Elite Four so an early-run lead isn't forced); AssignAnySpecialMons (EX) places the Dynamax or Tera mon."
-      ],
+      "id": "ai-teams",
+      "name": "How are trainer teams built?",
+      "description": "No trainer in Emerald Rogue has a fixed team: every encounter rolls a fresh one. The game picks a trainer class for the difficulty at hand, computes a level and a flat IV set from the difficulty range, sizes the party, and fills each slot with a species query plus a competitive preset that supplies the moves, ability and held item. Key trainers lead with their strongest mon, with a gentler clamp early in the run so a weak early battle does not get an unfairly strong lead. The same pass decides how well the trainer fights: the smarter the difficulty, the more AI strategy flags switch on. EX adds one more decision: the Dynamax or Tera gimmick slot.",
       "versions": ["vanilla", "ex"],
       "differences": {
         "vanilla": "No special-mon step: Dynamax and Tera battles are not part of the vanilla build.",
-        "ex": "AssignAnySpecialMons reserves the gimmick slot (Dynamax or Tera) when the battle uses one."
+        "ex": "The gimmick slot (Dynamax or Tera) is reserved when the battle uses one."
       },
-      "source": "src/rogue_trainers.c @vanilla L939-1010 (Rogue_ChooseTrainerId) + L123-142 (GetTrainerLevel) + L389-434 (Rogue_CalculateTrainerMonLvl) + L1681-1789 (CalculateMonFixedIV) + L1853-1988 (CalculatePartyMonCount) + L2127-2200 (Rogue_CreateTrainerParty) + L2202-2320 (CreateTrainerPartyInternal) + L2890-3076 (SampleNextSpeciesInternal) + L3202-3308 (UseCompetitiveMoveset) + L3335-3629 (SelectNextPreset) + L4022-4106 (ReorderPartyMons) (identical @origin/expansion); src/rogue_trainers.c @origin/expansion L4200-4283 (AssignAnySpecialMons: the EX-only gimmick slot)"
+      "source": "src/rogue_trainers.c @vanilla L939-1010 (Rogue_ChooseTrainerId: the trainer pick) + L123-142 (GetTrainerLevel) + L389-434 (Rogue_CalculateTrainerMonLvl: the calm/average/tough level formulas) + L1681-1789 (CalculateMonFixedIV: flat IVs per difficulty) + L1853-1988 (CalculatePartyMonCount: the party size) + L2127-2200 (Rogue_CreateTrainerParty: pokeballs, reorder, special mons) + L2202-2320 (CreateTrainerPartyInternal: level, IV, count, scratch settings) + L2890-3076 (SampleNextSpeciesInternal: the species query) + L3202-3308 (UseCompetitiveMoveset) + L3335-3629 (SelectNextPreset: the moves/ability/item preset) + L4022-4106 (ReorderPartyMons: key trainers re-sorted by sort score, the pre-Elite-Four clamp) (identical @origin/expansion); src/rogue_trainers.c @origin/expansion L4200-4283 (AssignAnySpecialMons: the EX-only Dynamax/Tera slot)"
     },
     {
-      "id": "trainers-never-use-items",
-      "name": "No trainer items",
-      "description": "Trainers never use items in trainer battles. Rogue_OverrideTrainerItems sets every one of the four slots to ITEM_NONE and returns TRUE, so the item setup (BattleAI_HandleItemUseBeforeAISetup in Vanilla, BattleAI_SetupItems in EX) copies nothing into the battle history and the AI's ShouldUseItem branch always finds an empty bag.",
+      "id": "ai-no-items",
+      "name": "Can the AI use items?",
+      "description": "No. Rogue empties every trainer's four item slots before a fight starts, so the AI's item branch is always looking at an empty bag. The item setup copies nothing into the battle history, and the switch/item decision's item half finds nothing to use. Potions and X Items simply never happen in a trainer battle.",
       "versions": ["vanilla", "ex"],
       "differences": {
-        "vanilla": "The override is called from BattleAI_HandleItemUseBeforeAISetup, which also seeds the AI setup for the move choice.",
-        "ex": "The override is called from BattleAI_SetupItems, the item half of the EX AI setup."
+        "vanilla": "The override runs from the vanilla item-setup hook, which also seeds the AI setup for the move choice.",
+        "ex": "The override runs from the EX item-setup hook, the item half of the EX AI setup."
       },
-      "source": "src/rogue_controller.c @vanilla L7697-7707 (Rogue_OverrideTrainerItems: all four slots ITEM_NONE, returns TRUE) / @origin/expansion L7688-7698 (same function); src/battle_ai_script_commands.c @vanilla L289-335 (BattleAI_HandleItemUseBeforeAISetup: only non-ITEM_NONE items enter the battle history); src/battle_ai_main.c @origin/expansion L97-141 (BattleAI_SetupItems: the same loop); include/data.h @vanilla L8 (MAX_TRAINER_ITEMS 4) / @origin/expansion L8 (same value)"
+      "source": "src/rogue_controller.c @vanilla L7697-7707 (Rogue_OverrideTrainerItems: all four slots set to ITEM_NONE, returns TRUE) / @origin/expansion L7688-7698 (same function); src/battle_ai_script_commands.c @vanilla L289-335 (BattleAI_HandleItemUseBeforeAISetup: only non-ITEM_NONE items enter the battle history); src/battle_ai_main.c @origin/expansion L96-141 (BattleAI_SetupItems: the same override loop); src/battle_ai_switch_items.c @vanilla L814-950 (ShouldUseItem: the branch that exists but finds no items); include/data.h @vanilla L8 (MAX_TRAINER_ITEMS 4) / @origin/expansion L8 (same value)"
     }
   ]
 }

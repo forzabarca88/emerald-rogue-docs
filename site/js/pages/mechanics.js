@@ -12,11 +12,13 @@
  *   5. Unique mons (the lab)
  *   6. Legacy Campaigns: the hidden-phrase unlock record plus all seven
  *      campaign-mode records
- *   7. Battle AI (issue #221): the four plain prose blocks (the
- *      controller, move scoring, switching, team generation: each with
- *      its source citation), then the record cards; the six records that
- *      carry a `steps` array render a compact numbered step strip inside
- *      the card (ADR-0010 data-derived visual)
+ *   7. Battle AI (issue #221): the single plain prose block (the
+ *      sixty-second version: with its source citation), then the
+ *      question-named record cards; the two records that carry a
+ *      `steps` array (the move pipeline and the switching decision)
+ *      render a compact numbered step strip inside the card, and the
+ *      six that carry a `factors` array render a compact Factor /
+ *      Score change / Notes table (both ADR-0010 data-derived visuals)
  *
  * Every card carries its version badge, a per-version "differs in" note
  * where the record has `differences`, and its source citation. An
@@ -54,8 +56,8 @@
     /** Plain record card: name, badge, description, diff note, source.
      *  `stem` is the data file's id: the card's deep-link id prefix
      *  (issue #45). `inner`, when given, is extra card markup emitted
-     *  after the description (the Battle AI records' step strips, issue
-     *  #221). */
+     *  after the description (the Battle AI records' step strips and
+     *  factor tables, issue #221). */
     function card(record, stem, inner) {
       var html = '<article class="card mech-card" id="' + ROGUE.esc(ROGUE.recId(stem, record.id)) + '">';
       html +=
@@ -80,6 +82,36 @@
       return Array.isArray(record.steps) && record.steps.length
         ? ROGUE.stepStrip(record.steps, record.name + ', step by step')
         : '';
+    }
+
+    /** The Battle AI record's factor table (issue #221): the scored
+     *  evidence rendered from the record's own `factors` array as one
+     *  contract `.table` (Factor / Score change / Notes: the ADR-0010
+     *  data-derived visual for "what moved the AI's score"). Rows whose
+     *  `versions` exclude the active build are dropped (the record-badge
+     *  version-overlay idiom, but row-scoped: a row with no `versions`
+     *  belongs to both builds); a `delta` renders signed (+N, or −N
+     *  with the U+2212 minus sign, never an em-dash) and a row without
+     *  one renders an empty Score change cell, its `note` carrying the
+     *  wording. A record without `factors` renders no table. */
+    function aiFactors(record) {
+      var rows = (Array.isArray(record.factors) ? record.factors : []).filter(function (f) {
+        if (!f || typeof f !== 'object') return false;
+        return !Array.isArray(f.versions) || f.versions.indexOf(ROGUE.version) !== -1;
+      });
+      if (!rows.length) return '';
+      return ROGUE.table(
+        rows.map(function (f) {
+          var delta =
+            typeof f.delta !== 'number' ? '' : f.delta < 0 ? '−' + Math.abs(f.delta) : f.delta > 0 ? '+' + f.delta : '0';
+          return { label: f.label, delta: delta, note: f.note || '' };
+        }),
+        [
+          { key: 'label', label: 'Factor' },
+          { key: 'delta', label: 'Score change' },
+          { key: 'note', label: 'Notes' }
+        ]
+      );
     }
 
     /** A data file's prose blocks as subhead + paragraphs, plus the
@@ -385,11 +417,12 @@
       });
 
       /* Battle AI (issue #221): the prose blocks (each with its source
-         citation) + the record cards; the records that carry a `steps`
-         array get a compact numbered step strip inside the card
-         (ADR-0010 data-derived visual, the nettingHtml/stacksHtml
-         precedent: a small local helper where the generic prose + grid
-         path cannot emit the structured field). */
+         citation) + the question-named record cards; the records that
+         carry a `steps` array get a compact numbered step strip and the
+         ones carrying a `factors` array a Factor / Score change / Notes
+         table, both inside the card (ADR-0010 data-derived visuals, the
+         nettingHtml/stacksHtml precedent: a small local helper where the
+         generic prose + grid path cannot emit the structured field). */
       var ai = files.ai;
       html +=
         ROGUE.section(
@@ -401,7 +434,7 @@
             '<div class="grid mech-grid">' +
             ROGUE.filter(recordsOf(ai))
               .map(function (r) {
-                return card(r, 'ai', aiSteps(r));
+                return card(r, 'ai', aiSteps(r) + aiFactors(r));
               })
               .join('') +
             '</div>'
