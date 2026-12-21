@@ -1,0 +1,290 @@
+/**
+ * GitHub ship-workflow script guard (issue #223, ADR-0022): the
+ * zero-dependency `scripts/github-workflow.mjs` encodes the manual
+ * curl sequence from `project-maintenance.md` (Github Notes) as a
+ * repeatable tool. This guard pins its contract against a single
+ * injectable transport (a fake `fetch` + fake `run`), ARRANGE-ACT-ASSERT:
+ *
+ *  - PR creation builds the documented payload (head, base, title,
+ *    body) and appends `Closes #N` exactly once when an issue is given;
+ *  - the CI predicate treats only `completed` + `success` as green;
+ *    `waitForCi` polls until green and throws on a completed
+ *    non-success conclusion (failure, cancelled, ...) instead of
+ *    merging;
+ *  - merging tries the REST endpoint first and falls back to the
+ *    GraphQL `mergePullRequest` mutation only on a 404;
+ *  - a poll-cap escalation fails the ship before any merge attempt;
+ *  - the `GH_TOKEN` sentinel never appears in any error or log output,
+ *    even when a server echoes it back;
+ *  - `--dry-run` prints the planned calls without executing them.
+ *
+ * No real network, no real git, no deps (node:test).
+ */
+import test from 'node:test';
+import assert from 'node:assert/strict';
+import { execFile } from 'node:child_process';
+import { promisify } from 'node:util';
+import path from 'node:path';
+import { fileURLToPath } from 'node:url';
+import {
+  buildPrPayload,
+  createClient,
+  isCiGreen,
+  CiFailedError,
+  CiTimeoutError,
+} from '../scripts/github-workflow.mjs';
+
+const ROOT = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..');
+const SCRIPT = path.join(ROOT, 'scripts', 'github-workflow.mjs');
+const execFileAsync = promisify(execFile);
+
+/** Fake `fetch`: records every call, answers via `handler(call)`. */
+function fakeFetch(handler) {
+  const calls = [];
+  const fetchImpl = async (url, init = {}) => {
+    const call = {
+      url: String(url),
+      method: init.method || 'GET',
+      headers: init.headers || {},
+      body: init.body ? JSON.parse(init.body) : null,
+    };
+    calls.push(call);
+    const response = handler(call) || {};
+    const status = response.status ?? 200;
+    const body = response.body ?? {};
+    return {
+      ok: status >= 200 && status < 300,
+      status,
+      text: async () => (typeof body === 'string' ? body : JSON.stringify(body)),
+      json: async () => (typeof body === 'string' ? JSON.parse(body) : body),
+    };
+  };
+  return { fetchImpl, calls };
+}
+
+/** Fake `run`: records every argv, always succeeds. */
+function fakeRun(stdout = '') {
+  const calls = [];
+  const run = async (argv) => {
+    calls.push(argv);
+    return { stdout, stderr: '' };
+  };
+  return { run, calls };
+}
+
+function makeClient(overrides = {}) {
+  return createClient({
+    env: { GH_TOKEN: 'test-token' },
+    log: () => {},
+    sleep: () => Promise.resolve(),
+    ...overrides,
+  });
+}
+
+test('PR creation builds the documented payload and appends Closes #N exactly once', async () => {
+  // ARRANGE — a payload for issue #223, a duplicate-closing body, and a
+  // no-issue payload.
+  // ACT — build the payloads.
+  const withIssue = buildPrPayload({
+    head: 'ops-223-github-ship-script',
+    base: 'main',
+    title: 'Script the GitHub ship workflow (issue #223)',
+    body: 'What changed.',
+    issue: 223,
+  });
+  const duplicate = buildPrPayload({
+    head: 'ops-223-github-ship-script',
+    base: 'main',
+    title: 'Script the GitHub ship workflow (issue #223)',
+    body: 'What changed.\n\nCloses #223',
+    issue: 223,
+  });
+  const noIssue = buildPrPayload({
+    head: 'ops-223-github-ship-script',
+    base: 'main',
+    title: 'Script the GitHub ship workflow (issue #223)',
+    body: 'What changed.',
+  });
+  // ASSERT — head/base/title pass through, the closing line is appended
+  // once and only when an issue is given.
+  assert.equal(withIssue.head, 'ops-223-github-ship-script');
+  assert.equal(withIssue.base, 'main');
+  assert.equal(withIssue.title, 'Script the GitHub ship workflow (issue #223)');
+  assert.equal(withIssue.body, 'What changed.\n\nCloses #223');
+  assert.equal(duplicate.body, 'What changed.\n\nCloses #223');
+  assert.equal(noIssue.body, 'What changed.');
+
+  // ARRANGE — a client whose transport records the wire call.
+  const { fetchImpl, calls } = fakeFetch(() => ({
+    body: { number: 9, head: { sha: 'deadbeef' } },
+  }));
+  const client = makeClient({ fetch: fetchImpl });
+  // ACT — open the PR through the client.
+  const pr = await client.openPr({
+    head: 'ops-223-github-ship-script',
+    base: 'main',
+    title: 'Script the GitHub ship workflow (issue #223)',
+    body: 'What changed.',
+    issue: 223,
+  });
+  // ASSERT — one POST to /pulls carrying the built payload.
+  assert.equal(pr.number, 9);
+  assert.equal(calls.length, 1);
+  assert.equal(calls[0].method, 'POST');
+  assert.ok(calls[0].url.endsWith('/repos/forzabarca88/emerald-rogue-docs/pulls'));
+  assert.equal(calls[0].body.head, 'ops-223-github-ship-script');
+  assert.equal(calls[0].body.base, 'main');
+  assert.match(calls[0].body.body, /Closes #223/);
+});
+
+test('CI predicate: only completed + success is green; waitForCi polls then throws on terminal non-success', async () => {
+  // ARRANGE — the predicate over the documented states.
+  // ACT / ASSERT — completed+success green; everything else not.
+  assert.equal(isCiGreen({ status: 'completed', conclusion: 'success' }), true);
+  assert.equal(isCiGreen({ status: 'completed', conclusion: 'failure' }), false);
+  assert.equal(isCiGreen({ status: 'completed', conclusion: 'cancelled' }), false);
+  assert.equal(isCiGreen({ status: 'in_progress', conclusion: null }), false);
+  assert.equal(isCiGreen({ status: 'queued', conclusion: null }), false);
+  assert.equal(isCiGreen({ status: 'completed', conclusion: 'neutral' }), false);
+
+  // ARRANGE — runs arrive queued, then in progress, then green.
+  const sequence = [
+    { workflow_runs: [{ id: 1, status: 'queued', conclusion: null }] },
+    { workflow_runs: [{ id: 1, status: 'in_progress', conclusion: null }] },
+    { workflow_runs: [{ id: 1, status: 'completed', conclusion: 'success' }] },
+  ];
+  let poll = 0;
+  const { fetchImpl } = fakeFetch(() => ({ body: sequence[Math.min(poll++, sequence.length - 1)] }));
+  const client = makeClient({ fetch: fetchImpl });
+  // ACT — wait for CI.
+  const result = await client.waitForCi({ headSha: 'abc123', maxAttempts: 5, intervalMs: 0 });
+  // ASSERT — green on the third poll, against the head_sha query.
+  assert.equal(result.green, true);
+  assert.equal(result.attempts, 3);
+
+  // ARRANGE — a cancelled run, terminal but not green.
+  const cancelled = fakeFetch(() => ({
+    body: { workflow_runs: [{ id: 2, status: 'completed', conclusion: 'cancelled' }] },
+  }));
+  const cancelledClient = makeClient({ fetch: cancelled.fetchImpl });
+  // ACT + ASSERT — waitForCi refuses to treat it as passable.
+  await assert.rejects(
+    cancelledClient.waitForCi({ headSha: 'abc123', maxAttempts: 5, intervalMs: 0 }),
+    (err) => err instanceof CiFailedError && /cancelled/.test(err.message),
+  );
+});
+
+test('merge tries REST first and falls back to GraphQL only on 404', async () => {
+  // ARRANGE — REST 404s persistently; the PR fetch yields a node_id;
+  // the GraphQL mutation merges.
+  const { fetchImpl, calls } = fakeFetch((call) => {
+    if (call.url.includes('/pulls/7/merge')) {
+      return { status: 404, body: { message: 'Not Found' } };
+    }
+    if (call.url.endsWith('/pulls/7')) {
+      return { body: { node_id: 'PR_node_1' } };
+    }
+    if (call.url.endsWith('/graphql')) {
+      return { body: { data: { mergePullRequest: { pullRequest: { number: 7, state: 'MERGED', merged: true } } } } };
+    }
+    throw new Error(`unexpected call: ${call.method} ${call.url}`);
+  });
+  const client = makeClient({ fetch: fetchImpl });
+  // ACT — merge PR #7.
+  const merged = await client.mergePr(7);
+  // ASSERT — REST first, then the node fetch, then the mutation.
+  assert.equal(calls[0].method, 'PUT');
+  assert.ok(calls[0].url.endsWith('/pulls/7/merge'));
+  assert.equal(calls[0].body.merge_method, 'merge');
+  assert.equal(calls[1].method, 'GET');
+  assert.equal(calls[2].method, 'POST');
+  assert.ok(calls[2].url.endsWith('/graphql'));
+  assert.match(calls[2].body.query, /mergePullRequest/);
+  assert.equal(calls[2].body.variables.pullRequestId, 'PR_node_1');
+  assert.equal(merged.merged, true);
+
+  // ARRANGE — REST succeeds outright.
+  const ok = fakeFetch((call) => {
+    if (call.url.includes('/merge')) return { body: { merged: true, sha: 'cafef00d' } };
+    throw new Error(`unexpected call: ${call.method} ${call.url}`);
+  });
+  const okClient = makeClient({ fetch: ok.fetchImpl });
+  // ACT + ASSERT — one call, no GraphQL fallback.
+  const result = await okClient.mergePr(7);
+  assert.equal(result.merged, true);
+  assert.equal(ok.calls.length, 1);
+});
+
+test('poll-cap escalation fails the ship before any merge is attempted', async () => {
+  // ARRANGE — the PR opens, but CI never completes (always queued).
+  const { fetchImpl, calls } = fakeFetch((call) => {
+    if (call.method === 'POST' && call.url.endsWith('/pulls')) {
+      return { body: { number: 42, head: { sha: 'abc123' } } };
+    }
+    if (call.method === 'GET' && call.url.includes('/actions/runs')) {
+      return { body: { total_count: 1, workflow_runs: [{ id: 1, status: 'queued', conclusion: null }] } };
+    }
+    throw new Error(`unexpected call: ${call.method} ${call.url}`);
+  });
+  const { run, calls: gitCalls } = fakeRun('abc123\n');
+  const client = makeClient({ fetch: fetchImpl, run });
+  // ACT — ship with a two-poll cap.
+  const attempt = client.ship({
+    branch: 'ops-223-github-ship-script',
+    title: 'Script the GitHub ship workflow',
+    body: 'What changed.',
+    issue: 223,
+    maxAttempts: 2,
+    intervalMs: 0,
+  });
+  // ASSERT — the cap escalates as a failure, the branch was pushed, and
+  // neither a merge nor a branch deletion was ever attempted.
+  await assert.rejects(attempt, (err) => err instanceof CiTimeoutError);
+  assert.deepEqual(gitCalls[0], ['git', 'push', 'origin', 'ops-223-github-ship-script']);
+  assert.ok(calls.every((call) => call.method !== 'PUT'));
+  assert.ok(calls.every((call) => call.method !== 'DELETE'));
+});
+
+test('GH_TOKEN sentinel never appears in errors or logs, even when echoed by the server', async () => {
+  // ARRANGE — a distinctive token and a leaky server that echoes it.
+  const sentinel = 'SENTINEL_TOKEN_9f3c2';
+  const logs = [];
+  const { fetchImpl, calls } = fakeFetch(() => ({
+    status: 500,
+    body: `upstream failure while handling ${sentinel}`,
+  }));
+  const client = createClient({
+    fetch: fetchImpl,
+    env: { GH_TOKEN: sentinel },
+    log: (line) => logs.push(String(line)),
+    sleep: () => Promise.resolve(),
+  });
+  // ACT — open a PR; the request fails with the echoing 500.
+  const error = await client
+    .openPr({ head: 'b', base: 'main', title: 't', body: 'x' })
+    .catch((err) => err);
+  // ASSERT — the token was sent, but appears nowhere in the error or logs.
+  assert.ok(error instanceof Error);
+  assert.equal(calls[0].headers.Authorization, `Bearer ${sentinel}`);
+  assert.ok(!error.message.includes(sentinel));
+  assert.ok(!String(error.stack || '').includes(sentinel));
+  assert.ok(logs.every((line) => !line.includes(sentinel)));
+});
+
+test('--dry-run prints the planned API calls without executing them', async () => {
+  // ARRANGE — no GH_TOKEN in the environment at all.
+  const env = { ...process.env };
+  delete env.GH_TOKEN;
+  // ACT — run the script as a subprocess in dry-run mode, plus --help.
+  const dryRun = await execFileAsync(process.execPath, [
+    SCRIPT, 'open-pr', '--head', 'ops-223-github-ship-script',
+    '--title', 'Script the GitHub ship workflow', '--body', 'What changed.',
+    '--issue', '223', '--dry-run',
+  ], { env, timeout: 30_000 });
+  const help = await execFileAsync(process.execPath, [SCRIPT, '--help'], { env, timeout: 30_000 });
+  // ASSERT — exit 0, the planned POST is printed, help lists the commands.
+  assert.match(dryRun.stdout, /\[dry-run\] POST \/repos\/forzabarca88\/emerald-rogue-docs\/pulls/);
+  assert.match(dryRun.stdout, /Closes #223/);
+  assert.match(help.stdout, /Usage: github-workflow/);
+  assert.match(help.stdout, /sync-main/);
+});

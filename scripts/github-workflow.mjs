@@ -1,0 +1,592 @@
+#!/usr/bin/env node
+/**
+ * GitHub ship-workflow script (issue #223, ADR-0022).
+ *
+ * Encodes the manual curl sequence documented in `project-maintenance.md`
+ * (Github Notes) as a repeatable, zero-dependency Node tool, so the
+ * ADR-0007 landing loop (branch -> PR -> green Actions -> merge ->
+ * delete branch -> sync main) is driven by one reviewed script instead
+ * of ad-hoc shell commands. The `GH_TOKEN` installation token is read
+ * from the environment only and is never printed, logged or included in
+ * an error message (server responses are scrubbed before they surface).
+ *
+ * App-token quirks honoured (verified in `project-maintenance.md`):
+ *  - branches are created via POST /git/refs, never /branches (404);
+ *  - PUT /pulls/{n}/merge may 404 persistently, so merge falls back to
+ *    the GraphQL `mergePullRequest` mutation on a 404 only;
+ *  - there is no API to delete issues or PRs (close them instead);
+ *  - GET /user 403 and all-false repo permissions are normal.
+ *
+ * Usage:
+ *   node scripts/github-workflow.mjs --help
+ *   node scripts/github-workflow.mjs create-branch <branch> [--sha <sha>]
+ *   node scripts/github-workflow.mjs push <branch>
+ *   node scripts/github-workflow.mjs open-pr --head <branch> --title <title> \
+ *       --body <body> [--issue <n>] [--base main]
+ *   node scripts/github-workflow.mjs wait-ci --head-sha <sha> \
+ *       [--max-attempts 60] [--poll-interval-ms 60000]
+ *   node scripts/github-workflow.mjs merge <number>
+ *   node scripts/github-workflow.mjs delete-branch <branch>
+ *   node scripts/github-workflow.mjs sync-main
+ *   node scripts/github-workflow.mjs ship --branch <branch> --title <title> \
+ *       --body <body> [--issue <n>] [--base main] [--head-sha <sha>] ...
+ *   ... any subcommand accepts --dry-run (print planned calls, execute none)
+ *
+ * Exit codes: 0 success, 1 failure, 2 usage error.
+ */
+import { execFile } from 'node:child_process';
+import { pathToFileURL } from 'node:url';
+import { promisify } from 'node:util';
+
+const execFileAsync = promisify(execFile);
+
+/** Centralised configuration; every subcommand default lives here. */
+export const DEFAULTS = {
+  apiBase: 'https://api.github.com',
+  owner: 'forzabarca88',
+  repo: 'emerald-rogue-docs',
+  base: 'main',
+  requestTimeoutMs: 30_000,
+  gitTimeoutMs: 120_000,
+  ciPollIntervalMs: 60_000,
+  ciMaxAttempts: 60, // ~60 minutes at the default interval
+};
+
+export class GithubApiError extends Error {
+  constructor(method, path, status, detail) {
+    super(`GitHub API ${method} ${path} failed with HTTP ${status}${detail ? `: ${detail}` : ''}`);
+    this.name = 'GithubApiError';
+    this.status = status;
+    this.method = method;
+    this.path = path;
+  }
+}
+
+export class GithubNetworkError extends Error {
+  constructor(message) {
+    super(message);
+    this.name = 'GithubNetworkError';
+  }
+}
+
+export class CiFailedError extends Error {
+  constructor(message) {
+    super(message);
+    this.name = 'CiFailedError';
+  }
+}
+
+export class CiTimeoutError extends Error {
+  constructor(message) {
+    super(message);
+    this.name = 'CiTimeoutError';
+  }
+}
+
+export class UsageError extends Error {
+  constructor(message) {
+    super(message);
+    this.name = 'UsageError';
+  }
+}
+
+/** Replace every occurrence of the token in `text` with a redaction. */
+function scrubText(text, token) {
+  if (!text || !token) return text ?? '';
+  return String(text).split(token).join('[redacted]');
+}
+
+function defaultSleep(ms) {
+  return new Promise((resolve) => setTimeout(resolve, ms));
+}
+
+function defaultRun(argv, { timeoutMs = DEFAULTS.gitTimeoutMs } = {}) {
+  return execFileAsync(argv[0], argv.slice(1), { timeout: timeoutMs, maxBuffer: 16 * 1024 * 1024 });
+}
+
+/** Payload for `POST /git/refs` (the only branch-creation endpoint). */
+export function buildCreateRefPayload(branch, sha) {
+  return { ref: `refs/heads/${branch}`, sha };
+}
+
+/**
+ * Payload for `POST /pulls`. When `issue` is given, a `Closes #<n>`
+ * line is appended to the body (once; an existing one is left alone).
+ */
+export function buildPrPayload({ head, base, title, body = '', issue }) {
+  const closing = issue ? `Closes #${issue}` : null;
+  const finalBody = closing && !body.includes(closing) ? `${body}\n\n${closing}` : body;
+  return { head, base, title, body: finalBody };
+}
+
+/** Green means exactly `completed` + `success`; nothing else merges. */
+export function isCiGreen(run) {
+  return run?.status === 'completed' && run?.conclusion === 'success';
+}
+
+function isCiTerminal(run) {
+  return run?.status === 'completed';
+}
+
+class GithubWorkflowClient {
+  constructor({
+    fetch: fetchImpl = globalThis.fetch,
+    run = defaultRun,
+    env = process.env,
+    sleep = defaultSleep,
+    log = (line) => console.log(line),
+    dryRun = false,
+    config = {},
+  } = {}) {
+    if (typeof fetchImpl !== 'function') {
+      throw new UsageError('No fetch implementation available (Node 18+ required).');
+    }
+    this.fetch = fetchImpl;
+    this.run = run;
+    this.env = env;
+    this.sleep = sleep;
+    this.log = log;
+    this.dryRun = dryRun;
+    this.config = { ...DEFAULTS, ...config };
+  }
+
+  get token() {
+    return this.env.GH_TOKEN;
+  }
+
+  scrub(text) {
+    return scrubText(text, this.token);
+  }
+
+  repoPath(suffix) {
+    return `/repos/${this.config.owner}/${this.config.repo}${suffix}`;
+  }
+
+  async request({ method = 'GET', path, query, body }) {
+    const queryString = query ? `?${new URLSearchParams(query)}` : '';
+    if (this.dryRun) {
+      this.log(`[dry-run] ${method} ${path}${queryString}`);
+      if (body !== undefined) this.log(`[dry-run] body: ${JSON.stringify(body)}`);
+      return this.dryRunResponse(method, path, body);
+    }
+    const token = this.token;
+    if (!token) {
+      throw new UsageError(
+        'GH_TOKEN is not set in the environment; the GitHub App installation token is injected by the pi-github-app-auth extension.',
+      );
+    }
+    let response;
+    try {
+      response = await this.fetch(`${this.config.apiBase}${path}${queryString}`, {
+        method,
+        headers: {
+          Authorization: `Bearer ${token}`,
+          Accept: 'application/vnd.github+json',
+          'X-GitHub-Api-Version': '2022-11-28',
+          ...(body !== undefined ? { 'Content-Type': 'application/json' } : {}),
+        },
+        body: body !== undefined ? JSON.stringify(body) : undefined,
+        signal: AbortSignal.timeout(this.config.requestTimeoutMs),
+      });
+    } catch (err) {
+      throw new GithubNetworkError(
+        this.scrub(`GitHub API ${method} ${path} request failed: ${err?.message ?? err}`),
+      );
+    }
+    const text = await response.text();
+    let data = null;
+    if (text) {
+      try {
+        data = JSON.parse(text);
+      } catch {
+        data = text;
+      }
+    }
+    if (!response.ok) {
+      const detail = typeof data === 'string' ? data : data?.message || JSON.stringify(data);
+      throw new GithubApiError(method, path, response.status, this.scrub(String(detail ?? '').slice(0, 200)));
+    }
+    return data;
+  }
+
+  /** Synthetic success payloads so a dry run can walk the whole flow. */
+  dryRunResponse(method, path, body) {
+    if (method === 'POST' && path.endsWith('/pulls')) {
+      return {
+        number: 0,
+        html_url: '(dry run)',
+        head: { sha: '0000000000000000000000000000000000000000' },
+      };
+    }
+    if (method === 'POST' && path.endsWith('/git/refs')) {
+      return { ref: body?.ref, object: { sha: body?.sha } };
+    }
+    if (method === 'GET' && path.includes('/actions/runs')) {
+      return { total_count: 0, workflow_runs: [] };
+    }
+    if (method === 'PUT' && path.includes('/pulls/') && path.endsWith('/merge')) {
+      return { merged: true, sha: '0000000000000000000000000000000000000000', dryRun: true };
+    }
+    if (method === 'GET' && /\/pulls\/\d+$/.test(path)) {
+      return { node_id: 'PR_dry_run' };
+    }
+    if (method === 'POST' && path === '/graphql') {
+      return { data: { mergePullRequest: { pullRequest: { number: 0, state: 'MERGED', merged: true } } } };
+    }
+    return { dryRun: true };
+  }
+
+  async exec(argv) {
+    if (this.dryRun) {
+      this.log(`[dry-run] ${argv.join(' ')}`);
+      return { stdout: '', stderr: '' };
+    }
+    try {
+      return await this.run(argv);
+    } catch (err) {
+      const detail = err?.stderr ? ` ${String(err.stderr).trim()}` : '';
+      throw new Error(
+        this.scrub(`git ${argv.slice(1).join(' ')} failed: ${err?.message ?? err}${detail}`),
+      );
+    }
+  }
+
+  async createBranch(branch, sha) {
+    const commitSha = sha ?? (await this.exec(['git', 'rev-parse', branch])).stdout.trim();
+    if (!commitSha) throw new UsageError(`Could not resolve a commit SHA for branch "${branch}".`);
+    const result = await this.request({
+      method: 'POST',
+      path: this.repoPath('/git/refs'),
+      body: buildCreateRefPayload(branch, commitSha),
+    });
+    this.log(`Created branch "${branch}" at ${commitSha}.`);
+    return result;
+  }
+
+  async push(branch) {
+    await this.exec(['git', 'push', 'origin', branch]);
+    this.log(`Pushed origin/${branch}.`);
+  }
+
+  async openPr({ head, base = this.config.base, title, body = '', issue }) {
+    if (!head || !title) throw new UsageError('openPr requires a head branch and a title.');
+    const result = await this.request({
+      method: 'POST',
+      path: this.repoPath('/pulls'),
+      body: buildPrPayload({ head, base, title, body, issue }),
+    });
+    this.log(result?.html_url ? `Opened PR: ${result.html_url}` : `Opened PR #${result?.number}.`);
+    return result;
+  }
+
+  async listRuns({ headSha, event = 'pull_request' }) {
+    return this.request({
+      method: 'GET',
+      path: this.repoPath('/actions/runs'),
+      query: { head_sha: headSha, event },
+    });
+  }
+
+  /**
+   * Poll `GET /actions/runs?head_sha=...&event=pull_request` until the
+   * latest run is green. A terminal non-success conclusion throws
+   * `CiFailedError`; exhausting the poll cap throws `CiTimeoutError`.
+   * Either way the caller must not merge.
+   */
+  async waitForCi({ headSha, maxAttempts = this.config.ciMaxAttempts, intervalMs = this.config.ciPollIntervalMs, onPoll } = {}) {
+    if (!headSha) throw new UsageError('waitForCi requires a head SHA (--head-sha).');
+    if (this.dryRun) {
+      this.log(
+        `[dry-run] poll GET ${this.repoPath('/actions/runs')}?head_sha=${headSha}&event=pull_request up to ${maxAttempts} times, ${intervalMs}ms apart, until status=completed and conclusion=success`,
+      );
+      return { green: true, dryRun: true, attempts: 1, run: null };
+    }
+    for (let attempt = 1; attempt <= maxAttempts; attempt++) {
+      const data = await this.listRuns({ headSha });
+      const run = Array.isArray(data?.workflow_runs) ? data.workflow_runs[0] : null;
+      onPoll?.(attempt, run);
+      if (isCiGreen(run)) {
+        this.log(`CI green on attempt ${attempt} (run ${run.id}).`);
+        return { green: true, run, attempts: attempt };
+      }
+      if (isCiTerminal(run)) {
+        throw new CiFailedError(
+          `CI run ${run.id} for ${headSha} completed with conclusion "${run.conclusion}", not "success". Refusing to merge.`,
+        );
+      }
+      if (attempt < maxAttempts) {
+        this.log(`CI not green yet (attempt ${attempt}/${maxAttempts})${run ? `: ${run.status}` : ': no run yet'}; waiting ${intervalMs}ms.`);
+        await this.sleep(intervalMs);
+      }
+    }
+    throw new CiTimeoutError(
+      `CI did not complete successfully within ${maxAttempts} polls for ${headSha}. Refusing to merge.`,
+    );
+  }
+
+  /**
+   * Merge via REST first. The app token's `PUT /pulls/{n}/merge` may
+   * 404 persistently; only then fall back to the GraphQL
+   * `mergePullRequest` mutation (same merge-commit method).
+   */
+  async mergePr(number) {
+    try {
+      const result = await this.request({
+        method: 'PUT',
+        path: this.repoPath(`/pulls/${number}/merge`),
+        body: { merge_method: 'merge' },
+      });
+      this.log(`Merged PR #${number} via REST.`);
+      return result;
+    } catch (err) {
+      if (err instanceof GithubApiError && err.status === 404) {
+        this.log(`REST merge for PR #${number} returned 404; falling back to the GraphQL mergePullRequest mutation.`);
+        return this.graphqlMerge(number);
+      }
+      throw err;
+    }
+  }
+
+  async graphqlMerge(number) {
+    const pr = await this.request({ method: 'GET', path: this.repoPath(`/pulls/${number}`) });
+    const nodeId = pr?.node_id;
+    if (!nodeId) {
+      throw new Error(`PR #${number} has no node_id, so the GraphQL merge fallback cannot run.`);
+    }
+    const query =
+      'mutation MergePullRequest($pullRequestId: ID!) { mergePullRequest(input: {pullRequestId: $pullRequestId, mergeMethod: MERGE}) { pullRequest { number state merged } } }';
+    const result = await this.request({
+      method: 'POST',
+      path: '/graphql',
+      body: { query, variables: { pullRequestId: nodeId } },
+    });
+    if (Array.isArray(result?.errors) && result.errors.length) {
+      throw new Error(this.scrub(`GraphQL merge for PR #${number} failed: ${JSON.stringify(result.errors)}`));
+    }
+    const merged = result?.data?.mergePullRequest?.pullRequest;
+    if (!merged?.merged) {
+      throw new Error(`GraphQL merge did not report PR #${number} as merged.`);
+    }
+    this.log(`Merged PR #${number} via GraphQL mergePullRequest.`);
+    return merged;
+  }
+
+  async deleteBranch(branch) {
+    await this.request({
+      method: 'DELETE',
+      path: `${this.repoPath('/git/refs/heads')}/${encodeURIComponent(branch)}`,
+    });
+    this.log(`Deleted branch "${branch}".`);
+  }
+
+  async syncMain() {
+    await this.exec(['git', 'checkout', 'main']);
+    await this.exec(['git', 'fetch', 'origin']);
+    await this.exec(['git', 'merge', '--ff-only', 'origin/main']);
+    this.log('Local main fast-forwarded to origin/main.');
+  }
+
+  async currentHeadSha() {
+    return (await this.exec(['git', 'rev-parse', 'HEAD'])).stdout.trim();
+  }
+
+  /**
+   * The full ADR-0007 loop: push -> open PR -> wait for green CI ->
+   * merge -> delete the branch -> fast-forward local main. Any CI
+   * failure or cap escalation aborts before the merge.
+   */
+  async ship({ branch, title, body = '', issue, base = this.config.base, headSha, maxAttempts, intervalMs } = {}) {
+    if (!branch || !title) {
+      throw new UsageError('ship requires --branch and --title (and --body).');
+    }
+    await this.push(branch);
+    const pr = await this.openPr({ head: branch, base, title, body, issue });
+    const sha = headSha || pr?.head?.sha || (await this.currentHeadSha());
+    const ci = await this.waitForCi({ headSha: sha, maxAttempts, intervalMs });
+    const merged = await this.mergePr(pr.number);
+    await this.deleteBranch(branch);
+    await this.syncMain();
+    return { pr, ci, merged };
+  }
+}
+
+/** Factory: the injectable transport seam the unit tests exercise. */
+export function createClient(deps = {}) {
+  return new GithubWorkflowClient(deps);
+}
+
+function parseArgs(argv) {
+  const flags = {};
+  const positionals = [];
+  for (let i = 0; i < argv.length; i++) {
+    const arg = argv[i];
+    if (arg === '--dry-run' || arg === '--help' || arg === '-h') {
+      flags[arg.slice(2)] = true;
+    } else if (arg.startsWith('--')) {
+      const eq = arg.indexOf('=');
+      if (eq !== -1) {
+        flags[arg.slice(2, eq)] = arg.slice(eq + 1);
+      } else if (i + 1 < argv.length && !argv[i + 1].startsWith('--')) {
+        flags[arg.slice(2)] = argv[++i];
+      } else {
+        flags[arg.slice(2)] = true;
+      }
+    } else {
+      positionals.push(arg);
+    }
+  }
+  return { command: positionals[0], flags, positionals: positionals.slice(1) };
+}
+
+function intFlag(flags, name, fallback) {
+  const value = flags[name];
+  if (value === undefined) return fallback;
+  const parsed = Number.parseInt(value, 10);
+  if (!Number.isInteger(parsed) || parsed < 0) {
+    throw new UsageError(`--${name} must be a non-negative integer, got "${value}".`);
+  }
+  return parsed;
+}
+
+const HELP = `Usage: github-workflow <command> [options]
+
+Drives the ADR-0007 landing loop for this repo (branch -> PR -> green
+Actions -> merge -> delete branch -> sync main) against the GitHub API.
+Zero dependencies. GH_TOKEN is read from the environment only and is
+never printed. Exit codes: 0 success, 1 failure, 2 usage error.
+
+Commands:
+  create-branch <branch> [--sha <sha>]
+      Create a branch via POST /git/refs (the /branches endpoint 404s
+      for this token). SHA defaults to the local ref.
+  push <branch>
+      git push origin <branch>.
+  open-pr --head <branch> --title <title> --body <body>
+           [--issue <n>] [--base main]
+      POST /pulls; appends "Closes #<n>" to the body when --issue is set.
+  wait-ci --head-sha <sha> [--max-attempts 60] [--poll-interval-ms 60000]
+      Poll GET /actions/runs?head_sha=...&event=pull_request until
+      status=completed and conclusion=success. Fails (non-zero) on any
+      terminal non-success conclusion or when the poll cap is hit.
+  merge <number>
+      PUT /pulls/<n>/merge (merge commit). On a persistent 404, falls
+      back to the GraphQL mergePullRequest mutation.
+  delete-branch <branch>
+      DELETE /git/refs/heads/<branch>.
+  sync-main
+      git checkout main && git fetch origin && git merge --ff-only origin/main.
+  ship --branch <branch> --title <title> --body <body> [--issue <n>]
+       [--base main] [--head-sha <sha>] [--max-attempts 60]
+       [--poll-interval-ms 60000]
+      The full loop: push, open PR, wait for green CI, merge, delete
+      the branch, fast-forward local main. Never merges on red CI.
+
+Global options:
+  --dry-run        Print the planned API calls and git commands without executing them.
+  --owner <name>   GitHub owner (default: forzabarca88).
+  --repo <name>    GitHub repo (default: emerald-rogue-docs).
+  --base <branch>  PR base branch (default: main).
+  --request-timeout-ms <n>
+                   Per-request AbortSignal.timeout (default: 30000).
+
+Examples:
+  node scripts/github-workflow.mjs open-pr --head ops-223-github-ship-script \\
+      --title "Script the GitHub ship workflow" --body "What changed." --issue 223
+  node scripts/github-workflow.mjs ship --branch ops-223-github-ship-script \\
+      --title "..." --body "..." --issue 223
+  node scripts/github-workflow.mjs wait-ci --head-sha <sha> --dry-run
+`;
+
+export async function main(argv, deps = {}) {
+  const { command, flags, positionals } = parseArgs(argv);
+  const log = deps.log || ((line) => console.log(line));
+  const err = deps.err || ((line) => console.error(line));
+  try {
+    if (flags.help || !command) {
+      log(HELP.trimEnd());
+      return flags.help ? 0 : 2;
+    }
+    const config = {};
+    if (flags.owner !== undefined) config.owner = flags.owner;
+    if (flags.repo !== undefined) config.repo = flags.repo;
+    if (flags.base !== undefined) config.base = flags.base;
+    if (flags['request-timeout-ms'] !== undefined) {
+      config.requestTimeoutMs = intFlag(flags, 'request-timeout-ms', DEFAULTS.requestTimeoutMs);
+    }
+    const client = createClient({ ...deps, dryRun: Boolean(flags['dry-run']), log, config });
+    const commonCi = {};
+    if (flags['max-attempts'] !== undefined) {
+      commonCi.maxAttempts = intFlag(flags, 'max-attempts', DEFAULTS.ciMaxAttempts);
+    }
+    if (flags['poll-interval-ms'] !== undefined) {
+      commonCi.intervalMs = intFlag(flags, 'poll-interval-ms', DEFAULTS.ciPollIntervalMs);
+    }
+    switch (command) {
+      case 'create-branch': {
+        if (!positionals[0]) throw new UsageError('create-branch requires a <branch> argument.');
+        await client.createBranch(positionals[0], flags.sha);
+        break;
+      }
+      case 'push': {
+        if (!positionals[0]) throw new UsageError('push requires a <branch> argument.');
+        await client.push(positionals[0]);
+        break;
+      }
+      case 'open-pr': {
+        if (!flags.head || !flags.title) throw new UsageError('open-pr requires --head and --title.');
+        await client.openPr({
+          head: flags.head,
+          base: flags.base,
+          title: flags.title,
+          body: flags.body ?? '',
+          issue: flags.issue !== undefined ? intFlag(flags, 'issue', 0) : undefined,
+        });
+        break;
+      }
+      case 'wait-ci': {
+        if (!flags['head-sha']) throw new UsageError('wait-ci requires --head-sha.');
+        await client.waitForCi({ headSha: flags['head-sha'], ...commonCi });
+        break;
+      }
+      case 'merge': {
+        const number = intFlag({ n: positionals[0] }, 'n', 0);
+        if (!number) throw new UsageError('merge requires a PR <number> argument.');
+        await client.mergePr(number);
+        break;
+      }
+      case 'delete-branch': {
+        if (!positionals[0]) throw new UsageError('delete-branch requires a <branch> argument.');
+        await client.deleteBranch(positionals[0]);
+        break;
+      }
+      case 'sync-main': {
+        await client.syncMain();
+        break;
+      }
+      case 'ship': {
+        if (!flags.branch || !flags.title) throw new UsageError('ship requires --branch and --title.');
+        await client.ship({
+          branch: flags.branch,
+          title: flags.title,
+          body: flags.body ?? '',
+          issue: flags.issue !== undefined ? intFlag(flags, 'issue', 0) : undefined,
+          base: flags.base,
+          headSha: flags['head-sha'],
+          ...commonCi,
+        });
+        break;
+      }
+      default:
+        throw new UsageError(`Unknown command: ${command}. Run with --help.`);
+    }
+    return 0;
+  } catch (error) {
+    const message = error instanceof Error ? error.message : String(error);
+    err(`error: ${message}`);
+    return error instanceof UsageError ? 2 : 1;
+  }
+}
+
+if (process.argv[1] && import.meta.url === pathToFileURL(process.argv[1]).href) {
+  process.exitCode = await main(process.argv.slice(2));
+}
