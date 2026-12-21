@@ -90,10 +90,21 @@ export class UsageError extends Error {
   }
 }
 
-/** Replace every occurrence of the token in `text` with a redaction. */
-function scrubText(text, token) {
-  if (!text || !token) return text ?? '';
-  return String(text).split(token).join('[redacted]');
+/**
+ * Replace every occurrence of the token in `text` with a redaction.
+ * The `Bearer <token>` form is redacted first (so it reads
+ * `Bearer [redacted]`), then any remaining bare token, then any other
+ * `Bearer <…>` credential form, as defence in depth for the single
+ * error surface in `main()` and for every throw site that scrubs
+ * before surfacing.
+ */
+export function scrubText(text, token) {
+  if (!text) return text ?? '';
+  if (!token) return String(text).replace(/\bBearer\s+\S+/g, 'Bearer [redacted]');
+  let result = String(text);
+  result = result.split(`Bearer ${token}`).join('Bearer [redacted]');
+  result = result.split(token).join('[redacted]');
+  return result.replace(/\bBearer\s+\S+/g, 'Bearer [redacted]');
 }
 
 function defaultSleep(ms) {
@@ -115,7 +126,11 @@ export function buildCreateRefPayload(branch, sha) {
  */
 export function buildPrPayload({ head, base, title, body = '', issue }) {
   const closing = issue ? `Closes #${issue}` : null;
-  const finalBody = closing && !body.includes(closing) ? `${body}\n\n${closing}` : body;
+  // Word-boundary check: `Closes #2230` must not suppress appending
+  // `Closes #223`, and extra whitespace between `Closes` and `#N`
+  // still counts as an existing closing line.
+  const hasClosing = closing ? new RegExp(`Closes\\s+#${issue}\\b`).test(body) : false;
+  const finalBody = closing && !hasClosing ? `${body}\n\n${closing}` : body;
   return { head, base, title, body: finalBody };
 }
 
@@ -156,6 +171,11 @@ class GithubWorkflowClient {
 
   scrub(text) {
     return scrubText(text, this.token);
+  }
+
+  /** Outcome logs read as hypothetical in dry-run, so a plan is never mistaken for an action taken. */
+  logOutcome(wouldHave, done) {
+    this.log(this.dryRun ? wouldHave : done);
   }
 
   repoPath(suffix) {
@@ -252,20 +272,31 @@ class GithubWorkflowClient {
   }
 
   async createBranch(branch, sha) {
-    const commitSha = sha ?? (await this.exec(['git', 'rev-parse', branch])).stdout.trim();
+    let commitSha = sha;
+    if (commitSha === undefined) {
+      // Dry-run `exec()` returns empty stdout by design, so synthesise
+      // a placeholder rather than failing: the plan still shows the
+      // POST /git/refs call, with the SHA marked as unresolved.
+      commitSha =
+        (await this.exec(['git', 'rev-parse', branch])).stdout.trim() ||
+        (this.dryRun ? '<resolved-local-sha>' : '');
+    }
     if (!commitSha) throw new UsageError(`Could not resolve a commit SHA for branch "${branch}".`);
     const result = await this.request({
       method: 'POST',
       path: this.repoPath('/git/refs'),
       body: buildCreateRefPayload(branch, commitSha),
     });
-    this.log(`Created branch "${branch}" at ${commitSha}.`);
+    this.logOutcome(
+      `Would have created branch "${branch}" at ${commitSha}.`,
+      `Created branch "${branch}" at ${commitSha}.`,
+    );
     return result;
   }
 
   async push(branch) {
     await this.exec(['git', 'push', 'origin', branch]);
-    this.log(`Pushed origin/${branch}.`);
+    this.logOutcome(`Would have pushed origin/${branch}.`, `Pushed origin/${branch}.`);
   }
 
   async openPr({ head, base = this.config.base, title, body = '', issue }) {
@@ -275,7 +306,10 @@ class GithubWorkflowClient {
       path: this.repoPath('/pulls'),
       body: buildPrPayload({ head, base, title, body, issue }),
     });
-    this.log(result?.html_url ? `Opened PR: ${result.html_url}` : `Opened PR #${result?.number}.`);
+    this.logOutcome(
+      result?.html_url ? `Would have opened PR: ${result.html_url}` : `Would have opened PR #${result?.number}.`,
+      result?.html_url ? `Opened PR: ${result.html_url}` : `Opened PR #${result?.number}.`,
+    );
     return result;
   }
 
@@ -336,7 +370,7 @@ class GithubWorkflowClient {
         path: this.repoPath(`/pulls/${number}/merge`),
         body: { merge_method: 'merge' },
       });
-      this.log(`Merged PR #${number} via REST.`);
+      this.logOutcome(`Would have merged PR #${number} via REST.`, `Merged PR #${number} via REST.`);
       return result;
     } catch (err) {
       if (err instanceof GithubApiError && err.status === 404) {
@@ -367,7 +401,10 @@ class GithubWorkflowClient {
     if (!merged?.merged) {
       throw new Error(`GraphQL merge did not report PR #${number} as merged.`);
     }
-    this.log(`Merged PR #${number} via GraphQL mergePullRequest.`);
+    this.logOutcome(
+      `Would have merged PR #${number} via GraphQL mergePullRequest.`,
+      `Merged PR #${number} via GraphQL mergePullRequest.`,
+    );
     return merged;
   }
 
@@ -376,14 +413,17 @@ class GithubWorkflowClient {
       method: 'DELETE',
       path: `${this.repoPath('/git/refs/heads')}/${encodeURIComponent(branch)}`,
     });
-    this.log(`Deleted branch "${branch}".`);
+    this.logOutcome(`Would have deleted branch "${branch}".`, `Deleted branch "${branch}".`);
   }
 
   async syncMain() {
     await this.exec(['git', 'checkout', 'main']);
     await this.exec(['git', 'fetch', 'origin']);
     await this.exec(['git', 'merge', '--ff-only', 'origin/main']);
-    this.log('Local main fast-forwarded to origin/main.');
+    this.logOutcome(
+      'Would have fast-forwarded local main to origin/main.',
+      'Local main fast-forwarded to origin/main.',
+    );
   }
 
   async currentHeadSha() {
@@ -458,7 +498,9 @@ never printed. Exit codes: 0 success, 1 failure, 2 usage error.
 Commands:
   create-branch <branch> [--sha <sha>]
       Create a branch via POST /git/refs (the /branches endpoint 404s
-      for this token). SHA defaults to the local ref.
+      for this token). Without --sha, the SHA is resolved from the
+      local ref, so that local ref must already exist. For a fresh
+      remote branch, pass --sha <base-sha> (the SHA to branch from).
   push <branch>
       git push origin <branch>.
   open-pr --head <branch> --title <title> --body <body>
@@ -501,6 +543,10 @@ export async function main(argv, deps = {}) {
   const { command, flags, positionals } = parseArgs(argv);
   const log = deps.log || ((line) => console.log(line));
   const err = deps.err || ((line) => console.error(line));
+  // Defence in depth: the single error surface below scrubs the token
+  // even for errors that bypassed a throw site's own scrubbing. Mirror
+  // the client's env choice (deps.env when given, else process.env).
+  const scrubToken = (deps.env ?? process.env)?.GH_TOKEN;
   try {
     if (flags.help || !command) {
       log(HELP.trimEnd());
@@ -581,8 +627,8 @@ export async function main(argv, deps = {}) {
     }
     return 0;
   } catch (error) {
-    const message = error instanceof Error ? error.message : String(error);
-    err(`error: ${message}`);
+    const rawMessage = error instanceof Error ? error.message : String(error);
+    err(`error: ${scrubText(rawMessage, scrubToken)}`);
     return error instanceof UsageError ? 2 : 1;
   }
 }

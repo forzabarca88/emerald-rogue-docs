@@ -27,11 +27,15 @@ import { promisify } from 'node:util';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
 import {
+  buildCreateRefPayload,
   buildPrPayload,
   createClient,
   isCiGreen,
   CiFailedError,
   CiTimeoutError,
+  GithubApiError,
+  main,
+  scrubText,
 } from '../scripts/github-workflow.mjs';
 
 const ROOT = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..');
@@ -137,6 +141,75 @@ test('PR creation builds the documented payload and appends Closes #N exactly on
   assert.match(calls[0].body.body, /Closes #223/);
 });
 
+test('buildPrPayload Closes check is word-boundary: Closes #2230 does not suppress appending Closes #223', () => {
+  // ARRANGE — a body that already closes a different (longer) issue.
+  // ACT — build the payload for issue #223.
+  const longerIssue = buildPrPayload({
+    head: 'ops-223-github-ship-script',
+    base: 'main',
+    title: 't',
+    body: 'What changed.\n\nCloses #2230',
+    issue: 223,
+  });
+  const spaced = buildPrPayload({
+    head: 'ops-223-github-ship-script',
+    base: 'main',
+    title: 't',
+    body: 'What changed.\n\nCloses   #223',
+    issue: 223,
+  });
+  // ASSERT — the #223 closing line is appended despite #2230, while a
+  // spaced existing `Closes #223` still counts as present.
+  assert.equal(longerIssue.body, 'What changed.\n\nCloses #2230\n\nCloses #223');
+  assert.equal(spaced.body, 'What changed.\n\nCloses   #223');
+});
+
+test('createBranch posts the ref payload, and dry-run without --sha prints a plan with a placeholder SHA', async () => {
+  // ARRANGE — the pure payload helper and a recording transport.
+  assert.deepEqual(buildCreateRefPayload('new-branch', 'abc123'), {
+    ref: 'refs/heads/new-branch',
+    sha: 'abc123',
+  });
+  const { fetchImpl, calls } = fakeFetch(() => ({
+    body: { ref: 'refs/heads/new-branch', object: { sha: 'abc123' } },
+  }));
+  const { run, calls: gitCalls } = fakeRun('ignored\n');
+  const client = makeClient({ fetch: fetchImpl, run });
+  // ACT — create the branch at an explicit SHA.
+  const created = await client.createBranch('new-branch', 'abc123');
+  // ASSERT — one POST /git/refs with the payload, no git lookup needed.
+  assert.deepEqual(created.object, { sha: 'abc123' });
+  assert.equal(calls.length, 1);
+  assert.equal(calls[0].method, 'POST');
+  assert.ok(calls[0].url.endsWith('/repos/forzabarca88/emerald-rogue-docs/git/refs'));
+  assert.deepEqual(calls[0].body, { ref: 'refs/heads/new-branch', sha: 'abc123' });
+  assert.equal(gitCalls.length, 0);
+
+  // ARRANGE — a dry-run client whose transports must stay untouched.
+  const logs = [];
+  const dryFetch = fakeFetch(() => { throw new Error('fetch must not run in dry-run'); });
+  const dryRun = fakeRun('must-not-run');
+  const dryClient = createClient({
+    fetch: dryFetch.fetchImpl,
+    run: dryRun.run,
+    env: {},
+    log: (line) => logs.push(String(line)),
+    dryRun: true,
+  });
+  // ACT — create without --sha (the case that used to exit 2).
+  const planned = await dryClient.createBranch('fresh-branch');
+  // ASSERT — success, placeholder SHA in the plan, nothing executed,
+  // and the outcome is phrased as hypothetical, not past tense.
+  assert.equal(planned.object.sha, '<resolved-local-sha>');
+  assert.match(logs.join('\n'), /\[dry-run\] git rev-parse fresh-branch/);
+  assert.match(logs.join('\n'), /\[dry-run\] POST \/repos\/forzabarca88\/emerald-rogue-docs\/git\/refs/);
+  assert.match(logs.join('\n'), /"sha":"<resolved-local-sha>"/);
+  assert.match(logs.join('\n'), /Would have created branch "fresh-branch"/);
+  assert.ok(!logs.some((line) => line.startsWith('Created branch')));
+  assert.equal(dryFetch.calls.length, 0);
+  assert.equal(dryRun.calls.length, 0);
+});
+
 test('CI predicate: only completed + success is green; waitForCi polls then throws on terminal non-success', async () => {
   // ARRANGE — the predicate over the documented states.
   // ACT / ASSERT — completed+success green; everything else not.
@@ -215,6 +288,27 @@ test('merge tries REST first and falls back to GraphQL only on 404', async () =>
   assert.equal(ok.calls.length, 1);
 });
 
+test('merge rethrows non-404 REST failures without any GraphQL attempt', async () => {
+  // ARRANGE / ACT / ASSERT — for 422 and 500, the REST error surfaces
+  // as-is and no fallback call (PR fetch or GraphQL) is ever made.
+  for (const status of [422, 500]) {
+    const { fetchImpl, calls } = fakeFetch((call) => {
+      if (call.url.includes('/pulls/7/merge')) {
+        return { status, body: { message: `merge rejected with ${status}` } };
+      }
+      throw new Error(`unexpected call (no GraphQL fallback expected): ${call.method} ${call.url}`);
+    });
+    const client = makeClient({ fetch: fetchImpl });
+    await assert.rejects(
+      client.mergePr(7),
+      (err) => err instanceof GithubApiError && err.status === status,
+    );
+    assert.equal(calls.length, 1);
+    assert.equal(calls[0].method, 'PUT');
+    assert.ok(calls[0].url.endsWith('/pulls/7/merge'));
+  }
+});
+
 test('poll-cap escalation fails the ship before any merge is attempted', async () => {
   // ARRANGE — the PR opens, but CI never completes (always queued).
   const { fetchImpl, calls } = fakeFetch((call) => {
@@ -271,6 +365,43 @@ test('GH_TOKEN sentinel never appears in errors or logs, even when echoed by the
   assert.ok(logs.every((line) => !line.includes(sentinel)));
 });
 
+test('main() scrubs the GH_TOKEN from its single error surface, including the Bearer form', async () => {
+  // ARRANGE — the helper itself, then a transport whose response body
+  // read throws a sentinel-embedding error, bypassing the scrubbing
+  // inside request() (which only wraps the fetch call, not text()).
+  const sentinel = 'SENTINEL_MAIN_TOKEN_7e1a';
+  assert.equal(
+    scrubText(`Bearer ${sentinel} and bare ${sentinel}`, sentinel),
+    'Bearer [redacted] and bare [redacted]',
+  );
+  const errors = [];
+  const failingFetch = async () => ({
+    ok: true,
+    status: 200,
+    text: async () => {
+      throw new Error(`upstream exploded with Bearer ${sentinel} and token ${sentinel}`);
+    },
+  });
+  // ACT — run open-pr through main() with the leaky transport.
+  const code = await main(
+    ['open-pr', '--head', 'b', '--title', 't', '--body', 'x'],
+    {
+      fetch: failingFetch,
+      env: { GH_TOKEN: sentinel },
+      log: () => {},
+      err: (line) => errors.push(String(line)),
+      sleep: () => Promise.resolve(),
+    },
+  );
+  // ASSERT — exit 1, and the sentinel never reaches the error surface.
+  assert.equal(code, 1);
+  const surfaced = errors.join('\n');
+  assert.ok(surfaced.startsWith('error: '));
+  assert.ok(!surfaced.includes(sentinel));
+  assert.match(surfaced, /Bearer \[redacted\]/);
+  assert.match(surfaced, /token \[redacted\]/);
+});
+
 test('--dry-run prints the planned API calls without executing them', async () => {
   // ARRANGE — no GH_TOKEN in the environment at all.
   const env = { ...process.env };
@@ -285,6 +416,8 @@ test('--dry-run prints the planned API calls without executing them', async () =
   // ASSERT — exit 0, the planned POST is printed, help lists the commands.
   assert.match(dryRun.stdout, /\[dry-run\] POST \/repos\/forzabarca88\/emerald-rogue-docs\/pulls/);
   assert.match(dryRun.stdout, /Closes #223/);
+  assert.match(dryRun.stdout, /Would have opened PR/);
+  assert.ok(!dryRun.stdout.split('\n').some((line) => line.startsWith('Opened PR')));
   assert.match(help.stdout, /Usage: github-workflow/);
   assert.match(help.stdout, /sync-main/);
 });
