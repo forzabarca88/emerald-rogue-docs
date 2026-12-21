@@ -10,7 +10,7 @@ Each record states plainly what is recorded evidence and what is inference (see 
 These are decisions, not changelogs: a new change cites or supersedes an old record rather than
 editing it. Every record follows the same template — metadata (`Status` / `Date range` /
 `Category` / `Sources` / `Related`, plus `Supersedes` when a record supersedes an earlier one),
-then Context, Decision, Alternatives considered, Consequences, Where it lives today and Caveats — so the twenty read as one book.
+then Context, Decision, Alternatives considered, Consequences, Where it lives today and Caveats — so the twenty-one read as one book.
 
 ## The records
 
@@ -36,6 +36,7 @@ then Context, Decision, Alternatives considered, Consequences, Where it lives to
 | [0018](0018-release-above-the-fold-and-toggle.md) | Put the documented game release above the fold and make the releases toggleable (header-chip rejection and Versions-only selector trade-off superseded in part by [0019](0019-release-toggle-in-the-header.md)) | 2026-12-14 | ux / data-model |
 | [0019](0019-release-toggle-in-the-header.md) | Put the game-release toggle in the global header on every page | 2026-12-15 | ux / design |
 | [0020](0020-battle-ai-mechanics-section.md) | Document the trainer Battle AI as the mechanics page's seventh section, backed by `data/ai.json` | 2026-12-18 | data-model / ux |
+| [0021](0021-battle-ai-section-player-questions.md) | Reframe the Battle AI section around the player's questions, keeping its mechanics-page placement and data-file pattern | 2026-12-20 | data-model / ux |
 
 ## Reading order
 
