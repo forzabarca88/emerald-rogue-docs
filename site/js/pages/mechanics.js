@@ -96,6 +96,7 @@
      *  wording. A record without `factors` renders no table. */
     function aiFactors(record) {
       var rows = (Array.isArray(record.factors) ? record.factors : []).filter(function (f) {
+        if (!f || typeof f !== 'object') return false;
         return !Array.isArray(f.versions) || f.versions.indexOf(ROGUE.version) !== -1;
       });
       if (!rows.length) return '';

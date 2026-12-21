@@ -586,6 +586,85 @@ test('records with per-edition fields carry per-edition haystacks that keep othe
   assert.equal(vaNoteUnderEx.crossVersion, 'vanilla', '…labeled as a Vanilla cross-version match');
 });
 
+test('ai factor rows carry edition-scoped haystacks and delta numbers stay out of the index (issue #221)', () => {
+  // ARRANGE — factor rows scoped to one build only: the Vanilla-only
+  // ability-guess row (ai-random-ties) and the EX-only Rapid Spin row
+  // (ai-hazards-field). Their distinctive words live ONLY in those rows
+  // (fixture-asserted below), and neither record carries `differences`,
+  // so the split must come from the restricted `factors[].versions`
+  // alone (hasEditionSplit, site/js/search-index.js).
+  const randomTies = data.ai.records.find((r) => r.id === 'ai-random-ties');
+  const hazards = data.ai.records.find((r) => r.id === 'ai-hazards-field');
+  assert.ok(randomTies && hazards, 'fixture: the ai-random-ties and ai-hazards-field records are expected');
+  assert.equal(randomTies.differences, undefined, 'fixture: ai-random-ties has no differences overlay');
+  assert.equal(hazards.differences, undefined, 'fixture: ai-hazards-field has no differences overlay');
+  const abilityRow = randomTies.factors.find((f) => Array.isArray(f.versions) && f.versions.length === 1 && f.versions[0] === 'vanilla' && /guessing/i.test(f.label));
+  const rapidRow = hazards.factors.find((f) => Array.isArray(f.versions) && f.versions.length === 1 && f.versions[0] === 'ex' && /Rapid Spin/i.test(f.label));
+  assert.ok(abilityRow, 'fixture: a Vanilla-only factor row about guessing abilities is expected');
+  assert.ok(rapidRow, 'fixture: an EX-only Rapid Spin factor row is expected');
+  const otherText = (rec, row) => JSON.stringify([rec.name, rec.description, rec.factors.filter((f) => f !== row)]).toLowerCase();
+  assert.ok(!/guessing/.test(otherText(randomTies, abilityRow)), 'fixture: "guessing" lives only in the Vanilla-only factor row');
+  assert.ok(!/rapid spin/.test(otherText(hazards, rapidRow)), 'fixture: "rapid spin" lives only in the EX-only factor row');
+
+  // ACT — the built entries (and a fresh build after pushing a synthetic
+  // record whose deltas appear NOWHERE in its label/note, so any index
+  // hit for them could only come from indexing the structured delta)
+  const eRandom = byId.get('rec-ai-ai-random-ties');
+  const eHazards = byId.get('rec-ai-ai-hazards-field');
+  const synthetic = {
+    id: 'ai-search-synthetic',
+    name: 'Why is this synthetic record here?',
+    description: 'A synthetic record for the search edition-split guard.',
+    versions: ['vanilla', 'ex'],
+    factors: [
+      { label: 'Zqxblor vanilla-only factor', delta: 98765, note: 'Wobblefactor note text.', versions: ['vanilla'] },
+      { label: 'Wibble ex-only factor', delta: 54321, note: 'Flibber note text.', versions: ['ex'] },
+    ],
+  };
+  let syntheticEntries;
+  try {
+    data.ai.records.push(synthetic);
+    syntheticEntries = rogue.buildSearchIndex();
+  } finally {
+    data.ai.records.pop();
+  }
+  const eSynth = new Map(syntheticEntries.map((e) => [e.id, e])).get('rec-ai-ai-search-synthetic');
+
+  // ASSERT — the restricted rows split the haystacks by build, while the
+  // union entry text keeps both builds' rows (issue #50 coverage)
+  assert.ok(eRandom.editions && eRandom.editions.vanilla && eRandom.editions.ex, 'the ai-random-ties entry carries per-edition haystacks from its restricted factor rows');
+  assert.ok(eHazards.editions && eHazards.editions.vanilla && eHazards.editions.ex, 'the ai-hazards-field entry carries per-edition haystacks from its restricted factor rows');
+  assert.ok(eRandom.editions.vanilla.text.includes('guessing'), 'the Vanilla haystack carries the Vanilla-only factor row');
+  assert.ok(!eRandom.editions.ex.text.includes('guessing'), 'the EX haystack carries no Vanilla-only factor row');
+  assert.ok(eRandom.text.includes('guessing'), 'the union haystack still indexes the Vanilla-only factor row');
+  assert.ok(eHazards.editions.ex.text.includes('rapid spin'), 'the EX haystack carries the EX-only Rapid Spin row');
+  assert.ok(!eHazards.editions.vanilla.text.includes('rapid spin'), 'the Vanilla haystack carries no EX-only Rapid Spin row');
+  assert.ok(eHazards.text.includes('rapid spin'), 'the union haystack still indexes the EX-only factor row');
+
+  // ASSERT — query behaviour: an active-edition match is unlabeled, an
+  // other-edition match still surfaces (union coverage) but is labeled
+  const guessingVanilla = rogue.searchQuery(entries, 'guessing', 'vanilla').results.find((r) => r.id === 'rec-ai-ai-random-ties');
+  assert.ok(guessingVanilla, '"guessing" finds ai-random-ties under Vanilla');
+  assert.equal(guessingVanilla.crossVersion, undefined, '"guessing" under Vanilla is the active edition\'s own row → no label');
+  const guessingEx = rogue.searchQuery(entries, 'guessing', 'ex').results.find((r) => r.id === 'rec-ai-ai-random-ties');
+  assert.ok(guessingEx, '"guessing" still finds ai-random-ties under EX (union coverage)');
+  assert.equal(guessingEx.crossVersion, 'vanilla', '…and the match is labeled as a Vanilla cross-version match');
+
+  // ASSERT — the synthetic record splits the same way, and its delta
+  // numbers (98765 / 54321) are never indexed: they appear in no
+  // label, note or description, and in no edition haystack or query hit
+  assert.ok(eSynth, 'the synthetic ai record is indexed');
+  assert.ok(eSynth.editions && eSynth.editions.vanilla && eSynth.editions.ex, 'the synthetic entry carries per-edition haystacks from its restricted factor rows');
+  assert.ok(eSynth.editions.vanilla.text.includes('zqxblor') && !eSynth.editions.ex.text.includes('zqxblor'), 'the synthetic Vanilla-only row is Vanilla-only in the haystacks');
+  assert.ok(eSynth.editions.ex.text.includes('wibble') && !eSynth.editions.vanilla.text.includes('wibble'), 'the synthetic EX-only row is EX-only in the haystacks');
+  for (const haystack of [eSynth.text, eSynth.editions.vanilla.text, eSynth.editions.ex.text]) {
+    assert.ok(!haystack.includes('98765') && !haystack.includes('54321'), 'a factor delta is never folded into a haystack (ADR-0008)');
+  }
+  assert.equal(rogue.searchQuery(syntheticEntries, '98765', 'vanilla').total, 0, 'the Vanilla-only delta 98765 matches nothing');
+  assert.equal(rogue.searchQuery(syntheticEntries, '54321', 'ex').total, 0, 'the EX-only delta 54321 matches nothing');
+  assert.ok(rogue.searchQuery(syntheticEntries, 'zqxblor', 'vanilla').total >= 1, 'the synthetic label itself stays searchable');
+});
+
 test('the FAIRY-swap routes index BOTH the EX and the Vanilla wild types', () => {
   // ARRANGE — derive the swapped set from the data; parse the Vanilla note
   // the same way routes.js does ("Wild types: a, b, c" — three types or none)

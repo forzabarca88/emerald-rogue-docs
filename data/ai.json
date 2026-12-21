@@ -16,7 +16,7 @@
     {
       "id": "ai-how-moves-are-chosen",
       "name": "How does the AI pick a move?",
-      "description": "Every move starts the scoring at 100 points; a move that cannot be used this turn starts at 0. The trainer's difficulty decides which review passes walk the move list, adding and subtracting points for what each move can and cannot do to your team. The highest score wins, and exact ties are settled by a coin flip between the tied moves. EX adds one escape hatch: when every move lands under the threshold (95 normally, 93 in doubles), a healthy, reasonably strong benched mon can trigger a switch instead of a bad move.",
+      "description": "Every move starts the scoring at 100 points; a move that cannot be used this turn starts at 0. The trainer's difficulty decides which review passes walk the move list, adding and subtracting points for what each move can and cannot do to your team. The highest score wins, and exact ties are settled by a coin flip between the tied moves. EX adds one escape hatch: when every move lands under the cap set by the trainer's review passes (95 when the viability pass is switched on, 93 when it is not, in singles and doubles alike), a healthy, reasonably strong benched mon can trigger a switch instead of a bad move.",
       "steps": [
         "Every usable move starts at 100 points; a move that cannot be used this turn starts at 0.",
         "The trainer's difficulty switches on a set of review passes; each one walks all four moves and adds or subtracts points.",
@@ -29,7 +29,7 @@
         "vanilla": "The review passes are assembly routines in a lookup table; the scoring shape is the same, the numbers differ.",
         "ex": "The review passes are C functions behind a wider flag set, with the extra below-threshold switch escape hatch."
       },
-      "source": "src/battle_ai_script_commands.c @vanilla L337-410 (BattleAI_SetupAIData: 100 for usable moves, 0 for unusable ones) + L426-476 (ChooseMoveOrAction_Singles: one pass per set flag bit, the top score, ties picked at random) + L602-646 (BattleAI_DoAIProcessing: the table dispatch); data/battle_ai_scripts.s @vanilla L15-45 (gBattleAI_ScriptsTable: the per-move review passes) + L49-648 (AI_CheckBadMove) + L650-2588 (AI_CheckViability) + L2589-2609 (AI_TryToFaint) + L2611-2620 (AI_SetupFirstTurn); include/constants/battle_ai.h @vanilla L37-50 (the vanilla script bits); src/battle_ai_main.c @origin/expansion L59-93 (sBattleAiFuncTable: the same passes as C functions) + L206-239 (BattleAI_SetupAIData: AI_SCORE_DEFAULT 100, unusable moves zeroed) + L555-612 (ChooseMoveOrAction_Singles: the flag loop, the best-move scan, the tie coin flip at L611) + L746-779 (BattleAI_DoAIProcessing: the table dispatch); include/constants/battle_ai.h @origin/expansion L28-48 (the eighteen EX flag bits) + L57 (AI_SCORE_DEFAULT 100); src/battle_ai_main.c @origin/expansion L495-553 (AI_ShouldSwitchIfBadMoves: the below-threshold switch escape hatch; the 95/93 caps and the BST 310 / HP 50% gates) + src/battle_ai_switch_items.c @origin/expansion L220-233 (ShouldSwitchIfAllBadMoves: commits the already-decided switch)"
+      "source": "src/battle_ai_script_commands.c @vanilla L337-410 (BattleAI_SetupAIData: 100 for usable moves, 0 for unusable ones) + L426-476 (ChooseMoveOrAction_Singles: one pass per set flag bit, the top score, ties picked at random) + L602-646 (BattleAI_DoAIProcessing: the table dispatch); data/battle_ai_scripts.s @vanilla L15-45 (gBattleAI_ScriptsTable: the per-move review passes) + L49-648 (AI_CheckBadMove) + L650-2588 (AI_CheckViability) + L2589-2609 (AI_TryToFaint) + L2611-2620 (AI_SetupFirstTurn); include/constants/battle_ai.h @vanilla L37-50 (the vanilla script bits); src/battle_ai_main.c @origin/expansion L59-93 (sBattleAiFuncTable: the same passes as C functions) + L206-239 (BattleAI_SetupAIData: AI_SCORE_DEFAULT 100, unusable moves zeroed) + L555-612 (ChooseMoveOrAction_Singles: the flag loop, the best-move scan, the tie coin flip at L611) + L746-779 (BattleAI_DoAIProcessing: the table dispatch); include/constants/battle_ai.h @origin/expansion L28-48 (the eighteen EX flag bits) + L57 (AI_SCORE_DEFAULT 100); src/battle_ai_main.c @origin/expansion L495-553 (AI_ShouldSwitchIfBadMoves: the below-threshold switch escape hatch; the flag-based 95/93 cap at L508 and the BST 310 / HP 50% gates) + src/battle_ai_switch_items.c @origin/expansion L220-233 (ShouldSwitchIfAllBadMoves: commits the already-decided switch)"
     },
     {
       "id": "ai-worked-example",
@@ -67,7 +67,14 @@
         {
           "label": "A type immunity blocks it",
           "delta": -20,
-          "note": "EX takes -20 off a status move that the target's type fully negates (L835-840); Vanilla only checks outright immunities and takes -10 (L55-58)."
+          "versions": ["ex"],
+          "note": "EX takes -20 off a move that the target's type fully negates (L835-840)."
+        },
+        {
+          "label": "A type immunity blocks it",
+          "delta": -10,
+          "versions": ["vanilla"],
+          "note": "Vanilla only checks outright immunities for other-power moves and takes -10 (L55-58)."
         },
         {
           "label": "The target already carries that status",
@@ -82,7 +89,20 @@
         {
           "label": "Screens or hazards are already up",
           "delta": -10,
-          "note": "Re-doing an effect that is already in place scores -10: screens when they are already up on the AI's own side (EX L1478-1488; Vanilla Light Screen is -8, L352-355), hazards when they are already up on the foe's side (EX Spikes at 3 layers, L1615-1621; Vanilla at any layer, L437-439)."
+          "versions": ["ex"],
+          "note": "EX scores -10 for a screen already up on the AI's own side (L1478-1488) and for Spikes at 3 layers on the foe's side (L1615-1621)."
+        },
+        {
+          "label": "Screens are already up",
+          "delta": -8,
+          "versions": ["vanilla"],
+          "note": "Vanilla scores -8 for Light Screen (L352-355) or Reflect (L391-393) already up on the AI's own side."
+        },
+        {
+          "label": "Spikes are already up",
+          "delta": -10,
+          "versions": ["vanilla"],
+          "note": "Vanilla scores -10 as soon as Spikes are already up on the foe's side (L437-439)."
         },
         {
           "label": "First turn of the battle: a setup move gets a welcome",
@@ -97,12 +117,12 @@
         }
       ],
       "versions": ["vanilla", "ex"],
-      "source": "src/battle_ai_main.c @origin/expansion L835-844 (the type-effectiveness penalties on status moves: -20 at x0, -10 at x0.25/x0.125) + L1092-1095 (Sleep: -10 when it cannot land) + L1473-1477 (Poison/Toxic: -10 when it cannot land) + L1517-1520 (Paralyze: -10 when it cannot land) + L1795-1798 (Will-O-Wisp: -10 when it cannot land) + L1123-1128 (stat boosts: -10 when the stat cannot rise) + L1478-1488 (Light Screen / Reflect: -10 when already up or a partner brings it) + L1615-1621 (Spikes: -10 at 3 layers) + L5013-5123 (AI_SetupFirstTurn: the deterministic first-turn +2, turn-0 gate at L5015-5017); src/battle_ai_util.c @origin/expansion L2812 (AI_CanPutToSleep) + L2853 (AI_CanPoison) + L2879 (AI_CanParalyze) + L2952 (AI_CanBurn); data/battle_ai_scripts.s @vanilla L55-58 (type immunity: -10) + L214-220 (Sleep blocks) + L247-274 (stat-up cases: -10 at max stat stage) + L339-351 (Toxic blocks) + L352-355 (Light Screen already up: -8) + L395-402 (Paralyze blocks) + L437-439 (Spikes already up: -10) + L529-535 (Will-O-Wisp blocks, incl. the x0.5/x0.25 penalties at L534-535) + L2611-2620 (AI_SetupFirstTurn: the ~69% first-turn coin at L2617-2618); src/battle_ai_script_commands.c @vanilla L693-701 (Cmd_if_random_less_than: Random() % 256 < param)"
+      "source": "src/battle_ai_main.c @origin/expansion L835-844 (the type-effectiveness penalties on status moves: -20 at x0, -10 at x0.25/x0.125) + L1092-1095 (Sleep: -10 when it cannot land) + L1473-1477 (Poison/Toxic: -10 when it cannot land) + L1517-1520 (Paralyze: -10 when it cannot land) + L1795-1798 (Will-O-Wisp: -10 when it cannot land) + L1123-1128 (stat boosts: -10 when the stat cannot rise) + L1478-1488 (Light Screen / Reflect: -10 when already up or a partner brings it) + L1615-1621 (Spikes: -10 at 3 layers) + L5013-5123 (AI_SetupFirstTurn: the deterministic first-turn +2, turn-0 gate at L5015-5017); src/battle_ai_util.c @origin/expansion L2812 (AI_CanPutToSleep) + L2853 (AI_CanPoison) + L2879 (AI_CanParalyze) + L2952 (AI_CanBurn); data/battle_ai_scripts.s @vanilla L55-58 (type immunity: -10) + L214-220 (Sleep blocks) + L247-274 (stat-up cases: -10 at max stat stage) + L339-351 (Toxic blocks) + L352-355 (Light Screen already up: -8) + L391-393 (Reflect already up: -8) + L395-402 (Paralyze blocks) + L437-439 (Spikes already up: -10) + L529-535 (Will-O-Wisp blocks, incl. the x0.5/x0.25 penalties at L534-535) + L2611-2620 (AI_SetupFirstTurn: the ~69% first-turn coin at L2617-2618); src/battle_ai_script_commands.c @vanilla L693-701 (Cmd_if_random_less_than: Random() % 256 < param)"
     },
     {
       "id": "ai-hazards-field",
       "name": "When do hazards, terrain and Trick Room matter?",
-      "description": "Hazards, terrain and Trick Room matter at two moments. First, the AI scores its own versions of these moves against what is already on the field: a layer that is already up, or a partner bringing the same effect, turns the move into a -10 waste. Second, hazards gate the EX switch: a smart-switching trainer will not switch in a mon that the hazards would KO, unless another party mon can clear them (see the switching card below).",
+      "description": "Hazards, terrain and Trick Room matter at two moments. First, the AI scores its own versions of these moves against what is already on the field: a hazard already at its cap (or a partner bringing the last layer) turns the move into a -10 waste, and the same goes for a terrain or screen that is already up or that a partner is bringing. Second, hazards gate the EX switch: a smart-switching trainer will not switch in a mon that the hazards would KO, unless another party mon can clear them (see the switching card below).",
       "factors": [
         {
           "label": "Rapid Spin with nothing to clear",
@@ -120,7 +140,7 @@
           "label": "A partner already brings hazard removal",
           "delta": -10,
           "versions": ["ex"],
-          "note": "'Only need one hazards removal': if screens are up on the target side or hazards are up on the AI's own side and a partner carries the same removal move, this Defog is redundant, -10 (L2139-2149). In doubles it also refuses Defog when the partner sets hazards first (L2157-2165)."
+          "note": "'Only need one hazards removal': if screens or mist are up on the foe's side, or hazards are up on the AI's own side, and a partner carries the same removal move, this Defog is redundant, -10 (L2139-2149). In doubles it also refuses Defog when the partner sets hazards first (L2157-2165)."
         },
         {
           "label": "Spikes are already up on the foe's side",
@@ -131,7 +151,7 @@
           "label": "Stealth Rock, Toxic Spikes or Sticky Web are already up",
           "delta": -10,
           "versions": ["ex"],
-          "note": "EX subtracts -10 for each of these when the layer is already up (Stealth Rock L1622-1627, Toxic Spikes L1628-1633, Sticky Web L1634-1638). None of the three moves exists in Vanilla."
+          "note": "EX scores -10 when Stealth Rock is already up, or a partner sets it (L1622-1627), when Toxic Spikes reach 2 layers, or a partner sets the second layer at 1 (L1628-1631), and when Sticky Web is already up (L1634-1635). None of the three moves exists in Vanilla."
         },
         {
           "label": "Terrain is already up, or the partner is setting it",
@@ -157,7 +177,14 @@
         {
           "label": "Healing at full HP",
           "delta": -10,
-          "note": "EX takes Roost off the table at full HP with -10 (L1914-1919); Vanilla only subtracts -3 at exactly 100% HP (L1319-1346)."
+          "versions": ["ex"],
+          "note": "EX takes -10 at full HP for Roost and the restoring heals (L1914-1919)."
+        },
+        {
+          "label": "Healing at full HP",
+          "delta": -3,
+          "versions": ["vanilla"],
+          "note": "Vanilla takes -3 at exactly 100% HP (L1329-1330 via AI_CV_Heal3, in the heal cases at L1319-1346)."
         },
         {
           "label": "Healing above 90% HP",
@@ -166,19 +193,26 @@
           "note": "EX widens the band: -9 for any heal while the mon sits at 90% HP or higher, Roost included, and -8 for Purify in the same band (L1914-1919, L1931-1941). Vanilla has no 90% band at all."
         },
         {
-          "label": "Healing a mon that is slower than the healer",
+          "label": "Healing when the foe does not strike first",
           "delta": -8,
           "versions": ["vanilla"],
-          "note": "Vanilla subtracts -8 when the mon it would heal is slower than the healer (L1321-1322); EX has no such rule."
+          "note": "Vanilla subtracts -8 when the foe does not strike first (the target is not faster, L1321-1322); EX has no such rule."
         },
         {
           "label": "Healing in rain, sandstorm or hail",
           "delta": -3,
-          "note": "EX subtracts -3 for Morning Sun, Synthesis and Moonlight in rain, sandstorm or hail (L1920-1930); Vanilla takes -2 in the same weather (L1310-1318)."
+          "versions": ["ex"],
+          "note": "EX subtracts -3 for Morning Sun, Synthesis and Moonlight in rain, sandstorm or hail (L1920-1930)."
+        },
+        {
+          "label": "Healing in rain, sandstorm or hail",
+          "delta": -2,
+          "versions": ["vanilla"],
+          "note": "Vanilla subtracts -2 in rain, sandstorm or hail, before its heal scoring (L1310-1318)."
         }
       ],
       "versions": ["vanilla", "ex"],
-      "source": "src/battle_ai_main.c @origin/expansion L1914-1919 (Roost: -10 at full HP, -9 at 90%+ HP) + L1920-1930 (Morning Sun / Synthesis / Moonlight: -3 in rain, sandstorm or hail, then the same full-HP and 90% bands) + L1931-1941 (Purify: -8 in the 90% band) + L495-553 (AI_ShouldSwitchIfBadMoves: the all-bad escape hatch needs HP >= 50% and BST >= 310, gates at L505-506); data/battle_ai_scripts.s @vanilla L1310-1318 (AI_CV_HealWeather: -2 in rain, sandstorm or hail) + L1319-1346 (AI_CV_Heal: -3 at exactly 100% HP via AI_CV_Heal3 at L1329-1330, and -8 when the healed mon is slower than the healer at L1321-1322); src/battle_ai_switch_items.c @vanilla L531-606 (AI_TrySwitchOrUseItem: Vanilla decides switching BEFORE move selection, so an all-bad move list never triggers a switch); src/rogue_controller.c @vanilla L7697-7707 (Rogue_OverrideTrainerItems) / @origin/expansion L7688-7698 (same function)"
+      "source": "src/battle_ai_main.c @origin/expansion L1914-1919 (Roost: -10 at full HP, -9 at 90%+ HP) + L1920-1930 (Morning Sun / Synthesis / Moonlight: -3 in rain, sandstorm or hail, then the same full-HP and 90% bands) + L1931-1941 (Purify: -8 in the 90% band) + L495-553 (AI_ShouldSwitchIfBadMoves: the all-bad escape hatch needs HP >= 50% and BST >= 310, gates at L505-506); data/battle_ai_scripts.s @vanilla L1310-1318 (AI_CV_HealWeather: -2 in rain, sandstorm or hail) + L1319-1346 (AI_CV_Heal: -3 at exactly 100% HP via AI_CV_Heal3 at L1329-1330, and -8 when the foe does not strike first at L1321-1322); src/battle_ai_switch_items.c @vanilla L531-606 (AI_TrySwitchOrUseItem: Vanilla decides switching BEFORE move selection, so an all-bad move list never triggers a switch); src/rogue_controller.c @vanilla L7697-7707 (Rogue_OverrideTrainerItems) / @origin/expansion L7688-7698 (same function)"
     },
     {
       "id": "ai-your-mon-low-hp",
@@ -188,7 +222,14 @@
         {
           "label": "A move that can KO your mon, with the AI striking first",
           "delta": 5,
-          "note": "EX adds +5 when the AI moves first and the move finishes your mon (L2779-2782). Vanilla adds +4 for any potential KO regardless of speed (L2606-2607), landing at 104."
+          "versions": ["ex"],
+          "note": "EX adds +5 when the AI moves first and the move finishes your mon (L2779-2782)."
+        },
+        {
+          "label": "A move that can KO your mon, with the AI striking first",
+          "delta": 4,
+          "versions": ["vanilla"],
+          "note": "Vanilla adds +4 for any potential KO regardless of speed (L2606-2607), landing at 104."
         },
         {
           "label": "A move that can KO your mon, with the AI moving slower",
@@ -214,7 +255,7 @@
     {
       "id": "ai-random-ties",
       "name": "Why does the AI sometimes pick what looks random?",
-      "description": "The AI is not faking randomness: three real sources sit behind the 'why that move?' moments. Exact ties at the top score are settled by a coin flip. Some scoring rules are themselves coin flips: Protect streaks, ability guesses, and EX's scattered viability judgments. And Vanilla's damage simulation re-rolls its multiplier every turn, so the AI's KO read can shift between turns. Two near-misses worth naming: EX adds +1 to the damaging move with the fewest predicted hits to KO (L3225-3321), and accuracy checks can zero out a move's practical value (L399-410); neither is randomness.",
+      "description": "The AI is not faking randomness: three real sources sit behind the 'why that move?' moments. Exact ties at the top score are settled by a coin flip. Some scoring rules are themselves coin flips: Protect streaks, ability guesses, and EX's scattered viability judgments. And Vanilla's damage simulation re-rolls its multiplier every turn, so the AI's KO read can shift between turns. Two near-misses worth naming: EX adds +1 to the damaging move with the fewest predicted hits to KO (L3225-3321), and accuracy is worked out up front and stored for later passes (L399-410, stored at L439), so a shaky move can be marked down when a later pass uses that number, without the accuracy check itself zeroing a score; neither is randomness.",
       "factors": [
         {
           "label": "Exact ties at the top score",
@@ -223,12 +264,18 @@
         {
           "label": "Protect used once before: the streak coin",
           "delta": -6,
-          "note": "EX rolls a 50% coin after Protect has already been used once and subtracts -6 in singles or -10 in doubles (L2097-2103); a used-up Protect is a flat -10 (L2104-2107). Vanilla runs the same streak logic in assembly with two ~50% flips of -1 each (data/battle_ai_scripts.s L1878-1920, flips at L1903 and L1909)."
+          "versions": ["ex"],
+          "note": "EX rolls a 50% coin when Protect has been used once (protectUses == 1, L2097) and subtracts -6 in singles or -10 in doubles (L2097-2103); once Protect has been used twice or more it is a flat -10 (L2104-2107)."
+        },
+        {
+          "label": "Protect used once before: the streak coin",
+          "versions": ["vanilla"],
+          "note": "Vanilla takes one unconditional -1 once Protect has been used (in AI_CV_Protect4, L1906-1908), with a ~50% coin governing only a second -1 (L1909-1910); a first ~50% coin can add another -1 before that (L1903-1904), and more than one prior use takes a flat -2 instead (L1880, L1917-1918)."
         },
         {
           "label": "EX viability coin flips",
           "versions": ["ex"],
-          "note": "EX's viability pass decides some judgments with literal coin flips: AI_RandLessThan (Random() % 256 < val, src/battle_ai_util.c L380-385) is sprinkled through AI_CheckViability (L3323-5010), so some calls genuinely are coins."
+          "note": "EX's viability pass decides some judgments with literal coin flips: AI_RandLessThan (Random() % 0xFF < val, src/battle_ai_util.c L380-385) is sprinkled through AI_CheckViability (L3323-5010), so some calls genuinely are coins."
         },
         {
           "label": "Guessing which of your two abilities you have",
@@ -242,7 +289,7 @@
         }
       ],
       "versions": ["vanilla", "ex"],
-      "source": "src/battle_ai_main.c @origin/expansion L555-612 (ChooseMoveOrAction_Singles: the tie coin flip at L611) + L2055-2136 (EFFECT_PROTECT: the streak coin at L2097, the flat -10 for a used-up Protect at L2104-2107) + L3225-3321 (AI_CompareDamagingMoves: the +1 fewest-hits bonus) + L399-410 (Ai_SetMoveAccuracy: the accuracy checks) + L3323-5010 (AI_CheckViability: the AI_RandLessThan coin flips); src/battle_ai_util.c @origin/expansion L380-385 (AI_RandLessThan: Random() % 256 < val); include/battle_ai_util.h @origin/expansion L12 (the AI_RandLessThan declaration); src/battle_ai_script_commands.c @vanilla L475 (the tie coin flip) + L1380-1413 (Cmd_get_ability: the 50% ability-guess coin at L1413) + L371 (the per-turn 85-100% simulatedRNG re-roll, applied at L1241, L1766, L1795); data/battle_ai_scripts.s @vanilla L1878-1920 (AI_CV_Protect: the two ~50% streak flips at L1903 and L1909)"
+      "source": "src/battle_ai_main.c @origin/expansion L555-612 (ChooseMoveOrAction_Singles: the tie coin flip at L611) + L2055-2136 (EFFECT_PROTECT: the streak coin at L2097, the flat -10 once Protect has been used twice or more at L2104-2107) + L3225-3321 (AI_CompareDamagingMoves: the +1 fewest-hits bonus) + L399-410 (Ai_SetMoveAccuracy: the accuracy checks) + L3323-5010 (AI_CheckViability: the AI_RandLessThan coin flips); src/battle_ai_util.c @origin/expansion L380-385 (AI_RandLessThan: Random() % 0xFF < val); include/battle_ai_util.h @origin/expansion L12 (the AI_RandLessThan declaration); src/battle_ai_script_commands.c @vanilla L475 (the tie coin flip) + L1380-1413 (Cmd_get_ability: the 50% ability-guess coin at L1413) + L371 (the per-turn 85-100% simulatedRNG re-roll, applied at L1241, L1766, L1795); data/battle_ai_scripts.s @vanilla L1878-1920 (AI_CV_Protect: the first ~50% flip at L1903, the unconditional -1 once Protect has been used at L1906-1908, the second coin at L1909, and the flat -2 for more than one prior use at L1880 and L1917-1918)"
     },
     {
       "id": "ai-switching",

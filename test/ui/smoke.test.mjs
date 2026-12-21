@@ -107,6 +107,16 @@ const AI_FACTOR_ROWS = AI_FACTOR_RECORDS.reduce(
   (n, r) => n + r.factors.filter((f) => !Array.isArray(f.versions) || f.versions.includes(VERSION)).length,
   0
 );
+// Vanilla's own factor-row total (derived the same way, for the
+// ?version=vanilla check below: the EX-only rows drop out and the
+// Vanilla-only rows come in, so the vanilla count differs from EX's).
+const AI_FACTOR_RECORDS_VANILLA = (Array.isArray(ai.records) ? ai.records : [])
+  .filter((r) => Array.isArray(r.versions) && r.versions.includes('vanilla'))
+  .filter((r) => Array.isArray(r.factors) && r.factors.length);
+const AI_FACTOR_ROWS_VANILLA = AI_FACTOR_RECORDS_VANILLA.reduce(
+  (n, r) => n + r.factors.filter((f) => !Array.isArray(f.versions) || f.versions.includes('vanilla')).length,
+  0
+);
 if (AI_RECORDS.length === 0 || AI_STEPS === 0 || AI_FACTOR_RECORDS.length === 0) {
   throw new Error(
     `data/ai.json: the issue #221 Battle AI fixture drifted (${AI_RECORDS.length} records, ${AI_STEPS} steps, ${AI_FACTOR_RECORDS.length} factor records for version ${VERSION})`
@@ -657,6 +667,42 @@ test('the Battle AI factor tables render signed deltas and empty delta-less cell
       );
     }
     assert.deepEqual(errors, [], `mechanics.html (version ${VERSION}): expected zero console errors and pageerrors, got: ${errors.join(' | ')}`);
+  } finally {
+    await close();
+  }
+});
+
+test('the Battle AI factor tables re-scope to the Vanilla rows under ?version=vanilla (issue #221)', async (t) => {
+  if (skipIfNoPlaywright(t)) return;
+
+  const { page, errors, close } = await openPage({ path: 'mechanics.html', version: 'vanilla' });
+  try {
+    // ACT — the factor tables under Vanilla: one .table per factor record
+    // visible under vanilla, one tbody row per vanilla-visible factor row
+    const facts = await page.evaluate(() => ({
+      tables: document.querySelectorAll('#mech-ai .table').length,
+      rows: document.querySelectorAll('#mech-ai .table tbody tr').length,
+      text: document.querySelector('#mech-ai')?.textContent || '',
+    }));
+
+    // ASSERT — data-derived Vanilla counts (the same derivation as the
+    // default-version pins, with 'vanilla' in place of the default), and
+    // the row sets actually swap: a Vanilla-only row renders, an
+    // EX-only row does not
+    assert.equal(
+      facts.tables,
+      AI_FACTOR_RECORDS_VANILLA.length,
+      `mechanics.html (?version=vanilla): expected ${AI_FACTOR_RECORDS_VANILLA.length} factor tables in #mech-ai, found ${facts.tables} (derived from data/ai.json)`
+    );
+    assert.equal(
+      facts.rows,
+      AI_FACTOR_ROWS_VANILLA,
+      `mechanics.html (?version=vanilla): expected ${AI_FACTOR_ROWS_VANILLA} factor rows in #mech-ai, found ${facts.rows} (derived from data/ai.json)`
+    );
+    assert.ok(facts.text.includes('Healing when the foe does not strike first'), 'mechanics.html (?version=vanilla): the Vanilla-only heal row renders');
+    // the label phrase, not "Rapid Spin" alone: the record's source citation names the move under both builds
+    assert.ok(!facts.text.includes('Rapid Spin with nothing to clear'), 'mechanics.html (?version=vanilla): the EX-only Rapid Spin row does not render');
+    assert.deepEqual(errors, [], `mechanics.html (?version=vanilla): expected zero console errors and pageerrors, got: ${errors.join(' | ')}`);
   } finally {
     await close();
   }

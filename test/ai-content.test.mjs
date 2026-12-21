@@ -104,6 +104,10 @@ test('every AI record carries a name, a source citation and both versions (issue
       `${where}: name must be a non-empty string`
     );
     assert.ok(
+      typeof r.description === 'string' && r.description.trim().length > 0,
+      `${where}: description must be a non-empty string (the direct answer to the question)`
+    );
+    assert.ok(
       typeof r.source === 'string' && r.source.trim().length > 0,
       `${where}: source citation must be a non-empty string`
     );
@@ -124,6 +128,7 @@ test('every AI record carries a name, a source citation and both versions (issue
         `${where}: differences must be an object`
       );
       for (const [side, text] of Object.entries(r.differences)) {
+        assert.ok(ALLOWED_VERSIONS.has(side), `${where}: differences key ${JSON.stringify(side)} must be one of "vanilla", "ex"`);
         assert.ok(
           typeof text === 'string' && text.trim().length > 0,
           `${where}: differences.${side} must be a non-empty string (ADR-0004 string sides)`
@@ -178,6 +183,15 @@ test('every factors row follows the scored-evidence shape, on exactly 6 records 
   );
   for (const r of withFactors) {
     assert.ok(r.factors.length > 0, `record ${r.id}: factors must not be empty when present`);
+    // every factor record renders at least one row under EACH build (a
+    // missing or non-array `versions` belongs to both builds, the row
+    // convention mechanics.js aiFactors and the search extractor share)
+    for (const v of ALLOWED_VERSIONS) {
+      assert.ok(
+        r.factors.some((f) => !Array.isArray(f.versions) || f.versions.includes(v)),
+        `record ${r.id}: at least one factor row must be visible under ${v}`
+      );
+    }
     for (const [i, f] of r.factors.entries()) {
       const where = `record ${r.id} factors[${i}]`;
       assert.ok(typeof f === 'object' && f !== null, `${where}: must be an object`);
@@ -197,7 +211,10 @@ test('every factors row follows the scored-evidence shape, on exactly 6 records 
         assert.ok(typeof f.note === 'string', `${where}: note must be a string when present`);
       }
       if (f.versions !== undefined) {
-        assert.ok(Array.isArray(f.versions), `${where}: versions must be an array when present`);
+        assert.ok(
+          Array.isArray(f.versions) && f.versions.length > 0,
+          `${where}: versions must be a non-empty array when present`
+        );
         for (const v of f.versions) {
           assert.ok(ALLOWED_VERSIONS.has(v), `${where}: unknown version ${JSON.stringify(v)} (allowed: "vanilla", "ex")`);
         }

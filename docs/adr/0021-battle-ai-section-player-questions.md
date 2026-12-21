@@ -39,8 +39,9 @@
     Vanilla bounds several EX-only cases (`include/constants/battle_move_effects.h`,
     `include/constants/moves.h`). The per-question citation table that backs this
     record is the re-verification pass behind the `data/ai.json` rewrite below.
-  - `data/ai.json` (1 prose block + 11 records, every record and factor row carrying
-    a `source` in the house citation idiom) and its same-change wiring:
+  - `data/ai.json` (1 prose block + 11 records, every record carrying a `source`
+    in the house citation idiom; factor rows carry no `source` field of their own
+    and cite their line references inside their `note`) and its same-change wiring:
     `site/js/pages/mechanics.js` (the `aiFactors()` helper alongside the existing
     `aiSteps()`), `site/js/search-index.js` (the `ai` extractor folding
     `factors[].label`/`note`), and the guards `test/ai-content.test.mjs` (new),
@@ -117,8 +118,8 @@ same card.
 - **Scored evidence renders as a `factors` table inside the card.** Six records
   (the worked example, status moves, hazards/terrain, the AI's low HP, your low-HP
   mon and the randomness record) carry a new `factors` field: rows of
-  `{ label, delta?, note?, versions? }`, 30 rows in total, 25 carrying an integer
-  `delta` and 5 without one (coin flips, guesses and simulation jitter, where the
+  `{ label, delta?, note?, versions? }`, 37 rows in total, 31 carrying an integer
+  `delta` and 6 without one (coin flips, guesses and simulation jitter, where the
   `note` carries the wording instead of a score change). The renderer is a small
   local `aiFactors(record)` helper in `site/js/pages/mechanics.js`, beside the
   existing `aiSteps()`, emitting one contract `.table` (Factor / Score change /
@@ -224,10 +225,12 @@ same card.
 ## Where it lives today
 
 - `data/ai.json` — the single `sixty-second-version` prose block (115 words) and
-  the 11 question-named records: 6 carrying scored-evidence `factors` (30 rows:
-  25 with an integer `delta`, 5 delta-less; 10 EX-only rows, 4 Vanilla-only rows)
-  and 2 carrying `steps` (5 + 5 = 10 step cells), every record and row carrying
-  a `source` in the house citation idiom, all 11 present under both builds with
+  the 11 question-named records: 6 carrying scored-evidence `factors` (37 rows:
+  31 with an integer `delta`, 6 delta-less; 16 EX-only rows, 11 Vanilla-only
+  rows, 10 unscoped rows visible under both builds) and 2 carrying `steps`
+  (5 + 5 = 10 step cells), every record carrying a `source` in the house
+  citation idiom (factor rows cite their line references inside their `note`),
+  all 11 present under both builds with
   string-sided `differences` where the builds diverge.
 - `site/js/pages/mechanics.js` — the 7th section (`#mech-ai` after Legacy
   Campaigns), the 7th section-nav chip, the `aiSteps()` helper and the new
@@ -261,8 +264,8 @@ same card.
   exist in the Vanilla build, and Rapid Spin is never evaluated by the Vanilla
   scripts, so the hazards/terrain card's EX-only rows are the rule rather than
   the exception. The reverse holds for the Vanilla-only rows (the Quick Attack
-  KO bonus, the slower-heal penalty, the ability-guess coin, the damage-sim
-  re-roll): a reader on the other build sees a different row set by design, and
+  KO bonus, the heal penalty when the foe does not strike first, the
+  ability-guess coin, the damage-sim re-roll): a reader on the other build sees a different row set by design, and
   the record `description` carries the build that the missing row belongs to.
 - **Vanilla is a script-only AI, EX is a C rework.** The two builds share the
   scoring shape (start at 100, flagged passes, top score, tie coin flip) but
@@ -271,7 +274,10 @@ same card.
   first-turn setup bonus and hazard-survival switching; Vanilla decides switching
   before move selection, re-rolls a random 85-100% damage multiplier per move
   slot each turn, and rolls several decisions on coin flips that EX makes
-  deterministic. The factor tables state the build each row belongs to; the
+  deterministic. A row scoped with `versions` states the build it belongs to;
+  an unscoped row is either a rule whose delta is the same in both builds or
+  (in the worked example, which is framed in EX terms) a row whose note carries
+  the Vanilla number. The
   `differences` sides state the headline divergence per record. Neither build's
   numbers should be read as the other's.
 - **The worked example is hand-authored, not generated.** Its arithmetic traces

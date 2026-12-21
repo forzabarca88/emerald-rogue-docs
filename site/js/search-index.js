@@ -1041,10 +1041,23 @@
    * True when a record's haystack differs per build (issue #151): any of
    * the data shapes carrying per-edition values: a `differences` side
    * that is an OBJECT (overriding fields) or a STRING (that build's own
-   * variant note), the pokedex `vanilla` overlay, or settings
-   * `optionsByVersion`.
+   * variant note), the pokedex `vanilla` overlay, settings
+   * `optionsByVersion`, or an `ai` record with a `factors` row whose
+   * `versions` is restricted (not both builds: a missing or non-array
+   * `versions` belongs to both, the same convention the `ai` extractor
+   * and the mechanics renderer use). Without that last shape, the
+   * edition-scoped factor label/note indexing in the `ai` extractor
+   * would never be exercised: all six factor records carry no
+   * `differences`.
    */
   function hasEditionSplit(fileId, record) {
+    if (fileId === 'ai' && Array.isArray(record.factors)) {
+      for (var k = 0; k < record.factors.length; k++) {
+        var f = record.factors[k];
+        if (!f || typeof f !== 'object') continue;
+        if (Array.isArray(f.versions) && !(f.versions.indexOf('vanilla') !== -1 && f.versions.indexOf('ex') !== -1)) return true;
+      }
+    }
     if (fileId === 'pokedex' && record.vanilla && typeof record.vanilla === 'object') return true;
     if (fileId === 'settings') {
       if (record.optionsByVersion && typeof record.optionsByVersion === 'object' && !Array.isArray(record.optionsByVersion)) return true;
