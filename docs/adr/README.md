@@ -10,7 +10,7 @@ Each record states plainly what is recorded evidence and what is inference (see 
 These are decisions, not changelogs: a new change cites or supersedes an old record rather than
 editing it. Every record follows the same template — metadata (`Status` / `Date range` /
 `Category` / `Sources` / `Related`, plus `Supersedes` when a record supersedes an earlier one),
-then Context, Decision, Alternatives considered, Consequences, Where it lives today and Caveats — so the twenty-two read as one book.
+then Context, Decision, Alternatives considered, Consequences, Where it lives today and Caveats — so the twenty-three read as one book.
 
 ## The records
 
@@ -38,6 +38,7 @@ then Context, Decision, Alternatives considered, Consequences, Where it lives to
 | [0020](0020-battle-ai-mechanics-section.md) | Document the trainer Battle AI as the mechanics page's seventh section, backed by `data/ai.json` | 2026-12-18 | data-model / ux |
 | [0021](0021-battle-ai-section-player-questions.md) | Reframe the Battle AI section around the player's questions, keeping its mechanics-page placement and data-file pattern | 2026-12-20 | data-model / ux |
 | [0022](0022-github-ship-workflow-script.md) | Script the GitHub ship workflow as a zero-dependency Node tool, replacing the manual curl sequence | 2026-12-21 | ci-cd / process |
+| [0023](0023-battle-ai-decision-flows.md) | Rebuild the Battle AI section as full-width decision flows, adding `stages` and `flow` | 2026-12-22 | data-model / ux |
 
 ## Reading order
 
