@@ -185,7 +185,11 @@ img {
    three rows at 360px: flex lines never backfill, which is why
    js/nav.js emits the control LAST (a control placed earlier in the DOM
    would drag the version toggle down with it when the row wraps).
-   .site-nav's flex order + 100% basis puts it on the last row even though
+   At ≤820px (ADR-0024) the primary header controls take a 44px
+   min-height floor and the row padding/gaps tighten, so the taller
+   rows still keep brand + trigger + version toggle on row 1 at 360px
+   and the measured header height stays inside the Pokedex sticky
+   budget; the .site-nav's flex order + 100% basis puts it on the last row even though
    it precedes the search trigger/toggle in the js/nav.js DOM (and follows
    the brand in the static no-JS shells, where row 1 is just the brand). */
 .site-header__inner {
@@ -512,9 +516,40 @@ img {
 
 @media (max-width: 820px) {
   /* the header already wraps at every width (see .site-header__inner /
-     .site-nav above, issue #90) — only the brand size is ≤820-specific */
+     .site-nav above, issue #90) — the brand size drops here, and
+     (ADR-0024) the primary header controls take a 44px min-height
+     floor. The trigger keeps its base 34px width (only its height
+     grows), and the row padding/gaps/toggle padding tighten so
+     brand + trigger + version toggle still share row 1 at 360px
+     and the taller header stays inside the ≤350px Pokedex sticky
+     budget (DESIGN.md §9); the measured height is published by
+     js/nav.js / setBrowseTop() as before, never hardcoded. */
   .site-brand {
     font-size: var(--text-base);
+  }
+
+  .site-header__inner {
+    padding-block: 4px;
+    gap: 4px 8px;
+  }
+
+  .site-nav {
+    padding-block: 0;
+  }
+
+  .site-search-trigger,
+  .version-toggle__option,
+  .release-toggle__option,
+  .site-nav__link {
+    min-height: 44px;
+  }
+
+  .version-toggle {
+    padding: 2px;
+  }
+
+  .release-toggle {
+    padding: 2px;
   }
 }
 
@@ -534,38 +569,23 @@ img {
     gap: 8px;
   }
 
-  /* row 1 now carries brand + search trigger + toggle: tighten gaps, the
-     trigger and the toggle options so all three fit at 360px (DESIGN.md
-     §9). The release toggle (issue #211 r3) cannot fit row 1 here (at
-     360px the ~25px of headroom, ~17px counting every flex gap, fits no
-     ~207px control, so it wraps to its own row between row 1 and the
-     nav; a measured ~2px inline sliver at 559–560px is the exception,
-     DESIGN.md §4/§5.4); these compact paddings keep it inside the 328px
-     wrapped row. */
+  /* row 1 now carries brand + search trigger + toggle: tighten gaps
+     and the toggle options so all three fit at 360px (DESIGN.md §9).
+     The search trigger keeps its base sizing with the ≤820px 44px
+     min-height floor (ADR-0024 — the old 28px shrink is removed);
+     the ≤820px header padding/gap/toggle-padding tightening above
+     applies here too, and these compact option paddings keep the
+     release toggle (issue #211 r3) inside the 328px wrapped row —
+     at 360px it cannot fit row 1 (the headroom fits no ~207px
+     control), so it wraps to its own row between row 1 and the nav;
+     a measured ~2px inline sliver at 559–560px is the exception,
+     DESIGN.md §4/§5.4). */
   .site-header__inner {
-    gap: 8px;
-  }
-
-  .site-search-trigger {
-    width: 28px;
-    height: 28px;
-  }
-
-  .site-search-trigger svg {
-    width: 14px;
-    height: 14px;
-  }
-
-  .version-toggle {
-    padding: 3px;
+    gap: 4px;
   }
 
   .version-toggle__option {
     padding: 6px 8px;
-  }
-
-  .release-toggle {
-    padding: 3px;
   }
 
   .release-toggle__option {

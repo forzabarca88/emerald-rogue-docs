@@ -471,6 +471,14 @@ test('360px: the browse bar with the variant select carries no horizontal overfl
   // longest option name selected (the widest stress on the select)
   const { page, errors, close } = await openPage({ path: 'pokedex.html', width: 360, height: 800 });
   try {
+    // ADR-0024: at ≤820px the variant select lives in the collapsed
+    // #dex-filters panel — open the disclosure first, as a player would.
+    await page.click('.dex-filters__toggle');
+    await page.waitForFunction(
+      () => document.querySelector('.dex-filters__toggle')?.getAttribute('aria-expanded') === 'true',
+      null,
+      { timeout: SETTLE_TIMEOUT_MS }
+    );
     await page.selectOption('#dex-variant', LONGEST_OPTION);
     await page.waitForFunction(
       (line) => (document.getElementById('dex-count')?.textContent || '').trim() === line,

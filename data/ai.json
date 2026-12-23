@@ -16,7 +16,7 @@
     {
       "id": "ai-how-moves-are-chosen",
       "name": "How does the AI pick a move?",
-      "description": "Every move starts the scoring at 100 points; a move that cannot be used this turn starts at 0. The trainer's difficulty decides which review passes walk the move list, adding and subtracting points for what each move can and cannot do to your team. The highest score wins, and exact ties are settled by a coin flip between the tied moves. EX adds one escape hatch: when every move lands under the cap set by the trainer's review passes (95 when the viability pass is switched on, 93 when it is not, in singles and doubles alike), a healthy, reasonably strong benched mon can trigger a switch instead of a bad move.",
+      "description": "Every move starts the scoring at 100 points; a move that cannot be used this turn starts at 0. Every trainer starts with the bad-move and viability passes, and difficulty gates add the rest: smart trainers gain the try-to-faint pass, setup trainers gain the first-turn setup pass, and in EX smart trainers also gain switch-in flags that do not add scoring passes. Each pass walks the move list, adding and subtracting points for what each move can and cannot do to your team. The highest score wins, and exact ties are settled by a coin flip between the tied moves. EX adds one escape hatch: when the active mon has a base stat total of 310 or more and at least half its HP, and every move lands under the cap (95 when the viability pass is switched on, 93 when it is not, in singles and doubles alike), a precomputed suitable benched mon can trigger a switch instead of a bad move.",
       "steps": [
         "Every usable move starts at 100 points; a move that cannot be used this turn starts at 0.",
         "The trainer's difficulty switches on a set of review passes; each one walks all four moves and adds or subtracts points.",
@@ -26,34 +26,34 @@
       ],
       "versions": ["vanilla", "ex"],
       "differences": {
-        "vanilla": "The review passes are assembly routines in a lookup table; the scoring shape is the same, the numbers differ.",
-        "ex": "The review passes are C functions behind a wider flag set, with the extra below-threshold switch escape hatch."
+        "vanilla": "The review passes are assembly routines in a lookup table; the scoring shape is the same, the numbers differ. Under the auto-move curse or the Auto Battler campaign every flag is cleared.",
+        "ex": "The review passes are C functions behind a wider flag set, with the extra below-threshold switch escape hatch. Under the auto-move curse or the Auto Battler campaign the scoring flags are stripped, leaving only smart switching and the ace flag."
       },
-      "source": "src/battle_ai_script_commands.c @vanilla L337-410 (BattleAI_SetupAIData: 100 for usable moves, 0 for unusable ones) + L426-476 (ChooseMoveOrAction_Singles: one pass per set flag bit, the top score, ties picked at random) + L602-646 (BattleAI_DoAIProcessing: the table dispatch); data/battle_ai_scripts.s @vanilla L15-45 (gBattleAI_ScriptsTable: the per-move review passes) + L49-648 (AI_CheckBadMove) + L650-2588 (AI_CheckViability) + L2589-2609 (AI_TryToFaint) + L2611-2620 (AI_SetupFirstTurn); include/constants/battle_ai.h @vanilla L37-50 (the vanilla script bits); src/battle_ai_main.c @origin/expansion L59-93 (sBattleAiFuncTable: the same passes as C functions) + L206-239 (BattleAI_SetupAIData: AI_SCORE_DEFAULT 100, unusable moves zeroed) + L555-612 (ChooseMoveOrAction_Singles: the flag loop, the best-move scan, the tie coin flip at L611) + L746-779 (BattleAI_DoAIProcessing: the table dispatch); include/constants/battle_ai.h @origin/expansion L28-48 (the eighteen EX flag bits) + L57 (AI_SCORE_DEFAULT 100); src/battle_ai_main.c @origin/expansion L495-553 (AI_ShouldSwitchIfBadMoves: the below-threshold switch escape hatch; the flag-based 95/93 cap at L508 and the BST 310 / HP 50% gates) + src/battle_ai_switch_items.c @origin/expansion L220-233 (ShouldSwitchIfAllBadMoves: commits the already-decided switch)"
+      "source": "src/battle_ai_script_commands.c @vanilla L337-410 (BattleAI_SetupAIData: 100 for usable moves, 0 for unusable ones) + L426-476 (ChooseMoveOrAction_Singles: one pass per set flag bit, the top score, ties picked at random) + L602-646 (BattleAI_DoAIProcessing: the table dispatch); data/battle_ai_scripts.s @vanilla L15-45 (gBattleAI_ScriptsTable: the per-move review passes) + L49-648 (AI_CheckBadMove) + L650-2588 (AI_CheckViability) + L2589-2609 (AI_TryToFaint) + L2611-2620 (AI_SetupFirstTurn); include/constants/battle_ai.h @vanilla L37-50 (the vanilla script bits); src/battle_ai_main.c @origin/expansion L59-93 (sBattleAiFuncTable: the same passes as C functions, with HELP_PARTNER and SMART_MON_CHOICES as NULL entries) + L206-239 (BattleAI_SetupAIData: AI_SCORE_DEFAULT 100, unusable moves zeroed) + L555-612 (ChooseMoveOrAction_Singles: the flag loop, the best-move scan, the tie coin flip at L611) + L746-779 (BattleAI_DoAIProcessing: the table dispatch); include/constants/battle_ai.h @origin/expansion L28-48 (the eighteen EX flag bits) + L57 (AI_SCORE_DEFAULT 100); src/rogue_baked.c @vanilla L923-959 (Rogue_ModifyTrainer: the base passes, the smart and setup gates, and the curse / Auto Battler stripping) (identical @origin/expansion); src/battle_ai_main.c @origin/expansion L495-553 (AI_ShouldSwitchIfBadMoves: the below-threshold switch escape hatch; the flag-based 95/93 cap at L508 and the BST 310 / HP 50% gates) + L473-493 (AI_SwitchMonIfSuitable: only the precomputed suitable mon can switch in) + src/battle_main.c @origin/expansion L4178-4184 (the turn-start mostSuitableMonId precompute) + src/battle_ai_switch_items.c @origin/expansion L220-233 (ShouldSwitchIfAllBadMoves: commits the already-decided switch)"
     },
     {
       "id": "ai-worked-example",
       "name": "One turn, scored: a worked example",
-      "description": "Setup: an EX trainer with the try-to-faint and setup-on-turn-one flags, their lead moves first and outspeeds your mon, and your mon cannot KO it, so EX's 'no point setting up if you will faint' guard (it needs a slower AI that your mon could KO) cannot fire. Your mon is at 25% HP. The rival lead carries four moves that exist in both builds: Earthquake, Rock Slide, Swords Dance and Toxic. Every move starts at 100; here is what moves the score. The punchline: Earthquake and Rock Slide finish level on points, so the AI flips a coin between them. Which one hits you is literally a coin toss.",
+      "description": "Setup: an EX trainer with the try-to-faint and setup-on-turn-one flags, their lead moves first and outspeeds your mon, and your mon cannot KO it, so EX's 'no point setting up if you will faint' guard (it needs a slower AI that your mon could KO) cannot fire. Your mon is at 25% HP. The rival lead carries four moves that exist in both builds: Earthquake, Rock Slide, Swords Dance and Toxic. Every move starts at 100; the numbers below show what these rules alone do to that opening 100, not the final score after every pass runs, because other passes can still move a move's score. The punchline, on these rules: Earthquake and Rock Slide finish level on points, so, if nothing else moves them, the AI flips a coin between them. Which one hits you is literally a coin toss.",
       "factors": [
         {
           "label": "Earthquake: it can KO your mon, and the AI strikes first",
           "delta": 5,
-          "note": "EX adds +5 for a KO when the AI moves first (L2779-2782), taking the score to 105. Vanilla adds +4 for any potential KO (L2606-2607), so it lands at 104 there."
+          "note": "EX adds +5 for a KO when the AI moves first (L2779-2782), taking the score to 105 on the KO bonus alone. Vanilla adds +4 for any potential KO (L2606-2607), so it lands at 104 there on that bonus alone. Other passes can still move it from there."
         },
         {
           "label": "Rock Slide: it can KO your mon, and the AI strikes first",
           "delta": 5,
-          "note": "The same KO bonus as Earthquake: 105 in EX, 104 in vanilla. The two KO threats finish tied at the top."
+          "note": "The same KO bonus as Earthquake: 105 in EX, 104 in vanilla, on the KO bonus alone. The two KO threats finish tied at the top on that bonus alone, but other passes can still separate them."
         },
         {
           "label": "Swords Dance: the first-turn setup bonus",
           "delta": 2,
-          "note": "EX hands setup moves a guaranteed +2 on turn one only (L5013-5123), landing at 102. Vanilla rolls the same +2 on a roughly 69% coin (L2617-2618), so it can miss."
+          "note": "EX hands setup moves a guaranteed +2 on turn one only (L5013-5123), landing at 102 from the setup bonus alone. Vanilla rolls the same +2 on a roughly 69% coin (L2617-2618), so it can miss. Other passes can still move it from there."
         },
         {
-          "label": "Toxic: nothing moves its score",
-          "note": "Your mon is neither Poison nor Steel and carries no status, so no rule fires on Toxic and it keeps its opening 100 in both builds."
+          "label": "Toxic: the Poison, Steel and status blocks shown do not fire",
+          "note": "Your mon is neither Poison nor Steel and carries no status, so the Poison, Steel and status blocks shown do not fire. From the rules shown, Toxic keeps its opening 100 in both builds, but other passes can still move it."
         }
       ],
       "versions": ["vanilla", "ex"],
@@ -62,7 +62,7 @@
     {
       "id": "ai-status-moves",
       "name": "When does the AI use a status move?",
-      "description": "There is no 'status moves are bad' rule: a status move starts at the same 100 points as any attack. Points move only when the status cannot land, is already up, or the moment is wrong. The one welcome comes on turn one, when setup moves get a first-turn push. So a well-timed Thunder Wave or Toxic is exactly what a smart AI will send at you.",
+      "description": "There is no 'status moves are bad' rule: a status move starts at the same 100 points as any attack. The bad-move pass penalises a status that cannot land or is already up, and the viability pass can pay back for one that can land, especially in EX, where sleep, paralysis and poison score extra when the AI cannot KO you outright. Turn one adds a further push for listed setup effects. So a well-timed Thunder Wave or Toxic is exactly what a smart AI will send at you.",
       "factors": [
         {
           "label": "A type immunity blocks it",
@@ -74,7 +74,7 @@
           "label": "A type immunity blocks it",
           "delta": -10,
           "versions": ["vanilla"],
-          "note": "Vanilla only checks outright immunities for other-power moves and takes -10 (L55-58)."
+          "note": "Vanilla checks outright immunities only for damaging moves: an other-power move such as a status move jumps past this check (L53-56), and takes -10 here only when it is not other-power (L55-58)."
         },
         {
           "label": "The target already carries that status",
@@ -113,11 +113,11 @@
           "label": "A hardy type takes it poorly",
           "delta": -10,
           "versions": ["ex"],
-          "note": "EX shaves -10 off status moves that land for a quarter or an eighth of normal damage (L841-844); Vanilla only applies weak-effectiveness penalties to Will-O-Wisp (L534-535)."
+          "note": "EX shaves -10 off any non-user-target move that lands for a quarter or an eighth of normal damage (L841-844); Vanilla only applies weak-effectiveness penalties to Will-O-Wisp (L534-535)."
         }
       ],
       "versions": ["vanilla", "ex"],
-      "source": "src/battle_ai_main.c @origin/expansion L835-844 (the type-effectiveness penalties on status moves: -20 at x0, -10 at x0.25/x0.125) + L1092-1095 (Sleep: -10 when it cannot land) + L1473-1477 (Poison/Toxic: -10 when it cannot land) + L1517-1520 (Paralyze: -10 when it cannot land) + L1795-1798 (Will-O-Wisp: -10 when it cannot land) + L1123-1128 (stat boosts: -10 when the stat cannot rise) + L1478-1488 (Light Screen / Reflect: -10 when already up or a partner brings it) + L1615-1621 (Spikes: -10 at 3 layers) + L5013-5123 (AI_SetupFirstTurn: the deterministic first-turn +2, turn-0 gate at L5015-5017); src/battle_ai_util.c @origin/expansion L2812 (AI_CanPutToSleep) + L2853 (AI_CanPoison) + L2879 (AI_CanParalyze) + L2952 (AI_CanBurn); data/battle_ai_scripts.s @vanilla L55-58 (type immunity: -10) + L214-220 (Sleep blocks) + L247-274 (stat-up cases: -10 at max stat stage) + L339-351 (Toxic blocks) + L352-355 (Light Screen already up: -8) + L391-393 (Reflect already up: -8) + L395-402 (Paralyze blocks) + L437-439 (Spikes already up: -10) + L529-535 (Will-O-Wisp blocks, incl. the x0.5/x0.25 penalties at L534-535) + L2611-2620 (AI_SetupFirstTurn: the ~69% first-turn coin at L2617-2618); src/battle_ai_script_commands.c @vanilla L693-701 (Cmd_if_random_less_than: Random() % 256 < param)"
+      "source": "src/battle_ai_main.c @origin/expansion L835-844 (the type-effectiveness penalties: -20 at x0, -10 at x0.25/x0.125) + L1092-1095 (Sleep: -10 when it cannot land) + L1473-1477 (Poison/Toxic: -10 when it cannot land) + L1517-1520 (Paralyze: -10 when it cannot land) + L1795-1798 (Will-O-Wisp: -10 when it cannot land) + L1123-1128 (stat boosts: -10 when the stat cannot rise) + L1478-1488 (Light Screen / Reflect: -10 when already up or a partner brings it) + L1615-1621 (Spikes: -10 at 3 layers) + L5013-5123 (AI_SetupFirstTurn: the deterministic first-turn +2, turn-0 gate at L5015-5017); src/battle_ai_util.c @origin/expansion L2812 (AI_CanPutToSleep) + L2853 (AI_CanPoison) + L2879 (AI_CanParalyze) + L2952 (AI_CanBurn) + L3669-3691 (IncreasePoisonScore: +1 or +2 when the status can land and the AI cannot KO) + L3713-3732 (IncreaseParalyzeScore: +2 or +4) + L3735-3752 (IncreaseSleepScore: +2, plus follow-on bonuses); data/battle_ai_scripts.s @vanilla L53-58 (type immunity: -10 for non-other-power moves only) + L214-220 (Sleep blocks) + L247-274 (stat-up cases: -10 at max stat stage) + L339-351 (Toxic blocks) + L352-355 (Light Screen already up: -8) + L391-393 (Reflect already up: -8) + L395-402 (Paralyze blocks) + L437-439 (Spikes already up: -10) + L529-535 (Will-O-Wisp blocks, incl. the x0.5/x0.25 penalties at L534-535) + L1519-1528 (AI_CV_Paralyze: +3 when the target is faster, on a coin) + L2611-2620 (AI_SetupFirstTurn: the ~69% first-turn coin at L2617-2618); src/battle_ai_script_commands.c @vanilla L693-701 (Cmd_if_random_less_than: Random() % 256 < param)"
     },
     {
       "id": "ai-hazards-field",
@@ -128,7 +128,7 @@
           "label": "Rapid Spin with nothing to clear",
           "delta": -6,
           "versions": ["ex"],
-          "note": "EX subtracts -6 when Rapid Spin finds no hazards on the AI's own side (L1738-1743). Vanilla never evaluates Rapid Spin at all: the effect constant exists but no AI case uses it."
+          "note": "EX subtracts -6 when Rapid Spin finds no hazards on the AI's own side (L1738-1743), unless the AI is wrapped or Leech Seeded (L1739-1740). Vanilla never evaluates Rapid Spin at all: the effect constant exists but no AI case uses it."
         },
         {
           "label": "Defog would blow away hazards on YOUR side",
@@ -172,7 +172,7 @@
     {
       "id": "ai-rival-low-hp",
       "name": "Why didn't the AI heal when it was hurt?",
-      "description": "Usually it does: healing is only penalised near full health, so a hurt mon almost always picks the heal. Two catches. EX's escape hatch for an all-bad move list needs the mon at 50% HP or more (and a base stat total of 310 or higher), so a badly hurt mon is more likely to be forced into a bad move than to switch out. And trainers cannot use items at all in Rogue, so there is no Potion fallback either (see the items card below).",
+      "description": "Usually it does: near-full-health penalties are the main brake on a heal, and EX's viability pass pays +3 for a heal when the AI strikes first, either because the heal would stop a KO or, when the foe cannot KO at all, at HP under 60% on a two-in-three roll. Two catches. EX's escape hatch for an all-bad move list needs the active mon at 50% HP or more (and a base stat total of 310 or higher), so that hatch cannot rescue a badly hurt mon. And trainers cannot use items at all in Rogue, so there is no Potion fallback either (see the items card below).",
       "factors": [
         {
           "label": "Healing at full HP",
@@ -212,7 +212,7 @@
         }
       ],
       "versions": ["vanilla", "ex"],
-      "source": "src/battle_ai_main.c @origin/expansion L1914-1919 (Roost: -10 at full HP, -9 at 90%+ HP) + L1920-1930 (Morning Sun / Synthesis / Moonlight: -3 in rain, sandstorm or hail, then the same full-HP and 90% bands) + L1931-1941 (Purify: -8 in the 90% band) + L495-553 (AI_ShouldSwitchIfBadMoves: the all-bad escape hatch needs HP >= 50% and BST >= 310, gates at L505-506); data/battle_ai_scripts.s @vanilla L1310-1318 (AI_CV_HealWeather: -2 in rain, sandstorm or hail) + L1319-1346 (AI_CV_Heal: -3 at exactly 100% HP via AI_CV_Heal3 at L1329-1330, and -8 when the foe does not strike first at L1321-1322); src/battle_ai_switch_items.c @vanilla L531-606 (AI_TrySwitchOrUseItem: Vanilla decides switching BEFORE move selection, so an all-bad move list never triggers a switch); src/rogue_controller.c @vanilla L7697-7707 (Rogue_OverrideTrainerItems) / @origin/expansion L7688-7698 (same function)"
+      "source": "src/battle_ai_main.c @origin/expansion L1914-1919 (Roost: -10 at full HP, -9 at 90%+ HP) + L1920-1930 (Morning Sun / Synthesis / Moonlight: -3 in rain, sandstorm or hail, then the same full-HP and 90% bands) + L1931-1941 (Purify: -8 in the 90% band) + L3680-3689 (CheckViability heal cases: +3 when ShouldRecover) + L495-553 (AI_ShouldSwitchIfBadMoves: the all-bad escape hatch needs HP >= 50% and BST >= 310, gates at L505-506); src/battle_ai_util.c @origin/expansion L3140-3156 (ShouldRecover: +3 when healing would stop a KO, or HP under 60% on a Random() % 3 roll); data/battle_ai_scripts.s @vanilla L1310-1318 (AI_CV_HealWeather: -2 in rain, sandstorm or hail) + L1319-1346 (AI_CV_Heal: -3 at exactly 100% HP via AI_CV_Heal3 at L1329-1330, and -8 when the foe does not strike first at L1321-1322); src/battle_ai_switch_items.c @vanilla L531-606 (AI_TrySwitchOrUseItem: Vanilla decides switching BEFORE move selection, so an all-bad move list never triggers a switch); src/rogue_controller.c @vanilla L7697-7707 (Rogue_OverrideTrainerItems) / @origin/expansion L7688-7698 (same function)"
     },
     {
       "id": "ai-your-mon-low-hp",
@@ -243,10 +243,10 @@
           "note": "Vanilla adds a further +2 on top of the +4 for a Quick Attack knockout, six points in total (L2604-2607 fall through); EX has no Quick Attack special case. Explosion is excluded from the bonus entirely (L2603)."
         },
         {
-          "label": "The AI is slower, your mon can KO it, and the move has priority",
+          "label": "The AI is not faster, your mon can KO it, and the move has priority",
           "delta": 2,
           "versions": ["ex"],
-          "note": "EX adds +2 in that exact spot: the AI is slower, your mon can KO its active, and the move strikes first anyway (L2786-2791, 'If slower and target can kill'): a parting stab."
+          "note": "EX adds +2 in that exact spot, only when the KO bonus above does not fire: the AI is not faster, your mon can KO its active, and the move has priority over the speed order (L2786-2791, 'If slower and target can kill'): a parting stab."
         }
       ],
       "versions": ["vanilla", "ex"],
@@ -255,7 +255,7 @@
     {
       "id": "ai-random-ties",
       "name": "Why does the AI sometimes pick what looks random?",
-      "description": "The AI is not faking randomness: three real sources sit behind the 'why that move?' moments. Exact ties at the top score are settled by a coin flip. Some scoring rules are themselves coin flips: Protect streaks, ability guesses, and EX's scattered viability judgments. And Vanilla's damage simulation re-rolls its multiplier every turn, so the AI's KO read can shift between turns. Two near-misses worth naming: EX adds +1 to the damaging move with the fewest predicted hits to KO (L3225-3321), and accuracy is worked out up front and stored for later passes (L399-410, stored at L439), so a shaky move can be marked down when a later pass uses that number, without the accuracy check itself zeroing a score; neither is randomness.",
+      "description": "The AI is not faking randomness: three real sources sit behind the 'why that move?' moments. Exact ties at the top score are settled by a coin flip. Some scoring rules are themselves coin flips: Protect streaks, ability guesses, and EX's scattered viability judgments. And Vanilla's damage simulation re-rolls its multiplier every turn, so the AI's KO read can shift between turns. Two near-misses worth naming: EX gives +1 in AI_CompareDamagingMoves only when a damaging move has the fewest predicted hits to KO and wins the accuracy and effect tiebreak against any other move with the same hit count (L3225-3321), and accuracy is worked out up front and stored for later passes (L399-410, stored at L439), so a shaky move can be marked down when a later pass uses that number, without the accuracy check itself zeroing a score; neither is randomness.",
       "factors": [
         {
           "label": "Exact ties at the top score",
@@ -280,7 +280,7 @@
         {
           "label": "Guessing which of your two abilities you have",
           "versions": ["vanilla"],
-          "note": "Vanilla's AI has no knowledge of your ability, so it guesses with a 50% coin: Random() & 1 inside the ability command (src/battle_ai_script_commands.c, function from L1380, coin at L1413)."
+          "note": "When the AI has not already seen your ability and your mon has two abilities to pick from, it guesses with a 50% coin: Random() & 1 inside the ability command (src/battle_ai_script_commands.c, function from L1380, coin at L1413). A recorded ability, or one that prevents fleeing, is known instead (L1391-1406)."
         },
         {
           "label": "The damage simulation re-rolls every turn",
@@ -294,42 +294,366 @@
     {
       "id": "ai-switching",
       "name": "When does the AI switch out?",
-      "description": "Before the move choice, the AI asks whether staying is actually a good idea. A trapped mon never leaves: the wrap, root and pin checks come first in both builds. Otherwise a checklist decides, short in Vanilla and much longer in EX, and the ace is held back until there is nothing else. The decision is emitted as a switch command and committed when the battle prompts for a new mon.",
+      "description": "Switching is a decision, not a reflex. A trapped mon stays put, then the AI runs a checklist for a safer teammate: Wonder Guard coverage, a mon that absorbs the next move, and the stay-put checks. Vanilla keeps that checklist short. EX adds first-turn, hazard, all-bad-moves, encored and lowered-stats checks, and holds its ace back until it is the only one available. A switch, when it fires, is chosen before the move is picked.",
       "steps": [
-        "Trapped? Never switch: the wrap, root and pin checks come first in both builds.",
-        "EX adds two gates: no switching on the very first turn of a single battle, and no switch-in that the field hazards would KO.",
-        "The checklist runs: Perish Song countdown, Wonder Guard coverage, move absorption, Natural Cure; EX adds encored mons, bad odds, ace handling, ability benefits and game-state prompts.",
-        "Stay put when the active has a super effective move against the foe, or its stats are raised.",
-        "EX holds its ace back: the last party member only comes in when it is the only one left."
+        "Trapped? Stay put: the trapped and arena checks come first in both builds, with commander gates added in EX.",
+        "EX adds two gates up front: no switching on the very first turn of a single battle (except Palafin), and, with smart switching on, no switch-in that the hazards would KO unless a teammate can clear them.",
+        "Then the checklist: Wonder Guard and move absorption in both builds, then Perish Song and Natural Cure in Vanilla, and in EX the game-state prompts, all-bad-moves, ability benefits, bad odds and encored checks, with lowered-stats checks before the stay-put checks.",
+        "If no earlier check fires, the stay-put checks come first, and the default picks a teammate with a super effective move.",
+        "EX holds its ace back: the ace stays out of the switch pool unless it is the only one available."
       ],
       "versions": ["vanilla", "ex"],
       "differences": {
-        "vanilla": "The checklist is short: Perish Song, Wonder Guard, move absorption, Natural Cure, then the stay checks and the super effective move pair. Switching is decided before move selection, so an all-bad move list never triggers a switch.",
-        "ex": "The same function grows a long checklist (encored, bad odds, ace handling, ability benefit, game-state prompts) plus the first-turn guard, the hazard-survival gate, and the ace reservation."
+        "vanilla": "A short checklist after the trap gates: Perish Song, Wonder Guard, move absorption and Natural Cure, then the stay-put checks and the super effective move pair. No first-turn guard, hazard gate, all-bad-moves escape, encored check or lowered-stats check, and no ace concept. The switch decision runs before move selection, so a poor move list alone never triggers it.",
+        "ex": "A longer checklist after the trapped, arena and commander gates, with the ace left out of the available pool unless it is the only one left. First-turn switching is blocked in singles, a switch-in the hazards would KO is refused with smart switching on unless another available mon can clear them, and the all-bad-moves, encored (50% coin with smart switching on) and lowered-stats checks (switch below -2, coin at -2) fire before the stay-put checks and the super effective move pair."
       },
-      "source": "src/battle_ai_switch_items.c @vanilla L430-445 (ShouldSwitch: the trapped gates) + L446-529 (the short checklist: Perish Song, Wonder Guard, absorption, Natural Cure, the stay checks) + L531-606 (AI_TrySwitchOrUseItem: the trainer-only decision, made before move selection); src/battle_ai_switch_items.c @origin/expansion L42-49 (IsAceMon) + L73-218 (HasBadOdds) + L220-233 (ShouldSwitchIfAllBadMoves) + L235-299 (ShouldSwitchIfWonderGuard) + L301-416 (FindMonThatAbsorbsOpponentsMove) + L418-587 (ShouldSwitchIfGameStatePrompt) + L589-598 (ShouldPreventFirstTurnSwitching) + L600-657 (ShouldSwitchIfAbilityBenefit) + L810-872 (CanMonSurviveHazardSwitchin) + L874-894 (ShouldSwitchIfEncored) + L896-955 (AreAttackingStatsLowered) + L957-1073 (ShouldSwitch: the extended checklist, the hazard gate at L1046-1047) + L1075-1142 (AI_TrySwitchOrUseItem: the ShouldSwitch call at L1090); include/battle_ai_main.h @origin/expansion L4-8 (AI_CHOICE_SWITCH: the switch return value); src/rogue_baked.c @origin/expansion L938-939 (the ACE_POKEMON flag grant)"
+      "source": "src/battle_ai_switch_items.c @vanilla L430-456 (ShouldSwitch: the wrap, root, Shadow Tag, Arena Trap, Magnet Pull (non-Steel) and arena gates) + L512-526 (the checklist order: Perish Song, Wonder Guard, absorption, Natural Cure, the stay checks, then the super effective move pair) + L531-593 (AI_TrySwitchOrUseItem: the trainer-only switch decision, made before move selection); src/battle_ai_switch_items.c @origin/expansion L957-1070 (ShouldSwitch: the trapped, arena and commander gates, ace availability, the first-turn guard and the extended checklist) + L589-598 (ShouldPreventFirstTurnSwitching) + L810-872 (CanMonSurviveHazardSwitchin) + L874-892 (ShouldSwitchIfEncored: the 50% coin) + L896-955 (AreAttackingStatsLowered) + L1075 (AI_TrySwitchOrUseItem) + src/battle_ai_main.c @origin/expansion L495-536 (AI_ShouldSwitchIfBadMoves: the all-bad-moves escape, the 95/93 cap, the BST 310 and HP 50% gates)"
+    },
+    {
+      "id": "ai-forced-switch",
+      "name": "What happens when the AI's mon faints?",
+      "description": "When one of the AI's mons faints, the AI must bring in a replacement, and EX treats that moment differently from a voluntary switch. The KO bar drops to 1 hit to KO after a faint, against 2 for a voluntary switch, and revenge and threaten picks come first. Vanilla runs the same switch-in selector as usual, with no KO flag at all, then takes the first available mon if that fails. In EX, the ace waits until it is the only option left.",
+      "flow": [
+        {
+          "condition": "The AI's active mon has fainted, and no pick is stored",
+          "outcome": "Re-run the switch-in selector with the after-KO setting",
+          "note": "A stored pick from turn start, worked out with the mid-battle setting, is copied instead and then cleared.",
+          "versions": ["ex"]
+        },
+        {
+          "condition": "Smart mon choices are on, and the integrated selector finds a candidate",
+          "outcome": "Revenge killer first, then slow revenge killer, then fast threaten, then slow threaten, then effective type matchup, then type matchup, then a Baton Pass holder, then the hardest hitter",
+          "note": "The KO bar is 1 hit to KO after a KO, damage calculations only run after a KO, and the ace comes only when no other mon is alive.",
+          "versions": ["ex"]
+        },
+        {
+          "condition": "Smart mon choices are off, or the smart selector finds nothing usable",
+          "outcome": "Fall back through a Baton Pass holder, then the best type matchup, then the hardest hitter, then the ace",
+          "note": "The Baton Pass pick fires only when two mons are alive, or with a 1 in 3 chance when more are alive; the type matchup pick needs a move at 2x or better.",
+          "versions": ["ex"]
+        },
+        {
+          "condition": "The selector finds nothing usable",
+          "outcome": "Take the first valid benched mon in party order, skipping the active mons",
+          "note": "The ace is skipped unless only the mons in battle remain.",
+          "versions": ["ex"]
+        },
+        {
+          "condition": "The AI's active mon has fainted",
+          "outcome": "Run the switch-in selector with no KO setting at all",
+          "note": "Vanilla's selector takes no arguments, so a faint changes nothing about how candidates are judged.",
+          "versions": ["vanilla"]
+        },
+        {
+          "condition": "The selector finds a candidate",
+          "outcome": "Switch in the best typing candidate, or the hardest hitter if typing finds nothing",
+          "note": "The typing pick keeps the most-damaged candidate, which the code itself flags as a possible bug.",
+          "versions": ["vanilla"]
+        },
+        {
+          "condition": "The selector finds nothing usable",
+          "outcome": "Take the first available mon with HP left, skipping the active mons",
+          "note": "No ace check: Vanilla has no ace concept.",
+          "versions": ["vanilla"]
+        }
+      ],
+      "versions": ["vanilla", "ex"],
+      "differences": {
+        "vanilla": "The same KO-blind selector as a voluntary switch, then a first-alive fallback. No after-KO KO bar, no revenge or threaten tiers, and no ace concept.",
+        "ex": "The selector re-runs with the after-KO setting when no pick is stored, the KO bar drops to 1 hit to KO, revenge and threaten tiers come first, and the first-alive fallback skips the ace unless only the mons in battle remain."
+      },
+      "source": "src/battle_controller_opponent.c @origin/expansion L662-663 (OpponentHandleChoosePokemon: the empty stored-pick check) + L673-675 (the after-KO selector call with the TRUE setting) + L676-693 (the first valid benched mon fallback) + L698-700 (the ace skip in that fallback) + L708-713 (a stored pick is copied, then cleared); src/battle_main.c @origin/expansion L4178-4184 (the turn-start precompute with the mid-battle setting); src/battle_ai_switch_items.c @origin/expansion L1715-1934 (GetBestMonIntegrated: the 1 versus 2 hit-to-KO bar at L1725-1728, damage calculations only after a KO at L1788-1790, the after-KO return order at L1882-1911) + L1936-2028 (GetMostSuitableMonToSwitchInto: smart routing at L1978-1985, then the Baton Pass, type matchup, damage and ace chain at L2014-2028) + L1146-1171 (GetBestMonBatonPass) + L1177-1229 (GetBestMonTypeMatchup: lowest effectiveness, the 2x move requirement); src/battle_controller_opponent.c @vanilla L1631-1637 (OpponentHandleChoosePokemon: no KO flag) + L1653-1673 (the first-available fallback); src/battle_ai_switch_items.c @vanilla L632 (GetMostSuitableMonToSwitchInto, no arguments) + L693-751 (the typing pick) + L754-795 (the damage fallback)"
     },
     {
       "id": "ai-switch-target",
       "name": "Which mon does it switch to?",
-      "description": "Once the switch is decided, the AI picks the teammate. Vanilla scores candidates by typing: it wants a mon that resists the opponent and carries at least one super effective move, falling back to whichever available mon hits hardest. EX precomputes the best switch-in candidate at battle start, and its smartest trainers get an integrated selector that weighs offence and defence differently for a forced switch after a faint. The ace is the last resort in every path.",
+      "description": "Once a switch is decided, picking the replacement is its own puzzle. Vanilla judges by typing first, then by damage. EX first tries a candidate worked out at the start of the turn, then uses a smarter selector that weighs revenge kills, type matchups and damage differently after a faint. In EX, the ace waits until it is the last resort.",
+      "flow": [
+        {
+          "condition": "A candidate was precomputed at the start of this turn",
+          "outcome": "The controller uses that candidate first, unless the switch decision overrules it",
+          "note": "The precomputed pick is worked out before the move decision, with the mid-battle setting.",
+          "versions": ["ex"]
+        },
+        {
+          "condition": "After a faint, with smart mon choices",
+          "outcome": "Revenge killer first, then slow revenge killer, then fast threaten, then slow threaten, then effective type matchup, then type matchup, then a Baton Pass holder, then the hardest hitter",
+          "note": "The KO bar is 1 hit to KO after a KO, damage calculations only run after a KO, and the ace comes only when no other mon is alive.",
+          "versions": ["ex"]
+        },
+        {
+          "condition": "Mid-battle, with smart mon choices",
+          "outcome": "Type matchup first, then the next type matchup, then a defensive pick, then a Baton Pass holder",
+          "note": "The KO bar is 2 hits to KO, defensive picks need more than 3 hits to KO, and the ace comes only after an escape move or Parting Shot.",
+          "versions": ["ex"]
+        },
+        {
+          "condition": "No smart pick: a Baton Pass holder is available",
+          "outcome": "Switch in a Baton Pass holder, picked at random",
+          "note": "Only when two mons are alive, or with a 1 in 3 chance when more are alive.",
+          "versions": ["ex"]
+        },
+        {
+          "condition": "No smart pick: the Baton Pass pick does not fire",
+          "outcome": "Pick the mon with the kindest type matchup against the foe, but only if it has a move at 2x or better",
+          "note": "Candidates are scored by the foe's best effectiveness against them, and the lowest score wins.",
+          "versions": ["ex"]
+        },
+        {
+          "condition": "No smart pick: type matchup finds nothing",
+          "outcome": "Pick the available mon whose strongest move deals the most damage",
+          "note": "Only moves with power above zero count, and the ace is the last resort if nothing in the chain qualifies.",
+          "versions": ["ex"]
+        },
+        {
+          "condition": "No precomputed or smart selector in Vanilla",
+          "outcome": "Judge by typing: keep the mon that takes the most damage from the foe's types, but only if it has at least one super effective move",
+          "note": "That most-damaged comparison is flagged as a possible bug in the code itself.",
+          "versions": ["vanilla"]
+        },
+        {
+          "condition": "Typing finds no candidate",
+          "outcome": "Fall back to the available mon whose strongest move deals the most damage",
+          "note": "Only moves with power above 1 count in this fallback.",
+          "versions": ["vanilla"]
+        },
+        {
+          "condition": "The selector finds nothing usable",
+          "outcome": "Take the first valid benched mon in party order, skipping the active mons",
+          "versions": ["ex"]
+        },
+        {
+          "condition": "The selector finds nothing usable",
+          "outcome": "Take the first available mon with HP left, skipping the active mons",
+          "note": "No ace check in Vanilla: there is no ace concept in the flag set.",
+          "versions": ["vanilla"]
+        }
+      ],
       "versions": ["vanilla", "ex"],
       "differences": {
-        "vanilla": "Typing first, damage second; the typing comparison keeps the type that takes the most damage (a documented quirk).",
-        "ex": "A smarter selector behind the smart-mon-choices flag, with the ace mon reserved and a precomputed switch-in candidate the controller reads first."
+        "vanilla": "Typing first, then damage, then the first available mon. The typing comparison keeps the most-damaged candidate, which the code itself flags as a possible bug, and there is no ace, smart selector or precomputed candidate.",
+        "ex": "A candidate precomputed at turn start, then the smart integrated selector when the trainer has smart mon choices, then the Baton Pass, type matchup and damage chain, with the ace held back until it is the last resort."
       },
-      "source": "src/battle_ai_switch_items.c @vanilla L632-796 (GetMostSuitableMonToSwitchInto: the typing loop, the documented quirk, the super effective move check, the damage fallback); src/battle_ai_switch_items.c @origin/expansion L1146-1175 (GetBestMonBatonPass) + L1177-1238 (GetBestMonTypeMatchup) + L1240-1271 (GetBestMonDmg) + L1715-1934 (GetBestMonIntegrated: the smart selector, hazard-aware via L1833) + L1936-2032 (GetMostSuitableMonToSwitchInto: the precomputed choice, the smart routing, the ace reservation); src/battle_main.c @origin/expansion L4182-4183 (the precomputed switch-in candidate); src/battle_controller_opponent.c @origin/expansion L662-720 (OpponentHandleChoosePokemon: the ace-mon guard on the forced-switch fallback)"
+      "source": "src/battle_main.c @origin/expansion L4178-4184 (the turn-start precompute with the mid-battle setting); include/battle.h @origin/expansion L334 (the precomputed choice, overruled by ShouldSwitch, final in AI_monToSwitchIntoId); src/battle_controller_opponent.c @origin/expansion L662-713 (OpponentHandleChoosePokemon: the stored-pick check, the selector call and the first valid benched mon fallback); src/battle_ai_switch_items.c @origin/expansion L1715-1934 (GetBestMonIntegrated: the 1 versus 2 hit-to-KO bar at L1725-1728, the after-KO order at L1882-1911, the mid-battle order at L1913-1931, the defensive bar at L1761-1765) + L1936-2028 (GetMostSuitableMonToSwitchInto: smart routing at L1978-1985, then the Baton Pass, type matchup, damage and ace chain at L2014-2028) + L1146-1171 (GetBestMonBatonPass) + L1177-1229 (GetBestMonTypeMatchup) + L1240-1264 (GetBestMonDmg); src/battle_ai_switch_items.c @vanilla L632 (GetMostSuitableMonToSwitchInto, no arguments) + L693-751 (the typing pick) + L754-795 (the damage fallback); src/battle_controller_opponent.c @vanilla L1631-1637 (no KO flag) + L1653-1673 (the first-available fallback); include/constants/battle_ai.h @vanilla L37-52 (the Vanilla flag set, no smart mon choices or ace flags)"
+    },
+    {
+      "id": "ai-terastallize-dynamax",
+      "name": "When does the AI Dynamax or Terastallize?",
+      "description": "In EX, Dynamax and Terastallize are decided before the move scoring runs, not during it. At the start of each turn the AI works out a should-Dynamax and a should-Tera flag for every alive battler, using the eligibility check and a pre-chosen party slot. Alone in battle changes the rule: a mon holding no gimmick item should use the gimmick, while a mon holding one only does so if it is the pre-chosen slot. The slot itself is picked before the battle from a score based on base stat total, with bonuses for Gigantamax forms, Terapagos and Ogerpon, and a Tera type different from both of the mon's types. Vanilla has no such decision: its should checks return FALSE unconditionally when the expansion build is off.",
+      "flow": [
+        {
+          "condition": "A new turn starts, for each alive battler",
+          "outcome": "The AI stores a shouldDynamax flag and a shouldTerastal flag for that battler",
+          "note": "The precompute runs after the general battler data and before the move data. The flags are kept in the AI data for the rest of the turn."
+        },
+        {
+          "condition": "The eligibility check fails for Dynamax or Terastallize",
+          "outcome": "That gimmick's should flag stays off for the battler this turn",
+          "note": "What makes a mon eligible is not part of this decision. Only the eligibility check itself gates the flag."
+        },
+        {
+          "condition": "The battler is the only non-egg mon of its side still alive, and it holds no gimmick item",
+          "outcome": "It should use the gimmick",
+          "note": "The alone-in-battle rule looks at the held item first. A gimmick item sends the decision to the pre-chosen slot instead."
+        },
+        {
+          "condition": "More than one mon of the side is still alive, or the alone mon holds a gimmick item",
+          "outcome": "It should use the gimmick only if its party slot is the pre-chosen Dynamax or Tera slot",
+          "note": "The pre-chosen slot is assigned before the battle, so the turn-by-turn check is a slot comparison."
+        },
+        {
+          "condition": "Before the battle, with the gimmick enabled and its battle flag set",
+          "outcome": "The party is scored and the highest scoring slot is pre-chosen for Dynamax or Tera",
+          "note": "Dynamax scoring starts from the species base stat total, adds +200 for a Gigantamax form change, and scores 0 for Zacian, Zamazenta, Eternatus, gimmick item holders and Mega Rayquaza with Dragon Ascent. Tera scoring starts from the same total, adds +200 for Terapagos or Ogerpon and +100 when the Tera type differs from both species types, and scores 0 for gimmick item holders and Mega Rayquaza with Dragon Ascent."
+        },
+        {
+          "condition": "The trainer's difficulty range enables the best-slot choice",
+          "outcome": "The best-scoring slot is used as above",
+          "note": "Easy never enables it. Average enables it for key trainers at or above the mid gym difficulty. Hard enables it for key trainers above the gym start difficulty and for other trainers at or above the Elite difficulty. Brutal enables it for key trainers always and for other trainers above the gym start difficulty."
+        },
+        {
+          "condition": "The best-slot choice is off, and a Dynamax or Tera battle is enabled",
+          "outcome": "The ace is saved: the party reorder steps the ace back one sort position",
+          "note": "Saving the ace is the mirror of best-slot choice. It runs through the same difficulty check, inverted."
+        },
+        {
+          "condition": "A damage estimate is made while a should flag is set and the gimmick is not already active",
+          "outcome": "The estimate runs as if the gimmick were already active, then restores exactly what it toggled",
+          "note": "The same simulation also handles Z-Moves separately. No Mega or Ultra Burst state is toggled in a damage estimate."
+        },
+        {
+          "condition": "The move has been chosen, and the opponent controller dispatches it",
+          "outcome": "Z-Move first, then Mega, then Ultra Burst, then Dynamax on the should flag, then Tera on the should flag, else the plain move",
+          "note": "Mega and Z pre-empt Dynamax and Tera. Only Dynamax and Tera carry the precomputed should flags, so the other two checks run on eligibility alone."
+        }
+      ],
+      "versions": ["ex"],
+      "source": "src/battle_ai_main.c @origin/expansion L391-397 (SetBattlerAiGimmickData: shouldDynamax and shouldTerastal per alive battler) + L448-470 (SetAiLogicDataForTurn: called per alive battler after SetBattlerAiData, before SetBattlerAiMovesData); include/battle.h @origin/expansion L336-337 (shouldTerastal / shouldDynamax storage); src/rogue_trainers.c @vanilla L375-389 (CountAIAliveNonEggMonsExcept) + L747-768 (Rogue_ShouldDynamaxMon: eligibility, alone-in-battle held item rule, pre-chosen slot; returns FALSE when expansion is off at L767) + L770-791 (Rogue_ShouldTerastallizeMon: same shape, FALSE at L790) + L701-733 (ShouldBattleGimicBestSlot: difficulty gating) + L735-745 (Rogue_ShouldTrainerSaveAceMon) + L4089-4094 (ReorderPartyMons ace sort step) + L4109-4159 (CalculateDynamaxScore) + L4161-4198 (CalculateTerastallizeScore) + L4200-4283 (AssignAnySpecialMons: best-slot pre-chosen assignment); src/battle_ai_util.c @origin/expansion L702-707 (AI_CalcDamageSaveBattlers) + L716-873 (AI_CalcDamage: Z, Dynamax and Tera toggling for damage calcs, restore at L864-870); src/battle_controller_opponent.c @origin/expansion L532-589 (OpponentHandleChooseMove: chosenMoveId, Z check first, then Mega, Ultra Burst, Dynamax and Tera) + include/battle_controllers.h @origin/expansion L101-104 (RET_MEGA_EVOLUTION, RET_ULTRA_BURST, RET_DYNAMAX, RET_TERASTAL); include/constants/items.h @origin/expansion L1048-1049 (IS_GIMMICK_ITEM: mega stones, primal orbs, Z-crystal range) / @vanilla L550-551 (IS_GIMMICK_ITEM is FALSE)"
+    },
+    {
+      "id": "ai-z-moves",
+      "name": "When does the AI upgrade a move to a Z-Move?",
+      "description": "In EX, a Z-Move is never scored. The AI picks a normal move first, exactly as in the move-choice record, and only then tests whether that chosen move can be upgraded to its Z-Move. The upgrade is refused on a short list of conditions, and when none of them fire the chosen move is queued as a Z-Move instead. Damage estimates can also run as if a Z-Move were planned, but that is a simulation only: it does not spend the Z-Move or change the choice.",
+      "flow": [
+        {
+          "condition": "The AI has already chosen a move",
+          "outcome": "ShouldUseZMove tests that move for a Z-Move upgrade",
+          "note": "Move scoring never tests Z-Moves. The check runs only after the choice, in the opponent and player partner controllers."
+        },
+        {
+          "condition": "It is doubles, and the target is the AI's own partner",
+          "outcome": "No Z-Move"
+        },
+        {
+          "condition": "This battler has already used a Z-Move",
+          "outcome": "No second Z-Move"
+        },
+        {
+          "condition": "The chosen move is not a viable Z-Move",
+          "outcome": "No upgrade",
+          "note": "Viability refuses 0 PP, an already used Z-Move, Safari and Wally tutorial battles, a missing Z Power Ring on the player side, the Enigma Berry E Reader, and a held effect that is not a Z crystal. When viable, it picks the signature or type-based Z-Move for the mon."
+        },
+        {
+          "condition": "The defender has Disguise and is a disguised Mimikyu",
+          "outcome": "No Z-Move"
+        },
+        {
+          "condition": "The defender has Ice Face, is in its ice form, and the chosen move is physical",
+          "outcome": "No Z-Move"
+        },
+        {
+          "condition": "The chosen move and its Z-Move disagree on status category, in either direction",
+          "outcome": "No Z-Move",
+          "note": "A status move cannot upgrade into a damaging Z-Move, or the reverse."
+        },
+        {
+          "condition": "The chosen move is damaging and already knocks the defender out",
+          "outcome": "Keep the normal move",
+          "note": "The knockout test runs the damage simulation with Z power switched off, so a normal move that already finishes the job is not wasted on a Z-Move."
+        },
+        {
+          "condition": "None of the refusals fire",
+          "outcome": "QueueZMove queues the Z-Move form of the chosen move"
+        },
+        {
+          "condition": "A damage estimate is made with Z power switched on",
+          "outcome": "The estimate runs as if the Z-Move were already active, then restores the Z state",
+          "note": "While the Z state is active in the estimate, fixed damage and multi-hit adjustments are skipped. The precompute estimates switch Z power on; the knockout test and party mon estimates switch it off."
+        }
+      ],
+      "versions": ["ex"],
+      "source": "src/battle_ai_util.c @origin/expansion L3802-3831 (ShouldUseZMove: post-choice upgrade test, refusals in order, then TRUE) + L157-203 (IsViableZMove: viability refusals and chosen Z-Move selection) + L702-707 (AI_CalcDamageSaveBattlers) + L716-873 (AI_CalcDamage: Z toggling when considerZPower, restore at L864-870); src/battle_z_move.c @origin/expansion L147-155 (QueueZMove); src/battle_controller_opponent.c @origin/expansion L532-575 (OpponentHandleChooseMove: chosenMoveId at L546, ShouldUseZMove check at L574-575); include/battle_ai_util.h @origin/expansion L66 (ShouldUseZMove declaration); src/battle_ai_main.c @origin/expansion L555-611 (ChooseMoveOrAction_Singles: move scoring, no Z reference)"
+    },
+    {
+      "id": "ai-mega-ultra-burst",
+      "name": "When does the AI Mega Evolve or Ultra Burst?",
+      "description": "In EX, Mega Evolution and Ultra Burst are eligibility checks, nothing more. After the move is chosen, the opponent controller asks whether the mon can Mega Evolve, and if so sends the Mega form with the chosen move. Ultra Burst is the same bare check, second in line. There is no Mega score, no should flag and no damage simulation of the Mega form, unlike Dynamax and Terastallize. Vanilla has no such step: its opponent controller just sends the chosen move and its target. Mega mons still appear more than once in a run because the preset picker boosts the first Mega stone or Z crystal and then strips duplicates when it picks the rest.",
+      "flow": [
+        {
+          "condition": "The AI has already chosen a move",
+          "outcome": "The opponent controller reads the chosen move and target from the AI data",
+          "note": "The gimmick checks below run on that choice, in fixed order."
+        },
+        {
+          "condition": "The Z-Move check runs first, separately",
+          "outcome": "If the chosen move can upgrade, it is queued as a Z-Move",
+          "note": "This check sits outside the gimmick chain below, so it does not consume the Mega, Ultra Burst, Dynamax or Tera slots."
+        },
+        {
+          "condition": "The mon can Mega Evolve",
+          "outcome": "Send RET_MEGA_EVOLUTION with the chosen move and target",
+          "note": "Bare eligibility only. No scoring pass consults the Mega check, and no should flag is stored for it."
+        },
+        {
+          "condition": "The mon cannot Mega Evolve, but can Ultra Burst",
+          "outcome": "Send RET_ULTRA_BURST with the chosen move and target",
+          "note": "Same shape as Mega: eligibility alone, second in the chain."
+        },
+        {
+          "condition": "Neither Mega nor Ultra Burst applies",
+          "outcome": "Dynamax if eligible and the should flag is set, else Terastallize if eligible and its flag is set, else the plain move",
+          "note": "Only Dynamax and Tera carry precomputed should flags. Mega pre-empts all three, and Ultra Burst pre-empts Dynamax and Tera."
+        },
+        {
+          "condition": "A damage estimate is made for a mon that could Mega Evolve or Ultra Burst",
+          "outcome": "The estimate does not simulate the Mega or Ultra Burst form",
+          "note": "The damage simulation toggles Z, Dynamax and Tera state only."
+        },
+        {
+          "condition": "A preset is being picked and no Mega stone or Z crystal has been tracked yet",
+          "outcome": "Mega stone and Rayquaza with Dragon Ascent presets are boosted, and Z crystal presets are boosted less strongly",
+          "note": "Weights rise to times 32 or times 4 while the slot is untracked, and fall to a quarter once it is tracked. Z crystals rise to times 16 or times 4, then fall to a quarter."
+        },
+        {
+          "condition": "A preset is picked after a Mega stone or Z crystal has already been tracked",
+          "outcome": "Cleanup strips the second gimmick item from the preset",
+          "note": "Primal orbs are also stripped when Mega Evolution is disabled. This is why a trainer rarely carries two Mega stones or two Z crystals."
+        }
+      ],
+      "versions": ["ex"],
+      "source": "src/battle_controller_opponent.c @origin/expansion L532-589 (OpponentHandleChooseMove: chosenMoveId at L546, Z check at L574-575, then Mega, Ultra Burst, Dynamax and Tera chain at L577-589) + include/battle_controllers.h @origin/expansion L101-104 (RET_MEGA_EVOLUTION 1<<7, RET_ULTRA_BURST 1<<6, RET_DYNAMAX 1<<5, RET_TERASTAL 1<<4); src/battle_controller_opponent.c @vanilla L1561-1623 (OpponentHandleChooseMove: plain chosen move and target emission at L1590-1600, no gimmick chain); src/battle_ai_util.c @origin/expansion L716-873 (AI_CalcDamage: toggles Z, Dynamax and Tera only, no Mega or Ultra Burst state); src/rogue_trainers.c @vanilla L3335-3470 (SelectNextPreset: primal orb, Rayquaza with Dragon Ascent, Mega stone and Z crystal preset weights) + L3552-3622 (preset cleanup and hasMegaStone / hasZCrystal tracking)"
     },
     {
       "id": "ai-teams",
       "name": "How are trainer teams built?",
-      "description": "No trainer in Emerald Rogue has a fixed team: every encounter rolls a fresh one. The game picks a trainer class for the difficulty at hand, computes a level and a flat IV set from the difficulty range, sizes the party, and fills each slot with a species query plus a competitive preset that supplies the moves, ability and held item. Key trainers lead with their strongest mon, with a gentler clamp early in the run so a weak early battle does not get an unfairly strong lead. The same pass decides how well the trainer fights: the smarter the difficulty, the more AI strategy flags switch on. EX adds one more decision: the Dynamax or Tera gimmick slot.",
+      "description": "No trainer in Emerald Rogue arrives with a fixed roster. Every fight, the game assembles the team from scratch: it decides how smart the trainer acts, sets one level and one flat IV for the whole party, sizes the team, then fills each slot with a species from a filtered pool and a competitive moveset. The stages below run in the order the code runs them.",
       "versions": ["vanilla", "ex"],
       "differences": {
-        "vanilla": "No special-mon step: Dynamax and Tera battles are not part of the vanilla build.",
-        "ex": "The gimmick slot (Dynamax or Tera) is reserved when the battle uses one."
+        "vanilla": "The pipeline runs the same shape, but the smartness gates map onto the older AI_SCRIPT bits, the sort and preset tables keep their Vanilla-only penalties, and there is no special-mon stage: that pass is preprocessor-gated to EX.",
+        "ex": "The smartness gates map onto the wider AI_FLAG_* set, and a final special-mon stage reserves the Dynamax or Tera slot when the battle uses one."
       },
-      "source": "src/rogue_trainers.c @vanilla L939-1010 (Rogue_ChooseTrainerId: the trainer pick) + L123-142 (GetTrainerLevel) + L389-434 (Rogue_CalculateTrainerMonLvl: the calm/average/tough level formulas) + L1681-1789 (CalculateMonFixedIV: flat IVs per difficulty) + L1853-1988 (CalculatePartyMonCount: the party size) + L2127-2200 (Rogue_CreateTrainerParty: pokeballs, reorder, special mons) + L2202-2320 (CreateTrainerPartyInternal: level, IV, count, scratch settings) + L2890-3076 (SampleNextSpeciesInternal: the species query) + L3202-3308 (UseCompetitiveMoveset) + L3335-3629 (SelectNextPreset: the moves/ability/item preset) + L4022-4106 (ReorderPartyMons: key trainers re-sorted by sort score, the pre-Elite-Four clamp) (identical @origin/expansion); src/rogue_trainers.c @origin/expansion L4200-4283 (AssignAnySpecialMons: the EX-only Dynamax/Tera slot)"
+      "stages": [
+        {
+          "label": "How smart the trainer acts",
+          "detail": "Battle entry starts here, before any party is built. Rogue_ModifyTrainer sets the base EX flags (check bad moves, check viability, will suicide), then the smartness gates add more: smart trainers also try to faint, help their partner and make smart switch choices; setup trainers set up on turn one; smart-switch trainers gain smart switching; double-aware trainers play doubles tactics; ace-saving trainers keep their ace back. The gates read difficulty and trainer type: smart play starts at difficulty 2 for Easy key trainers, is always on for Average key trainers and from difficulty 3 for Average non-key trainers, and is always on in Hard and Brutal. Under the auto-move curse or the Auto Battler campaign, exactly eight flags are stripped, leaving SMART_SWITCHING and ACE_POKEMON switched on.",
+          "versions": ["ex"]
+        },
+        {
+          "label": "How smart the trainer acts",
+          "detail": "Battle entry starts here, before any party is built. Rogue_ModifyTrainer sets the base Vanilla AI_SCRIPT bits for checking bad moves and viability; smart trainers add the try-to-faint bit and setup trainers add the setup-first-turn bit. There are no Vanilla mappings for the smart-switch, double-aware or ace-saving gates. Under the auto-move curse or the Auto Battler campaign, every flag is cleared.",
+          "versions": ["vanilla"]
+        },
+        {
+          "label": "One level for the whole party",
+          "detail": "GetTrainerLevel picks a single level, and every slot is built at it. Bosses use the boss-mon level, the difficulty ladder cap: 15, 25, 35, 45, 55, 65, 75, 85, then 88, 91, 94, 97, then 100 from difficulty 12 up. Rivals use the player-mon level, except in Brutal or when the rival is set to follow the trainer cap. Ordinary trainers use their levelOverride when one is set, and otherwise the room's calm, average or tough rating decides: calm keeps the start level for the difficulty, average splits the difference between the start level and the player level cap, and tough aims five levels below the cap, never below 5 and never below the start level. Difficulty 0 is special: its start level is 2 when the player cap is low, otherwise 5. A mini-boss uses the trainer level cap minus 5."
+        },
+        {
+          "label": "One flat IV for the whole party",
+          "detail": "CalculateMonFixedIV returns a single number, and CreateMon sets all six IVs of every mon in the party to it. No per-stat spread, no variance. The number comes from a table by difficulty range and key-trainer status: Easy keys use 0, 8 or 16 (10 at difficulty 13 and up) and non-keys stay at 0; Average keys climb 0, 5, 10, 15, 20 and 25; Hard keys run 5, 11, 15, 18, 20 and 31, with non-keys at 5 or 13; Brutal keys run 15, 19, 21 and 31, with non-keys running 5, 11, 15, 19, 21 and 31. BattleSim always uses 31. One exception: rival legendaries get their fixed IV zeroed at difficulty 2 and below."
+        },
+        {
+          "label": "Party size",
+          "detail": "Key trainers get a fixed count from a table by difficulty range. Easy keys go 3, 4, 5 or 6 as difficulty rises (2 for a rival at difficulty 0); Average and Hard keys climb faster, and Brutal keys are always 5 or 6. End-game and BattleSim fights always field 6. Team-boss trainers on Easy and Average are capped at 5. Non-key trainers draw a range instead: 1 to 2 early, 1 to 3 next, 2 to 4 through the mid game, and 3 to 4 late, with Battle Tower fights from difficulty 8 always using 3. A draw quirk caps every non-key team at 3 in practice: the random helper returns 0 for a range of 1 or less, so the effective non-key range is 1 to 3, never 4. The final count is clamped to the party capacity (6, halved to 3 in two-opponent fights), and Vanilla doubles never roll below 2."
+        },
+        {
+          "label": "Species and mon creation, slot by slot",
+          "detail": "Each slot runs the species query first, then CreateMon builds it at the party level with the party IV. The query starts from every species the run allows, then filters the pool: a custom team generator starts from an empty pool and defines validity itself; rival teams drop every legendary species; an active subset restricts the pool by type and generation and can add extra species. Evolution collapsing folds each species into its final form for the room's evolution level, so early teams do not carry baby forms. In EX, Paradox forms stay out until the range thresholds open them (Easy 7, Average 4, Hard 2, Brutal always). When the run prefers strong species and the dex limit allows it, only species with a strong-singles preset survive. Legendaries follow a tri-state: forced in for the final slot of a champ fight, excluded when legends are off, or kept only when they carry a strong-singles preset. Unown never appears, and Shedinja only from Elite Four difficulty (8 and up). A passing species is picked by weight, uniform (1 each) unless a custom weight script says otherwise. Duplicates are filtered on every pick: early picks remove similar species (same base species or form), later picks only remove exact repeats, and even when duplicates are allowed, exact repeats stay out. Rival teams follow their own path: a base team of five is built at difficulty 6, then the weakest slots are swapped out as difficulty climbs, two at 6 and up and all four at 12 and up. If a subset runs dry, the game advances to the next subset and rebuilds the query; after 255 failed fallback tries it gives up and returns Magikarp. Every accepted mon rolls shiny at 25%."
+        },
+        {
+          "label": "Competitive preset",
+          "detail": "When competitive movesets are switched on, each mon gets a preset from its species' preset list: moves, ability and held item. The gate is always on in Brutal and BattleSim, on difficulty ladders for key trainers in Easy, Average and Hard, and only for the first and last slots in Tough and legendary rooms. Presets are scored from a base of 1024: a preset with no damaging move halves, format-strong flags add 32, duplicate common items (Leftovers, Shell Bell, choice items) halve, and a small random tie-break keeps close calls from always picking the same preset. Duplicate items are fixed up afterwards: a second Leftovers becomes a Shell Bell, a second Shell Bell becomes no item, and a duplicate choice item drops to a weaker sibling in EX or no item in Vanilla. An empty item slot is filled with a Lum or Sitrus Berry on a coin flip. In BattleSim the presets are picked as if the mon were level 100."
+        },
+        {
+          "label": "EX preset boosts",
+          "detail": "EX adds a gimmick layer to preset scoring: Mega stones, Z-crystals and Red/Blue Orbs get a big boost when the party does not hold one yet (times 32 in boosted battles, times 16 for a Z-crystal, times 4 when Mega is enabled) and a penalty of /4 when one is already tracked; Rayquaza with Dragon Ascent gets the same boost, or /4 if a Mega stone is already tracked. Disabled items halve, and a second Mega stone, Z-crystal or Orb is dropped entirely in the fix-up pass.",
+          "versions": ["ex"]
+        },
+        {
+          "label": "Order the party",
+          "detail": "Non-key teams keep the order they were generated in. Key trainers get a bubble sort by a per-mon sort score: legendary species and high base-stat totals (BST 540 and up) score negatively, so they sink; lead moves (Fake Out, Light Screen, Reflect, Spikes, Taunt, Toxic, Trick, Baton Pass) score +1 each, with Baton Pass worth an extra point when paired with Substitute. Before the Elite Four, on Easy, Average and Hard, lead-promoting scores are clamped so a strong mon cannot jump forward, though push-backs still apply. Finally the party is shuffled a little: from the back, each slot has a 50% chance to swap with its neighbour, keeping the last slot untouched when the trainer saves its ace."
+        },
+        {
+          "label": "EX ordering extras",
+          "detail": "EX adds its own sort scores on top: Mega stones, Z-crystals and Orbs score negatively (-15 to -20), Gmax-capable forms sink in Dynamax battles, and Tera-relevant forms sink in Tera battles. EX also gives +1 for U-Turn, Flip Turn, Parting Shot, Volt Switch, Toxic Spikes, Stealth Rock, Sticky Web and Trick Room, and Zoroark-family mons score at least 1.",
+          "versions": ["ex"]
+        },
+        {
+          "label": "Special-mon stage",
+          "detail": "EX only: after the reorder, the special-mon pass reserves the Dynamax or Tera gimmick slot when the battle uses one.",
+          "versions": ["ex"]
+        }
+      ],
+      "source": "src/battle_main.c @vanilla L2037-2089 (CreateNPCTrainerParty: Rogue_ModifyTrainer first, then Rogue_CreateTrainerParty, capacity PARTY_SIZE, halved to 3 in two-opponent fights) + src/rogue_trainers.c @vanilla L863-866 (Rogue_UseCustomPartyGenerator always TRUE) + L552-699 (the smartness gates: ShouldTrainerSmartSwitch, ShouldTrainerBeDoubleAware, ShouldTrainerTrySetup, ShouldTrainerBeSmart) + L123-142 (GetTrainerLevel) + L325-351 (CalculateLvlFor: the 15/25 ... 85 ladder, then elite 88-97, then 100 from difficulty 12 up) + L353-454 (the trainer level cap and boss-mon level) + L389-434 (Rogue_CalculateTrainerMonLvl: the calm/average/tough formulas) + L1681-1789 (CalculateMonFixedIV: one flat IV per trainer by range and key status) + L1853-1988 (CalculatePartyMonCount: key tables, non-key ranges, the RogueRandomRange draw and the final clamps) + L2127-2200 (Rogue_CreateTrainerParty: pokeball per trainer, BattleSim half-split, ReorderPartyMons then AssignAnySpecialMons) + L2202-2323 (CreateTrainerPartyInternal: level and flat IV first, then party count when monCount == 0, then the per-slot species, mon, shiny and preset loop) + L2332-2503 (CreateRivalPartyInternal: base team of 5 at difficulty 6, weakest-slot swaps, evolution-stage check) + L2890-3199 (SampleNextSpeciesInternal and its wrapper: the species query, evolution collapsing, legend tri-state and the 255-try fallback) + L3335-3629 (SelectNextPreset: base score 1024 and the duplicate-item fix-ups) + L4022-4106 (ReorderPartyMons and CalulcateMonSortScore: the key-trainer sort and the pre-Elite-Four clamp) (identical @origin/expansion) + src/pokemon.c @vanilla L2304-2311, L2398-2404 (CreateBoxMon: all six IVs set to fixedIV) + src/rogue_controller.c @vanilla L239-248 (RogueRandomRange: 0 when the range is 1 or less) + src/rogue_baked.c @vanilla L904-975 (Rogue_ModifyTrainer: EX AI_FLAG_* assembly under #ifdef ROGUE_EXPANSION, Vanilla AI_SCRIPT_* under #else, and the curse and Auto Battler stripping) (identical @origin/expansion) + include/constants/rogue.h @vanilla L262-264 (the CALM / AVERAGE / TOUGH ratings) + L379-383 (the difficulty ladder constants) + L537-540 (CONFIG_RANGE_TRAINER_LVL) + L787-788 (GYM_FIRST_LEVEL_CAP 15, GYM_LEVEL_CAP_JUMP 10) + L438-439 (MON_FLAG_SINGLES_STRONG, MON_FLAG_DOUBLES_STRONG)"
     },
     {
       "id": "ai-no-items",

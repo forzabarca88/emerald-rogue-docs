@@ -665,6 +665,91 @@ test('ai factor rows carry edition-scoped haystacks and delta numbers stay out o
   assert.ok(rogue.searchQuery(syntheticEntries, 'zqxblor', 'vanilla').total >= 1, 'the synthetic label itself stays searchable');
 });
 
+test('ai stages and flow carry edition-scoped haystacks (ADR-0023)', () => {
+  // ARRANGE — real records whose distinctive words live ONLY in their
+  // `stages`/`flow` entries (fixture-asserted by the probes below), plus
+  // a synthetic record carrying ONLY restricted `stages`/`flow` entries
+  // and no `differences`/`factors`: its edition split must come from
+  // the restricted entry `versions` alone (hasEditionSplit).
+  const teams = data.ai.records.find((r) => r.id === 'ai-teams');
+  const forced = data.ai.records.find((r) => r.id === 'ai-forced-switch');
+  const zMoves = data.ai.records.find((r) => r.id === 'ai-z-moves');
+  assert.ok(teams && forced && zMoves, 'fixture: the ai-teams, ai-forced-switch and ai-z-moves records are expected');
+  const withoutStagesFlow = (r) => {
+    const { stages, flow, ...rest } = r;
+    return JSON.stringify(rest).toLowerCase();
+  };
+  assert.ok(!/ex preset boosts/.test(withoutStagesFlow(teams)), 'fixture: "ex preset boosts" lives only in an EX-only ai-teams stage');
+  assert.ok(!/base vanilla ai_script bits/.test(withoutStagesFlow(teams)), 'fixture: the Vanilla stage wording lives only in a Vanilla-only ai-teams stage');
+  assert.ok(!/slow revenge killer/.test(withoutStagesFlow(forced)), 'fixture: "slow revenge killer" lives only in an EX-only ai-forced-switch flow branch');
+  assert.ok(!/disguise and is a disguised mimikyu/.test(withoutStagesFlow(zMoves)), 'fixture: the Disguise refusal lives only in an ai-z-moves flow branch');
+
+  // ACT — the built entries (and a fresh build after pushing the
+  // synthetic stages/flow-only record)
+  const synthetic = {
+    id: 'ai-search-synthetic-stages-flow',
+    name: 'Why is this synthetic stages/flow record here?',
+    description: 'A synthetic record for the stages/flow edition-split guard.',
+    versions: ['vanilla', 'ex'],
+    stages: [
+      { label: 'Zqxstage', detail: 'Zqxdetail vanilla-only stage text.', versions: ['vanilla'] },
+      { label: 'Wibblestage', detail: 'Wibble detail ex-only stage text.', versions: ['ex'] },
+      { label: 'Zqxunscoped', detail: 'Zqxunscoped detail in both builds.' },
+    ],
+    flow: [
+      { condition: 'Zqxcondition', outcome: 'Zqxoutcome', note: 'Zqxflow note vanilla only.', versions: ['vanilla'] },
+      { condition: 'Wibblecondition', outcome: 'Wibbleoutcome', note: 'Wibblenote ex only.', versions: ['ex'] },
+      { condition: 'Zqxflowboth', outcome: 'Zqxflowboth outcome.' },
+    ],
+  };
+  let syntheticEntries;
+  try {
+    data.ai.records.push(synthetic);
+    syntheticEntries = rogue.buildSearchIndex();
+  } finally {
+    data.ai.records.pop();
+  }
+  const eSynth = new Map(syntheticEntries.map((e) => [e.id, e])).get('rec-ai-ai-search-synthetic-stages-flow');
+
+  // ASSERT — real `stages`/`flow` text is indexed, edition-scoped by
+  // each entry's `versions` (omitted `versions` = both builds)
+  const eTeams = byId.get('rec-ai-ai-teams');
+  const eForced = byId.get('rec-ai-ai-forced-switch');
+  const eZMoves = byId.get('rec-ai-ai-z-moves');
+  assert.ok(eTeams.editions && eTeams.editions.vanilla && eTeams.editions.ex, 'the ai-teams entry carries per-edition haystacks');
+  assert.ok(eTeams.editions.ex.text.includes('ex preset boosts') && eTeams.editions.ex.text.includes('times 32 in boosted battles'), 'the EX haystack carries the EX-only stage label and detail');
+  assert.ok(!eTeams.editions.vanilla.text.includes('ex preset boosts'), 'the Vanilla haystack carries no EX-only stage');
+  assert.ok(eTeams.editions.vanilla.text.includes('base vanilla ai_script bits'), 'the Vanilla haystack carries the Vanilla-only stage detail');
+  assert.ok(!eTeams.editions.ex.text.includes('base vanilla ai_script bits'), 'the EX haystack carries no Vanilla-only stage');
+  assert.ok(eTeams.editions.vanilla.text.includes('one level for the whole party') && eTeams.editions.ex.text.includes('one level for the whole party'), 'an unscoped stage is indexed under both builds');
+  assert.ok(eTeams.text.includes('ex preset boosts') && eTeams.text.includes('base vanilla ai_script bits'), 'the union haystack keeps both builds\' stages (issue #50 coverage)');
+  assert.ok(eForced.editions.ex.text.includes('slow revenge killer') && !eForced.editions.vanilla.text.includes('slow revenge killer'), 'an EX-only flow outcome is EX-only in the haystacks');
+  assert.ok(eForced.text.includes('slow revenge killer'), 'the union haystack keeps the EX-only flow branch');
+  assert.ok(eZMoves.text.includes('disguise and is a disguised mimikyu'), 'an unscoped flow condition is indexed on the EX-only record');
+
+  // ASSERT — the synthetic stages/flow-only record splits the same way
+  // (no `differences`/`factors` to trigger the split)
+  assert.ok(eSynth, 'the synthetic stages/flow record is indexed');
+  assert.ok(eSynth.editions && eSynth.editions.vanilla && eSynth.editions.ex, 'restricted stages/flow entries alone trigger per-edition haystacks');
+  for (const [ed, own, other] of [
+    ['vanilla', ['zqxstage', 'zqxdetail vanilla-only stage text', 'zqxcondition', 'zqxoutcome', 'zqxflow note vanilla only', 'zqxunscoped', 'zqxflowboth outcome'], ['wibblestage', 'wibblecondition', 'wibbleoutcome', 'wibblenote']],
+    ['ex', ['wibblestage', 'wibble detail ex-only stage text', 'wibblecondition', 'wibbleoutcome', 'wibblenote ex only', 'zqxunscoped', 'zqxflowboth outcome'], ['zqxstage', 'zqxdetail vanilla-only stage text', 'zqxcondition', 'zqxoutcome', 'zqxflow note vanilla only']],
+  ]) {
+    for (const needle of own) assert.ok(eSynth.editions[ed].text.includes(needle), `the ${ed} haystack carries "${needle}"`);
+    for (const needle of other) assert.ok(!eSynth.editions[ed].text.includes(needle), `the ${ed} haystack carries no "${needle}"`);
+    for (const needle of own) assert.ok(eSynth.text.includes(needle), `the union haystack carries "${needle}"`);
+  }
+
+  // ASSERT — query behaviour: an active-edition match is unlabeled, an
+  // other-edition match still surfaces (union coverage) but is labeled
+  const zqxVanilla = rogue.searchQuery(syntheticEntries, 'zqxcondition', 'vanilla').results.find((r) => r.id === 'rec-ai-ai-search-synthetic-stages-flow');
+  assert.ok(zqxVanilla, '"zqxcondition" finds the synthetic record under Vanilla');
+  assert.equal(zqxVanilla.crossVersion, undefined, '"zqxcondition" under Vanilla is the active edition\'s own branch → no label');
+  const zqxEx = rogue.searchQuery(syntheticEntries, 'zqxcondition', 'ex').results.find((r) => r.id === 'rec-ai-ai-search-synthetic-stages-flow');
+  assert.ok(zqxEx, '"zqxcondition" still finds the synthetic record under EX (union coverage)');
+  assert.equal(zqxEx.crossVersion, 'vanilla', '…and the match is labeled as a Vanilla cross-version match');
+});
+
 test('the FAIRY-swap routes index BOTH the EX and the Vanilla wild types', () => {
   // ARRANGE — derive the swapped set from the data; parse the Vanilla note
   // the same way routes.js does ("Wild types: a, b, c" — three types or none)
@@ -1199,8 +1284,9 @@ test('known words never gain fuzzy matches (the unknown-word guard, issue #46)',
     // pre-items this was the screenshot literal (5 EX = 4 on the pages
     // without the lazy dex chunk + 1 pokedex record); post-items the 93
     // EX-only mega-stone/mega-ring records (effect names Mega Evolution)
-    // join it: 98 EX = 97 non-dex + 1 pokedex
-    ['mega evolution', 98],
+    // join it: 99 EX = 98 non-dex + 1 pokedex (the non-dex set includes
+    // the ADR-0023 ai-mega-ultra-burst record)
+    ['mega evolution', 99],
     // issue #153: the versions quest-availability record now names the quest
     // ("…e.g. Iron Kaizo and The Final Run…"), one more body match than the
     // old 2 — the tier-0 title match (the quest) still ranks first
@@ -1284,7 +1370,7 @@ test('searchQuery reports the pre-cap total alongside the capped results', () =>
     entries.filter((e) => e.versions.includes(version) && fold(e.text).includes(fold(query))).length;
   assert.ok(totalMatches('masteries', 'ex') > maxResults, 'fixture: "masteries" must overflow the cap under EX');
   // 'the final run' (3 EX entries) stays within the cap — post-items the
-  // former narrow fixture ('mega evolution') overflowed to 98 EX entries
+  // former narrow fixture ('mega evolution') overflowed to 99 EX entries
   assert.ok(totalMatches('the final run', 'ex') <= maxResults, 'fixture: "the final run" must stay within the cap');
 
   // ACT + ASSERT — the broad query: the list stays capped, and total is the

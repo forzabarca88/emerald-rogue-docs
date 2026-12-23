@@ -647,6 +647,14 @@ test('360px: the bar with the sort + type selects carries no horizontal overflow
   try {
     // ARRANGE — the longest labels selected (the widest stress)
     const longestType = EX_TYPE_OPTIONS.reduce((a, b) => (b.length > a.length ? b : a));
+    // ADR-0024: at ≤820px the type select lives in the collapsed
+    // #dex-filters panel — open the disclosure first, as a player would.
+    await page.click('.dex-filters__toggle');
+    await page.waitForFunction(
+      () => document.querySelector('.dex-filters__toggle')?.getAttribute('aria-expanded') === 'true',
+      null,
+      { timeout: SETTLE_TIMEOUT_MS }
+    );
     await page.selectOption('#dex-type', longestType);
     await page.waitForFunction(
       (line) => (document.getElementById('dex-count')?.textContent || '').trim() === line,
