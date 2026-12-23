@@ -12,13 +12,16 @@
  *   5. Unique mons (the lab)
  *   6. Legacy Campaigns: the hidden-phrase unlock record plus all seven
  *      campaign-mode records
- *   7. Battle AI (issue #221): the single plain prose block (the
+ *   7. Battle AI (issue #221, ADR-0023): the single plain prose block (the
  *      sixty-second version: with its source citation), then the
- *      question-named record cards; the two records that carry a
- *      `steps` array (the move pipeline and the switching decision)
- *      render a compact numbered step strip inside the card, and the
- *      six that carry a `factors` array render a compact Factor /
- *      Score change / Notes table (both ADR-0010 data-derived visuals)
+ *      question-named record cards as a full-width stacked list (not the
+ *      shared card grid, so the scored evidence never has to squeeze
+ *      into a narrow card); the records that carry a `steps` array
+ *      render a compact numbered step strip inside the card, the ones
+ *      that carry a `stages` array a numbered pipeline, the ones that
+ *      carry a `factors` array stacked delta-badge rows, and the ones
+ *      that carry a `flow` array condition-to-outcome branches
+ *      (ADR-0010 data-derived visuals, in that order)
  *
  * Every card carries its version badge, a per-version "differs in" note
  * where the record has `differences`, and its source citation. An
@@ -56,8 +59,8 @@
     /** Plain record card: name, badge, description, diff note, source.
      *  `stem` is the data file's id: the card's deep-link id prefix
      *  (issue #45). `inner`, when given, is extra card markup emitted
-     *  after the description (the Battle AI records' step strips and
-     *  factor tables, issue #221). */
+     *  after the description (the Battle AI records' step strips,
+     *  stage pipelines, factor rows and flow branches, issue #221). */
     function card(record, stem, inner) {
       var html = '<article class="card mech-card" id="' + ROGUE.esc(ROGUE.recId(stem, record.id)) + '">';
       html +=
@@ -84,33 +87,145 @@
         : '';
     }
 
-    /** The Battle AI record's factor table (issue #221): the scored
-     *  evidence rendered from the record's own `factors` array as one
-     *  contract `.table` (Factor / Score change / Notes: the ADR-0010
-     *  data-derived visual for "what moved the AI's score"). Rows whose
+    /** Version-scoped Battle AI entries (ADR-0004 / ADR-0023): an entry
+     *  whose `versions` exclude the active build is dropped; an entry
+     *  with no array `versions` belongs to both builds. Shared by
+     *  `factors`, `stages` and `flow`. Non-object entries drop out. */
+    function versionVisible(entry) {
+      return (
+        !!entry &&
+        typeof entry === 'object' &&
+        (!Array.isArray(entry.versions) || entry.versions.indexOf(ROGUE.version) !== -1)
+      );
+    }
+
+    function visibleEntries(entries) {
+      return (Array.isArray(entries) ? entries : []).filter(versionVisible);
+    }
+
+    /** The delta badge's byte-exact text (ADR-0023): `+N` for a positive
+     *  integer `delta`, `−N` (U+2212 minus sign, never an em-dash) for a
+     *  negative one, `0` for an explicit zero, and the fixed text
+     *  `No fixed delta` when the row carries no (finite numeric) `delta`.
+     *  The sign is carried by the text alone; the badge class is
+     *  decoration only. */
+    function aiDeltaText(f) {
+      if (typeof f.delta !== 'number' || !isFinite(f.delta)) return 'No fixed delta';
+      return f.delta < 0 ? '−' + Math.abs(f.delta) : f.delta > 0 ? '+' + f.delta : '0';
+    }
+
+    function aiDeltaClass(f) {
+      if (typeof f.delta !== 'number' || !isFinite(f.delta)) return 'ai-factor__delta--no-delta';
+      return f.delta < 0 ? 'ai-factor__delta--negative' : f.delta > 0 ? 'ai-factor__delta--positive' : 'ai-factor__delta--zero';
+    }
+
+    /** The Battle AI record's factor rows (issue #221, ADR-0023): the
+     *  scored evidence rendered from the record's own `factors` array
+     *  as stacked `.ai-factor` rows, in data order, each carrying
+     *  exactly one `.ai-factor__delta` badge (signed text, always
+     *  present), the row `label`, and a wrapping `note`. Rows whose
      *  `versions` exclude the active build are dropped (the record-badge
      *  version-overlay idiom, but row-scoped: a row with no `versions`
-     *  belongs to both builds); a `delta` renders signed (+N, or −N
-     *  with the U+2212 minus sign, never an em-dash) and a row without
-     *  one renders an empty Score change cell, its `note` carrying the
-     *  wording. A record without `factors` renders no table. */
-    function aiFactors(record) {
-      var rows = (Array.isArray(record.factors) ? record.factors : []).filter(function (f) {
-        if (!f || typeof f !== 'object') return false;
-        return !Array.isArray(f.versions) || f.versions.indexOf(ROGUE.version) !== -1;
-      });
+     *  belongs to both builds). A row without a `note` renders no note
+     *  element and a row without a `delta` shows `No fixed delta`. A
+     *  record without visible `factors` renders nothing. */
+    function aiFactorRows(record) {
+      var rows = visibleEntries(record && record.factors);
       if (!rows.length) return '';
-      return ROGUE.table(
-        rows.map(function (f) {
-          var delta =
-            typeof f.delta !== 'number' ? '' : f.delta < 0 ? '−' + Math.abs(f.delta) : f.delta > 0 ? '+' + f.delta : '0';
-          return { label: f.label, delta: delta, note: f.note || '' };
-        }),
-        [
-          { key: 'label', label: 'Factor' },
-          { key: 'delta', label: 'Score change' },
-          { key: 'note', label: 'Notes' }
-        ]
+      return (
+        '<div class="ai-factors">' +
+        rows
+          .map(function (f) {
+            var note =
+              typeof f.note === 'string' && f.note.trim() ? '<p class="ai-factor__note">' + ROGUE.esc(f.note) + '</p>' : '';
+            return (
+              '<div class="ai-factor">' +
+              '<span class="ai-factor__delta ' +
+              aiDeltaClass(f) +
+              '">' +
+              aiDeltaText(f) +
+              '</span>' +
+              '<div class="ai-factor__body">' +
+              '<p class="ai-factor__label">' +
+              ROGUE.esc(f.label) +
+              '</p>' +
+              note +
+              '</div></div>'
+            );
+          })
+          .join('') +
+        '</div>'
+      );
+    }
+
+    /** The Battle AI record's stage pipeline (ADR-0023): the record's
+     *  own `stages` array rendered in array order as a numbered,
+     *  full-width `.ai-stages` pipeline (label, then wrapping detail).
+     *  Stages whose `versions` exclude the active build are dropped
+     *  (same rule as `aiFactorRows`); if filtering empties the array,
+     *  no pipeline renders. Dormant until content carries `stages`
+     *  (no current record does). */
+    function aiStages(record) {
+      var stages = visibleEntries(record && record.stages);
+      if (!stages.length) return '';
+      return (
+        '<ol class="ai-stages" aria-label="' +
+        ROGUE.esc((record.name || 'Stages') + ', stage by stage') +
+        '">' +
+        stages
+          .map(function (s, i) {
+            return (
+              '<li class="ai-stage">' +
+              '<span class="ai-stage__index">' +
+              (i + 1) +
+              '</span>' +
+              '<div class="ai-stage__body">' +
+              '<p class="ai-stage__label">' +
+              ROGUE.esc(s.label) +
+              '</p>' +
+              '<p class="ai-stage__detail">' +
+              ROGUE.esc(s.detail) +
+              '</p>' +
+              '</div></li>'
+            );
+          })
+          .join('') +
+        '</ol>'
+      );
+    }
+
+    /** The Battle AI record's decision flow (ADR-0023): the record's
+     *  own `flow` array rendered in array order as `.ai-flow` branches,
+     *  each a separate condition segment and outcome segment joined by
+     *  a decorative arrow, with the optional `note` underneath. Branches
+     *  whose `versions` exclude the active build are dropped (same rule
+     *  as `aiFactorRows`); if filtering empties the array, no flow
+     *  renders. Dormant until content carries `flow` (no current
+     *  record does). */
+    function aiFlow(record) {
+      var branches = visibleEntries(record && record.flow);
+      if (!branches.length) return '';
+      return (
+        '<div class="ai-flow">' +
+        branches
+          .map(function (b) {
+            var note =
+              typeof b.note === 'string' && b.note.trim() ? '<p class="ai-flow__note">' + ROGUE.esc(b.note) + '</p>' : '';
+            return (
+              '<div class="ai-flow__branch">' +
+              '<p class="ai-flow__condition">' +
+              ROGUE.esc(b.condition) +
+              '</p>' +
+              '<span class="ai-flow__arrow" aria-hidden="true">→</span>' +
+              '<p class="ai-flow__outcome">' +
+              ROGUE.esc(b.outcome) +
+              '</p>' +
+              note +
+              '</div>'
+            );
+          })
+          .join('') +
+        '</div>'
       );
     }
 
@@ -416,13 +531,18 @@
         html += ROGUE.section(entry[0], entry[1], (d.meta && d.meta.title) || entry[1], d.meta && d.meta.description, proseBlocks(d) + grid(recordsOf(d), entry[3]));
       });
 
-      /* Battle AI (issue #221): the prose blocks (each with its source
-         citation) + the question-named record cards; the records that
-         carry a `steps` array get a compact numbered step strip and the
-         ones carrying a `factors` array a Factor / Score change / Notes
-         table, both inside the card (ADR-0010 data-derived visuals, the
-         nettingHtml/stacksHtml precedent: a small local helper where the
-         generic prose + grid path cannot emit the structured field). */
+      /* Battle AI (issue #221, ADR-0023): the prose blocks (each with
+         its source citation) + the question-named record cards as a
+         full-width stacked list (not the shared `.grid.mech-grid`:
+         the factor rows and pipelines need the section's full width
+         to wrap instead of scrolling). Each card keeps the shared
+         `card()` composition exactly (rec-ai-* deep-link id, version
+         badge, diff note, source citation) with its structured
+         visuals inside, in canonical order: step strip, stage
+         pipeline, factor rows, then flow branches (ADR-0010
+         data-derived visuals, the nettingHtml/stacksHtml precedent:
+         small local helpers where the generic prose + grid path
+         cannot emit the structured fields). */
       var ai = files.ai;
       html +=
         ROGUE.section(
@@ -431,10 +551,10 @@
           (ai.meta && ai.meta.title) || 'Battle AI',
           ai.meta && ai.meta.description,
           proseBlocks(ai) +
-            '<div class="grid mech-grid">' +
+            '<div class="mech-ai__list">' +
             ROGUE.filter(recordsOf(ai))
               .map(function (r) {
-                return card(r, 'ai', aiSteps(r) + aiFactors(r));
+                return card(r, 'ai', aiSteps(r) + aiStages(r) + aiFactorRows(r) + aiFlow(r));
               })
               .join('') +
             '</div>'

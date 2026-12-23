@@ -355,6 +355,14 @@
       variant: 'all',
       type: 'all',
       sort: 'dexnum-asc',
+      /* ADR-0024 (≤820px filters disclosure): whether the #dex-filters
+       * panel is open. Defaults to false and survives full renders and
+       * updateBrowse() swaps (it lives on the page state, never reset
+       * by a filter pick — no auto-collapse); only the Filters toggle
+       * in bindToolbar() flips it. Above 820px the panel is
+       * display: contents and the toggle is hidden, so the flag is
+       * inert there. */
+      filtersOpen: false,
       page: 1,
       selection: null,
       /* The issue-#100 visualisation selection (PR 4b): the radar's compare
@@ -1331,6 +1339,33 @@
       );
     }
 
+    /* The active-filter summary (ADR-0024): one helper, used by both
+     * browseSection() (full render) and updateBrowse() (partial swap),
+     * so the two paths can never disagree. A filter is non-default
+     * when region/variant/type is not 'all' or sort is not the
+     * default 'dexnum-asc'; the search query is not part of it (the
+     * input is always visible). Returns '' when every filter is
+     * default — the summary element is hidden then — else the
+     * non-default selections joined as labelled parts. */
+    function activeFilterSummary() {
+      var parts = [];
+      if (state.region !== 'all') parts.push('Region: ' + state.region);
+      if (state.variant !== 'all') parts.push('Variant: ' + state.variant);
+      if (state.type !== 'all') parts.push('Type: ' + state.type);
+      if (state.sort !== 'dexnum-asc') {
+        var sortLabel = state.sort;
+        var sortParts = String(state.sort).split('-');
+        for (var i = 0; i < SORT_KEYS.length; i++) {
+          if (SORT_KEYS[i][0] === sortParts[0]) {
+            sortLabel = SORT_KEYS[i][1] + ' (' + (sortParts[1] || 'asc') + ')';
+            break;
+          }
+        }
+        parts.push('Sort: ' + sortLabel);
+      }
+      return parts.length ? parts.join(' \u00B7 ') : '';
+    }
+
     function browseSection() {
       var filterBtns =
         '<button type="button" class="chip dex-filter__btn" data-region="all" aria-pressed="' + (state.region === 'all') + '">All</button>' +
@@ -1436,12 +1471,16 @@
         '<div class="dex-browse">' +
         '<div class="dex-toolbar">' +
         '<div class="search dex-search"><input type="search" id="dex-search" placeholder="Search species" aria-label="Search species"></div>' +
+        '<button type="button" class="dex-filters__toggle" aria-expanded="' + state.filtersOpen + '" aria-pressed="' + state.filtersOpen + '" aria-controls="dex-filters">Filters</button>' +
+        '<p class="dex-active-filters"' + (activeFilterSummary() ? '' : ' hidden') + '>' + ROGUE.esc(activeFilterSummary()) + '</p>' +
+        '<div class="dex-filters" id="dex-filters">' +
         '<div class="dex-filter" role="group" aria-label="Filter species by region">' +
         filterBtns +
         '</div>' +
         variantSel +
         sortSel +
         typeSel +
+        '</div>' +
         '</div>' +
         '<p class="dex-count" id="dex-count" role="status"></p>' +
         '<nav class="dex-pager" id="dex-pager" aria-label="Dex pages"></nav>' +
@@ -2725,6 +2764,19 @@
       document.querySelectorAll('.dex-filter__btn').forEach(function (btn) {
         btn.setAttribute('aria-pressed', String(btn.getAttribute('data-region') === state.region));
       });
+
+      /* The active-filter summary follows the same state (ADR-0024):
+       * rendered from the single activeFilterSummary() helper here
+       * exactly as browseSection() renders it on a full render, and
+       * hidden when every filter is default. The Filters toggle's
+       * aria state is deliberately NOT touched here — a pick must
+       * leave the panel as the player left it. */
+      var summaryEl = document.querySelector('.dex-active-filters');
+      if (summaryEl) {
+        var summary = activeFilterSummary();
+        summaryEl.textContent = summary;
+        summaryEl.hidden = !summary;
+      }
     }
 
     /* Listeners on the parts updateBrowse() replaces: the pager buttons
@@ -2948,6 +3000,19 @@
      * keep the input alive by refreshing just the browse end state
      * (updateBrowse), never re-rendering main. */
     function bindToolbar() {
+      /* The Filters disclosure (ADR-0024, ≤820px): flips
+       * state.filtersOpen, mirrors it on aria-expanded/aria-pressed
+       * (the panel's visibility follows aria-expanded in CSS), then
+       * re-measures the sticky offsets for the new bar height. */
+      var filtersToggle = document.querySelector('.dex-filters__toggle');
+      if (filtersToggle) {
+        filtersToggle.addEventListener('click', function () {
+          state.filtersOpen = !state.filtersOpen;
+          filtersToggle.setAttribute('aria-expanded', String(state.filtersOpen));
+          filtersToggle.setAttribute('aria-pressed', String(state.filtersOpen));
+          setBrowseTop();
+        });
+      }
       var input = document.getElementById('dex-search');
       if (input) {
         input.value = state.query;

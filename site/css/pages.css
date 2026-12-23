@@ -2425,6 +2425,24 @@
   color: var(--color-emerald);
 }
 
+/* The ≤820px filters disclosure (ADR-0024, issue #228): the region
+   chips and the three selects live in #dex-filters, behind the
+   Filters button. Above 820px the wrapper is display: contents, so
+   the toolbar's children participate in the flex layout exactly as
+   before and the desktop toolbar is unchanged; the toggle and the
+   active-filter summary are hidden. At ≤820px (media block after
+   .dex-pager) the wrapper is hidden unless the toggle's
+   aria-expanded is "true", and the search, toggle, summary, count
+   and pager stay visible. Page-scoped only: no shared component. */
+.page--pokedex .dex-filters {
+  display: contents;
+}
+
+.page--pokedex .dex-filters__toggle,
+.page--pokedex .dex-active-filters {
+  display: none;
+}
+
 /* The browse-bar native selects: the dex-variant select (issue #92 —
    the in-game Pokédex-variant menu; a native <select> is the only
    360px-safe form for up to 37 options, chips would overflow) + the
@@ -2707,6 +2725,92 @@
   font-family: var(--font-mono);
   font-size: var(--text-sm);
   color: var(--color-muted);
+}
+
+/* ≤820px: the collapsed browse bar (ADR-0024). The disclosure panel
+   is hidden unless its toggle is expanded; the search, Filters
+   button, active-filter summary, count and pager stay visible. The
+   bar's padding/margins and the search input compact so the
+   collapsed header + .dex-browse + overview .section-nav stack
+   fits the ≤350px budget at 390×844 (the pager keeps its 44px
+   floor — the compaction buys room in the gaps, not in the
+   tap targets). setBrowseTop() re-measures on toggle, so the
+   expanded height is tracked the same way as a wrap. */
+@media (max-width: 820px) {
+  .page--pokedex .dex-browse {
+    padding: 6px 0 4px;
+  }
+
+  .page--pokedex .dex-toolbar {
+    gap: 8px;
+    margin-bottom: 6px;
+  }
+
+  .page--pokedex .dex-search input[type="search"] {
+    padding: 8px 12px;
+  }
+
+  .page--pokedex .dex-filters__toggle {
+    display: inline-flex;
+    align-items: center;
+    min-height: 44px;
+    padding: 8px 12px;
+    font-size: var(--text-sm);
+  }
+
+  .page--pokedex .dex-filters__toggle[aria-pressed="true"] {
+    border-color: var(--color-emerald);
+    color: var(--color-emerald);
+  }
+
+  .page--pokedex .dex-active-filters {
+    display: block;
+    flex: 1 1 100%;
+    margin: 0;
+    font-family: var(--font-mono);
+    font-size: var(--text-xs);
+    line-height: 1.4;
+    color: var(--color-muted);
+  }
+
+  .page--pokedex .dex-filters {
+    display: none;
+    flex: 1 1 100%;
+  }
+
+  .page--pokedex .dex-filters__toggle[aria-expanded="true"] ~ .dex-filters {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    gap: 8px;
+  }
+
+  .page--pokedex .dex-count {
+    margin: 0 0 6px;
+    line-height: 1.4;
+  }
+
+  .page--pokedex .dex-pager {
+    margin-top: 4px;
+  }
+
+  .page--pokedex .dex-pager__btn {
+    min-height: 44px;
+  }
+}
+
+/* ≤560px: the overview's first tile must clear the fold at 360×640
+   (ADR-0024). The 44px header floors grow the sticky stack, so the
+   browse section's top rhythm compacts — padding and head margin
+   only, nothing hidden: the first tile lands ~24px higher. */
+@media (max-width: 560px) {
+  .page--pokedex #dex-browse {
+    padding-top: var(--space-4);
+  }
+
+  .page--pokedex #dex-browse .section__head {
+    margin-bottom: var(--space-2);
+  }
 }
 
 /* --- the species detail view ------------------------------------------------------ */
@@ -3746,6 +3850,226 @@
   }
 }
 
+/* Battle AI (#mech-ai, issue #221 / ADR-0023): a full-width stacked
+   list of record cards, not the shared `.grid.mech-grid`. The
+   scored evidence, stage pipelines and flow branches need the
+   section's full content width so their notes wrap instead of
+   scrolling inside a narrow card; every track below is sized with
+   minmax(0, 1fr) so a long word or note wraps at 360px and 390px
+   rather than forcing an internal horizontal scroller (the
+   test/ui/ai-layout.test.mjs contract). Shared `.grid`, `.card`
+   and `.table` are untouched: ROGUE.table is no longer used for AI
+   factors, and the Pokedex move tables keep their scroll contract. */
+.page--mechanics #mech-ai .mech-ai__list {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  gap: var(--space-4);
+  margin-top: var(--space-4);
+}
+
+.page--mechanics #mech-ai .mech-ai__list > .card {
+  min-width: 0;
+  width: 100%;
+}
+
+.page--mechanics #mech-ai .card__title {
+  min-width: 0;
+  overflow-wrap: anywhere;
+}
+
+/* the shared step strip, spaced inside a full-width AI card */
+.page--mechanics #mech-ai .step-strip {
+  margin-top: var(--space-3);
+}
+
+.page--mechanics #mech-ai .step-strip__step {
+  min-width: 0;
+}
+
+/* factor rows: one signed delta badge (text carries the sign; the
+   modifier classes only tint), then the label and a wrapping note */
+.page--mechanics #mech-ai .ai-factors {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  gap: var(--space-2);
+  margin-top: var(--space-3);
+}
+
+.page--mechanics #mech-ai .ai-factor {
+  display: grid;
+  grid-template-columns: auto minmax(0, 1fr);
+  gap: var(--space-3);
+  align-items: start;
+  min-width: 0;
+  background: var(--color-bg);
+  border: 1px solid var(--color-line);
+  border-radius: var(--radius-sm);
+  padding: var(--space-3);
+}
+
+.page--mechanics #mech-ai .ai-factor__delta {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  flex: none;
+  padding: 3px 9px;
+  border: 1px solid var(--color-line);
+  border-radius: var(--radius-sm);
+  background: var(--color-raised);
+  color: var(--color-ink);
+  font-family: var(--font-mono);
+  font-size: var(--text-xs);
+  font-weight: 700;
+  letter-spacing: 0.05em;
+  white-space: nowrap;
+  text-align: center;
+}
+
+.page--mechanics #mech-ai .ai-factor__delta--positive {
+  background: var(--color-emerald);
+  color: var(--color-bg);
+}
+
+.page--mechanics #mech-ai .ai-factor__delta--negative {
+  border-color: var(--color-muted);
+}
+
+.page--mechanics #mech-ai .ai-factor__delta--zero {
+  border-color: var(--color-muted);
+}
+
+.page--mechanics #mech-ai .ai-factor__delta--no-delta {
+  border-style: dashed;
+  color: var(--color-muted);
+}
+
+.page--mechanics #mech-ai .ai-factor__body {
+  min-width: 0;
+}
+
+.page--mechanics #mech-ai .ai-factor__label {
+  margin: 0;
+  font-size: var(--text-sm);
+  font-weight: 600;
+  line-height: 1.45;
+  overflow-wrap: anywhere;
+}
+
+.page--mechanics #mech-ai .ai-factor__note {
+  margin: 2px 0 0;
+  color: var(--color-muted);
+  font-size: var(--text-sm);
+  line-height: 1.6;
+  overflow-wrap: anywhere;
+}
+
+/* stage pipeline: a numbered, full-width stack, label then detail */
+.page--mechanics #mech-ai .ai-stages {
+  list-style: none;
+  margin: var(--space-3) 0 0;
+  padding: 0;
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  gap: var(--space-2);
+}
+
+.page--mechanics #mech-ai .ai-stage {
+  display: grid;
+  grid-template-columns: auto minmax(0, 1fr);
+  gap: var(--space-3);
+  align-items: start;
+  min-width: 0;
+  background: var(--color-bg);
+  border: 1px solid var(--color-line);
+  border-radius: var(--radius-sm);
+  padding: var(--space-3);
+}
+
+.page--mechanics #mech-ai .ai-stage__index {
+  flex: none;
+  width: 1.5em;
+  height: 1.5em;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  border: 1px solid var(--color-line);
+  border-radius: var(--radius-sm);
+  background: var(--color-raised);
+  font-family: var(--font-mono);
+  font-size: var(--text-xs);
+  color: var(--color-emerald);
+}
+
+.page--mechanics #mech-ai .ai-stage__body {
+  min-width: 0;
+}
+
+.page--mechanics #mech-ai .ai-stage__label {
+  margin: 0;
+  font-size: var(--text-sm);
+  font-weight: 600;
+  line-height: 1.45;
+  overflow-wrap: anywhere;
+}
+
+.page--mechanics #mech-ai .ai-stage__detail {
+  margin: 2px 0 0;
+  color: var(--color-muted);
+  font-size: var(--text-sm);
+  line-height: 1.6;
+  overflow-wrap: anywhere;
+}
+
+/* decision flow: condition, then outcome (separate segments; the
+   arrow is decorative), then the optional note underneath */
+.page--mechanics #mech-ai .ai-flow {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  gap: var(--space-2);
+  margin-top: var(--space-3);
+}
+
+.page--mechanics #mech-ai .ai-flow__branch {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  gap: var(--space-1);
+  min-width: 0;
+  background: var(--color-bg);
+  border: 1px solid var(--color-line);
+  border-radius: var(--radius-sm);
+  padding: var(--space-3);
+}
+
+.page--mechanics #mech-ai .ai-flow__condition {
+  margin: 0;
+  color: var(--color-muted);
+  font-size: var(--text-sm);
+  line-height: 1.45;
+  overflow-wrap: anywhere;
+}
+
+.page--mechanics #mech-ai .ai-flow__arrow {
+  color: var(--color-muted);
+  font-family: var(--font-mono);
+  line-height: 1;
+}
+
+.page--mechanics #mech-ai .ai-flow__outcome {
+  margin: 0;
+  font-size: var(--text-sm);
+  font-weight: 600;
+  line-height: 1.45;
+  overflow-wrap: anywhere;
+}
+
+.page--mechanics #mech-ai .ai-flow__note {
+  margin: 2px 0 0;
+  color: var(--color-muted);
+  font-size: var(--text-sm);
+  line-height: 1.6;
+  overflow-wrap: anywhere;
+}
+
 /* --- items ---------------------------------------------------------------------------
    Issue #172: the item reference. REWORK (plan v3 — the PO's "flat 146k-px
    scroll" complaint): the paged STICKY BROWSE BAR in the pokedex
@@ -3848,6 +4172,14 @@
 .page--items .items-pager__count {
   white-space: nowrap;
   color: var(--color-muted);
+}
+
+/* ≤820px: the 44px tap-target floor for the items pager (ADR-0024,
+   shared chrome with .dex-pager__btn). */
+@media (max-width: 820px) {
+  .page--items .items-pager__btn {
+    min-height: 44px;
+  }
 }
 
 /* the live result line — inside the bar (the full filtered-stream

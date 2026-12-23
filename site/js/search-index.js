@@ -717,24 +717,41 @@
 
   var RECORD_EXTRACTORS = {
     adventure: descriptionParts,
-    // the AI record cards render their `steps` list as card content and
-    // their `factors` rows as a scored-evidence table (label + note;
-    // pages/mechanics.js, issue #221): the guard scans the same fields
-    // (test/prose-style.test.mjs RECORD_TEXT_PATHS). Factor rows are
-    // edition-scoped (a row's `versions` absent = always visible, the
-    // same convention as the record-level versions); the delta numbers
-    // stay OUT of the haystack (ADR-0008: structured numbers are data,
-    // the rendered table carries them).
+    // the AI record cards render their `steps` list as card content,
+    // their `stages` pipeline as a numbered stage list (label + detail),
+    // their `factors` rows as stacked scored evidence (label + note)
+    // and their `flow` branches as condition / outcome / note
+    // (pages/mechanics.js, ADR-0023): the guard scans the same fields
+    // (test/prose-style.test.mjs RECORD_TEXT_PATHS). Stages, factor rows
+    // and flow branches are edition-scoped (an entry's `versions`
+    // absent = always visible, the same convention as the record-level
+    // versions); the structured delta numbers stay OUT of the haystack
+    // (ADR-0008: structured numbers are data, the rendered badge
+    // carries them, and `stages`/`flow` carry no delta).
     ai: function (r, edition) {
       var parts = descriptionParts(r, edition);
       var steps = arr(r.steps);
       for (var i = 0; i < steps.length; i++) parts = parts.concat(toParts(steps[i]));
+      var stages = arr(r.stages);
+      for (var s = 0; s < stages.length; s++) {
+        var stage = stages[s];
+        if (!stage || typeof stage !== 'object') continue;
+        if (edition && Array.isArray(stage.versions) && stage.versions.indexOf(edition) === -1) continue;
+        parts = parts.concat(toParts(stage.label), toParts(stage.detail));
+      }
       var factors = arr(r.factors);
       for (var j = 0; j < factors.length; j++) {
         var f = factors[j];
         if (!f || typeof f !== 'object') continue;
         if (edition && Array.isArray(f.versions) && f.versions.indexOf(edition) === -1) continue;
         parts = parts.concat(toParts(f.label), toParts(f.note));
+      }
+      var flow = arr(r.flow);
+      for (var b = 0; b < flow.length; b++) {
+        var branch = flow[b];
+        if (!branch || typeof branch !== 'object') continue;
+        if (edition && Array.isArray(branch.versions) && branch.versions.indexOf(edition) === -1) continue;
+        parts = parts.concat(toParts(branch.condition), toParts(branch.outcome), toParts(branch.note));
       }
       return parts;
     },
@@ -1042,20 +1059,27 @@
    * the data shapes carrying per-edition values: a `differences` side
    * that is an OBJECT (overriding fields) or a STRING (that build's own
    * variant note), the pokedex `vanilla` overlay, settings
-   * `optionsByVersion`, or an `ai` record with a `factors` row whose
-   * `versions` is restricted (not both builds: a missing or non-array
-   * `versions` belongs to both, the same convention the `ai` extractor
-   * and the mechanics renderer use). Without that last shape, the
-   * edition-scoped factor label/note indexing in the `ai` extractor
-   * would never be exercised: all six factor records carry no
-   * `differences`.
+   * `optionsByVersion`, or an `ai` record with a `factors` row, a
+   * `stages` entry or a `flow` branch whose `versions` is restricted
+   * (not both builds: a missing or non-array `versions` belongs to
+   * both, the same convention the `ai` extractor and the mechanics
+   * renderer use). Without that last shape, the edition-scoped
+   * factor/stage/flow indexing in the `ai` extractor would never be
+   * exercised: the factor records carry no `differences`, and a
+   * stages/flow-only record would likewise have no other split
+   * trigger (ADR-0023).
    */
   function hasEditionSplit(fileId, record) {
-    if (fileId === 'ai' && Array.isArray(record.factors)) {
-      for (var k = 0; k < record.factors.length; k++) {
-        var f = record.factors[k];
-        if (!f || typeof f !== 'object') continue;
-        if (Array.isArray(f.versions) && !(f.versions.indexOf('vanilla') !== -1 && f.versions.indexOf('ex') !== -1)) return true;
+    if (fileId === 'ai') {
+      var aiEntryArrays = ['factors', 'stages', 'flow'];
+      for (var a = 0; a < aiEntryArrays.length; a++) {
+        var aiEntries = record[aiEntryArrays[a]];
+        if (!Array.isArray(aiEntries)) continue;
+        for (var k = 0; k < aiEntries.length; k++) {
+          var entry = aiEntries[k];
+          if (!entry || typeof entry !== 'object') continue;
+          if (Array.isArray(entry.versions) && !(entry.versions.indexOf('vanilla') !== -1 && entry.versions.indexOf('ex') !== -1)) return true;
+        }
       }
     }
     if (fileId === 'pokedex' && record.vanilla && typeof record.vanilla === 'object') return true;

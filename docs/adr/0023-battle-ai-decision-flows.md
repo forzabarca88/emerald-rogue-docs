@@ -9,12 +9,9 @@
 > branches), carry the switching, gimmick and team-generation stories that
 > issue #221 still leaves undocumented. The record set grows from 11 to 15
 > with a named EX-only set, while exactly one worked example and exactly one
-> short prose block are retained. This draft locks the decisions; its
-> "Where it lives today" and Caveats sections are marked DRAFT/TBD and will
-> be finalised after implementation.
+> short prose block are retained.
 
-- **Status:** Draft (decisions binding; "Where it lives today" and Caveats to
-  be finalised in the docs-maintenance step after implementation, PLAN step 15)
+- **Status:** Accepted
 - **Supersedes (in part):** ADR-0021 (the presentation: the
   `.grid.mech-grid` card layout and the `.table` factor rendering, and the
   record-visual shape that went with them; ADR-0021's question-first
@@ -24,7 +21,7 @@
   ADR-0021; its placement decisions, the `#mech-ai` section on the
   mechanics page, the `data/ai.json` bundle, the 7-chip structure and the
   Vanilla/EX overlay idiom, remain Accepted)
-- **Date range:** 2026-12-22 (draft)
+- **Date range:** 2026-12-22
 - **Category:** data-model / ux
 - **Sources:**
   - GitHub issue #227, "Ugly scroll bars in page": the Mechanics `#mech-ai`
@@ -414,96 +411,112 @@ no more.
 - **Trade-offs:** ADR-0021's "Where it lives today" is partly stale
   as a result (11 records, `.table` factor rendering, 6 factor
   tables, `aiFactors()`): that is the standard supersession caveat,
-  and ADR-0021 is left unedited. This draft's own "Where it lives
-  today" is likewise stale until the finalisation step.
+  and ADR-0021 is left unedited. This record's "Where it lives
+  today" below describes the implemented tree.
 
 ## Where it lives today
 
-> **DRAFT/TBD.** As drafted on 2026-12-22, nothing in this decision
-> has been implemented. The current truth is still ADR-0021's: 11
-> records, `aiSteps()` + `aiFactors()` (`ROGUE.table`) inside
-> `<div class="grid mech-grid">`, and no `stages` or `flow` fields.
-> The list below records the intended locations for the
-> implementation steps (PLAN steps 6 to 14); each line must be
-> verified against the tree and finalised in the docs-maintenance
-> step (PLAN step 15) before this record leaves Draft status.
+As implemented: 15 records in the Decision's order, full-width
+stacked factor rows, `stages` on `ai-teams` only, `flow` on the
+five branching-decision records, and the three EX-only gimmick
+records rendering only under EX. `npm run verify:citations`
+passes over the shipped data (2853 source fields checked).
 
-- `data/ai.json` (planned): the one `sixty-second-version` prose
-  block (at most 120 words) and the 15 records in the Decision's
-  order, including the three EX-only gimmick records, the
-  `stages` pipeline on `ai-teams`, and `flow` on the five
-  branching-decision records, every record carrying a `source` in
-  the house citation idiom.
-- `site/js/pages/mechanics.js` (planned): the 7th section
-  (`#mech-ai` after Legacy Campaigns) rendered as a full-width
-  stacked list, with `aiFactorRows()` (signed text delta badge,
-  wrapping note), `aiStages()` and `aiFlow()` beside the retained
-  `aiSteps()`, slotted into the card via
+- `data/ai.json`: the one `sixty-second-version` prose block (at
+  most 120 words) and the 15 records in the Decision's order:
+  `ai-how-moves-are-chosen`, `ai-worked-example`, `ai-status-moves`,
+  `ai-hazards-field`, `ai-rival-low-hp`, `ai-your-mon-low-hp`,
+  `ai-random-ties`, `ai-switching`, `ai-forced-switch`,
+  `ai-switch-target`, `ai-terastallize-dynamax`, `ai-z-moves`,
+  `ai-mega-ultra-burst`, `ai-teams`, `ai-no-items`. Six records
+  carry 37 `factors` rows in total and two carry 5-step `steps`
+  strips each; `stages` appears only on `ai-teams` (11 stages) and
+  `flow` only on the five branching-decision records (7, 10, 9, 10
+  and 8 branches respectively). The three EX-only records
+  (`ai-terastallize-dynamax`, `ai-z-moves`, `ai-mega-ultra-burst`)
+  carry `versions: ["ex"]` and omit `differences`; every other
+  record carries `versions: ["vanilla", "ex"]`. Every record
+  carries a `source` in the house citation idiom.
+- `site/js/pages/mechanics.js`: the 7th section (`#mech-ai` after
+  Legacy Campaigns) rendered as a full-width `.mech-ai__list`, with
+  `aiFactorRows()` (signed text delta badge, wrapping note),
+  `aiStages()` and `aiFlow()` beside the retained `aiSteps()`,
+  slotted into the card via
   `card(r, 'ai', aiSteps(r) + aiStages(r) + aiFactorRows(r) + aiFlow(r))`.
-- `site/css/pages.css` (planned): page-scoped `#mech-ai` stacked
-  record, factor-row, pipeline and flow styles under
-  `.page--mechanics #mech-ai` only. `site/css/components.css`
-  (`.table`, `.grid`, `.card`) is intentionally untouched.
-- `site/css/DESIGN.md` §6 (planned): entries for the factor-row,
-  `stages` pipeline and `flow` visuals added with the renderer.
-- `site/js/search-index.js` (planned): the `ai` extractor folding
-  edition-scoped `stages` and `flow` text into the haystack, delta
-  numbers still excluded.
-- `test/ai-content.test.mjs` (planned rewrite): the red-first
-  15-record contract, the EX-only named set, the `stages`/`flow`
-  shapes and allocation, and the retained factor, step, worked
-  example and prose rules.
-- `test/ui/ai-layout.test.mjs` (planned, new): no descendant of
-  `#mech-ai` with `scrollWidth > clientWidth + 1` and no document
-  horizontal scroll at 360/1056/1280px in both builds.
-- `test/ui/smoke.test.mjs` and `test/ui/responsive.test.mjs`
-  (planned updates): factor-row and delta-badge pins replacing the
-  `.table` pins, and `mechanics` added to the toggle-sensitive set.
-- `docs/adr/README.md` and `project-structure.md` (planned): the
-  ADR index row for ADR-0023 and one-liners for all touched and new
-  files.
+  The `.grid.mech-grid` wrapper and `ROGUE.table` factor rendering
+  are gone.
+- `site/css/pages.css`: page-scoped `#mech-ai` stacked record,
+  factor-row (`.ai-factors` / `.ai-factor` / `.ai-factor__delta`),
+  pipeline (`.ai-stages` / `.ai-stage`) and flow (`.ai-flow` /
+  `.ai-flow__branch`) styles under `.page--mechanics #mech-ai`
+  only. `site/css/components.css` (`.table`, `.grid`, `.card`) is
+  intentionally untouched.
+- `site/css/DESIGN.md` §6: entries for `.mech-ai__list`, the
+  `.ai-factors` / `.ai-factor` / `.ai-factor__delta` rows, the
+  `.ai-stages` / `.ai-stage` pipeline and the `.ai-flow` /
+  `.ai-flow__branch` visuals.
+- `site/js/search-index.js`: the `ai` extractor folding
+  edition-scoped `stages` (`label` + `detail`) and `flow`
+  (`condition` / `outcome` / `note`) text into the record haystack,
+  keyed by each entry's `versions`; the structured `delta` numbers
+  stay out of the haystack.
+- `test/ai-content.test.mjs`: the 15-record contract in page
+  order, the named EX-only set, the `stages`/`flow` shapes and
+  allocation, and the retained factor, step, worked example and
+  prose rules.
+- `test/ui/ai-layout.test.mjs`: no descendant of `#mech-ai` with
+  `scrollWidth > clientWidth + 1` and no document horizontal scroll
+  at 360, 390, 1056 and 1280px in both builds, plus the 390x844
+  first factor-row / stage / flow-branch visibility check.
+- `test/ui/smoke.test.mjs` and `test/ui/responsive.test.mjs`:
+  factor-row (`.ai-factor`) and delta-badge (`.ai-factor__delta`)
+  pins replacing the `.table` pins, derived from `data/ai.json` in
+  both builds, and `mechanics` in the toggle-sensitive set.
+- `docs/adr/README.md` and `project-structure.md`: the ADR index
+  row for ADR-0023 and one-liners for all touched and new files.
 
 ## Caveats
 
-> **DRAFT/TBD.** This section carries forward the ADR-0021 caveats
-> that stay true by design, and must be finalised after the research
-> ledgers and content batches land. No content claim below is
-> verified yet beyond what `SCOUT.md` located at the pinned
-> baselines.
+The ADR-0021 caveats that stay true by design, as they read
+against the implemented data.
 
 - **Factor deltas are isolated rule values, not net scores**
   (carried forward from ADR-0021). A stacked factor row shows what
   each rule does in isolation (for example, "+5 for a first-strike
   KO"); the rendered score is the opening 100 plus every pass that
   fired, including passes the card does not itemise. The worked
-  example is the one record that totals the arithmetic out loud,
-  and it does so for its four stated moves only.
+  example is framed the same way: its description states that the
+  numbers show what the stated rules alone do to the opening 100,
+  not the final score after every pass runs, and each row says
+  "on the KO bonus alone" / "from the setup bonus alone" (105 in
+  EX, 104 in Vanilla for Earthquake and Rock Slide; Swords Dance
+  `+2`; Toxic keeping its opening 100 from the rules shown), so
+  the arithmetic is presented as isolated rule values, not as
+  totals.
 - **Vanilla versus EX differences are handled by `versions`
   scoping, at record, row, stage and branch level.** An omitted
   `versions` means both builds; a present `versions` means only the
   listed builds. A reader on the other build sees a different entry
   set by design, and the record `description` and string-sided
-  `differences` carry the headline divergence. Neither build's
-  numbers should be read as the other's, and several absence claims
-  are Vanilla-specific: moves and effects that do not exist in
+  `differences` carry the headline divergence. The three EX-only
+  records carry `versions: ["ex"]` at record level and omit
+  `differences` entirely; every other record carries
+  `versions: ["vanilla", "ex"]`. Neither build's numbers should
+  be read as the other's, and several absence claims are
+  Vanilla-specific: moves and effects that do not exist in
   Vanilla cannot have Vanilla rows, and `stages`/`flow` entries
   scoped `versions: ["ex"]` are the rule for those, not the
   exception.
 - **Content claims come only from research ledgers verified
   against `references/pokeemerald-rogue` at the pinned baselines.**
-  The four new records and the switching, switch-target and teams
-  rewrites must cite ledger-verified locations, in particular the
-  forced-switch KO threshold (1 after a faint versus 2 when
-  voluntary, EX), the gimmick score tables, and the team-generation
-  numbers (level formulas, IVs, party count, species query,
-  presets, reorder, flag assembly). Anything a ledger does not pin
-  is written qualitatively or omitted, and a ledger gap blocks the
-  content batch rather than inviting a guess. The finalised
-  Caveats must state only what the later content batches actually
-  use: `SCOUT.md` records `SampleNextSpeciesInternal` as located
-  but not inspected in depth, so its details are unpinned until a
-  ledger inspects them, and no claim about its internals may be
-  written from the outline alone.
+  The four new records and the `ai-switching`, `ai-switch-target`
+  and `ai-teams` rewrites cite ledger-verified locations, in
+  particular the forced-switch KO threshold (1 after a faint
+  versus 2 when voluntary, EX), the gimmick score tables, and the
+  team-generation numbers (level formulas, IVs, party count,
+  species query, presets, reorder, flag assembly). Anything a
+  ledger does not pin is written qualitatively or omitted, and
+  `npm run verify:citations` passes over the shipped data.
 - **The EX gimmick records are bounded by what the code does.**
   Mega and Ultra Burst are bare eligibility decisions with no
   scoring, so `ai-mega-ultra-burst` carries `flow` only and no
@@ -512,6 +525,7 @@ no more.
   conditions, not a Z-move scoring pass. Vanilla gimmick absence
   is claimed only where a ledger carries repo-wide evidence for it;
   the absence of a Vanilla function on its own is not evidence.
+  All three gimmick records are EX-only (`versions: ["ex"]`).
 - **`stages` and `flow` entries are prose pinned by their record's
   citation, not machine-checked pipelines.** As with `steps` in
   ADR-0020, the citation gate covers the cited line ranges; nothing

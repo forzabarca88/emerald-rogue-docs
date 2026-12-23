@@ -32,9 +32,10 @@
  * site index (site/js/data.js + render.js + search-index.js over the real
  * data/*.json in a node:vm sandbox — the same no-mock setup
  * test/search.test.mjs uses), and each search-state capture settles on the
- * EXACT count line the index predicts for that version: a render that
- * disagrees with the index fails the run instead of capturing a
- * mid-flight state.
+ * EXACT count line the index predicts for that version — including the
+ * `search.moreResults` overflow suffix search.js appends when the
+ * pre-cap total exceeds the capped row count: a render that disagrees
+ * with the index fails the run instead of capturing a mid-flight state.
  *
  * 404.html is a real file under dist/: the shared static server returns a
  * bare 404 for missing paths (no 404.html fallback of its own), so the 404
@@ -183,16 +184,28 @@ function deriveSearchCounts() {
     for (const { filename, code } of mods) vm.runInContext(code, sandbox, { filename });
     const entries = sandbox.window.ROGUE.buildSearchIndex();
     counts[page] = {};
-    for (const version of VERSIONS) counts[page][version] = sandbox.window.ROGUE.searchQuery(entries, SEARCH_QUERY, version).results.length;
+    for (const version of VERSIONS) {
+      const found = sandbox.window.ROGUE.searchQuery(entries, SEARCH_QUERY, version);
+      // `shown` is the capped row count the palette renders; `total` is
+      // the pre-cap match count that drives the overflow suffix.
+      counts[page][version] = { shown: found.results.length, total: found.total };
+    }
   }
   return counts;
 }
 
+/** data/site.json search.moreResults — the overflow suffix template search.js appends (its fallback when missing/invalid). */
+const MORE_RESULTS_TEMPLATE = (() => {
+  const t = JSON.parse(readFileSync(path.join(root, 'data', 'site.json'), 'utf8')).search?.moreResults;
+  return typeof t === 'string' && t !== '' ? t : '{n} more';
+})();
+
 /** The count-line text site/js/search.js renders for a settled query (its copy contract). */
-function expectedCountText(n, query) {
-  return n === 0
-    ? 'No results match \u201C' + query + '\u201D.'
-    : n + ' result' + (n === 1 ? '' : 's') + ' match \u201C' + query + '\u201D';
+function expectedCountText({ shown: n, total }, query) {
+  if (n === 0) return 'No results match \u201C' + query + '\u201D.';
+  let text = n + ' result' + (n === 1 ? '' : 's') + ' match \u201C' + query + '\u201D';
+  if (total > n) text += '. ' + MORE_RESULTS_TEMPLATE.split('{n}').join(String(total - n));
+  return text;
 }
 
 /**
@@ -292,14 +305,14 @@ async function waitForPaletteOpen(page) {
 }
 
 /** Settle on the exact count line + row count the real index predicts for the version. */
-async function waitForQuerySettled(page, n) {
+async function waitForQuerySettled(page, { shown: n, total }) {
   await page.waitForFunction(
     ({ expected, n }) => {
       const count = document.querySelector('.search-palette__count');
       const rows = document.querySelectorAll('#search-palette-list .search-palette__row').length;
       return Boolean(count) && count.hidden === false && count.textContent.trim() === expected && rows === n;
     },
-    { expected: expectedCountText(n, SEARCH_QUERY), n },
+    { expected: expectedCountText({ shown: n, total }, SEARCH_QUERY), n },
     { timeout: SETTLE_TIMEOUT_MS }
   );
 }

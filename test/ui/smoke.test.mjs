@@ -88,14 +88,14 @@ if (ROOM_CARD_ANCHORS === 0 || ROOM_MODE_CHIPS === 0) {
   );
 }
 
-// issue #221: the Battle AI section (the 7th mechanics page section) —
-// the version-scoped records of data/ai.json render as .mech-card cards
-// (mechanics.js), the records carrying a `steps` array also render one
-// numbered .step-strip of one .step-strip__step cell per step (mechanics.js
-// aiSteps; the contract .step-strip from components.css), and the records
-// carrying a `factors` array render one contract .table (Factor / Score
-// change / Notes) of one tbody row per version-visible factor row
-// (mechanics.js aiFactors; a factor row's `versions` absent = both builds).
+// issue #221 / ADR-0023: the Battle AI section (the 7th mechanics page
+// section) — the version-scoped records of data/ai.json render inside
+// #mech-ai, the records carrying a `steps` array also render one numbered
+// .step-strip of one .step-strip__step cell per step (mechanics.js aiSteps;
+// the contract .step-strip from components.css), and the records carrying a
+// `factors` array render stacked .ai-factor rows (mechanics.js aiFactorRows),
+// one .ai-factor__delta badge per row, with one row per version-visible
+// factor row (a factor row's `versions` absent = both builds).
 const ai = JSON.parse(readFileSync(path.join(root, 'data', 'ai.json'), 'utf8'));
 const AI_RECORDS = (Array.isArray(ai.records) ? ai.records : []).filter(
   (r) => Array.isArray(r.versions) && r.versions.includes(VERSION)
@@ -110,24 +110,25 @@ const AI_FACTOR_ROWS = AI_FACTOR_RECORDS.reduce(
 // Vanilla's own factor-row total (derived the same way, for the
 // ?version=vanilla check below: the EX-only rows drop out and the
 // Vanilla-only rows come in, so the vanilla count differs from EX's).
-const AI_FACTOR_RECORDS_VANILLA = (Array.isArray(ai.records) ? ai.records : [])
+const AI_FACTOR_ROWS_VANILLA = (Array.isArray(ai.records) ? ai.records : [])
   .filter((r) => Array.isArray(r.versions) && r.versions.includes('vanilla'))
-  .filter((r) => Array.isArray(r.factors) && r.factors.length);
-const AI_FACTOR_ROWS_VANILLA = AI_FACTOR_RECORDS_VANILLA.reduce(
-  (n, r) => n + r.factors.filter((f) => !Array.isArray(f.versions) || f.versions.includes('vanilla')).length,
-  0
-);
+  .filter((r) => Array.isArray(r.factors) && r.factors.length)
+  .reduce(
+    (n, r) => n + r.factors.filter((f) => !Array.isArray(f.versions) || f.versions.includes('vanilla')).length,
+    0
+  );
 if (AI_RECORDS.length === 0 || AI_STEPS === 0 || AI_FACTOR_RECORDS.length === 0) {
   throw new Error(
     `data/ai.json: the issue #221 Battle AI fixture drifted (${AI_RECORDS.length} records, ${AI_STEPS} steps, ${AI_FACTOR_RECORDS.length} factor records for version ${VERSION})`
   );
 }
 
-// The renderer's Score change formatting contract (mechanics.js aiFactors):
-// +N for positive deltas, the U+2212 minus sign + N for negative ones, "0"
-// for a zero delta, an empty cell when `delta` is absent (PLAN-221.md §C).
+// The renderer's delta-badge formatting contract (mechanics.js aiFactorRows,
+// ADR-0023): +N for positive deltas, the U+2212 minus sign + N for negative
+// ones, "0" for a zero delta, and the fixed text "No fixed delta" when
+// `delta` is absent (the badge is always present; the note carries the wording).
 const AI_DELTA_TEXT = (f) =>
-  typeof f.delta === 'number' ? (f.delta < 0 ? '\u2212' + Math.abs(f.delta) : f.delta > 0 ? '+' + f.delta : '0') : '';
+  typeof f.delta === 'number' ? (f.delta < 0 ? '\u2212' + Math.abs(f.delta) : f.delta > 0 ? '+' + f.delta : '0') : 'No fixed delta';
 
 let server;
 before(async () => {
@@ -524,15 +525,15 @@ const PAGES = [
         expected: AI_STEPS,
         why: `data/ai.json: the ${AI_STEP_RECORDS.length} step-carrying records' \`steps\` arrays hold ${AI_STEPS} steps in total (${AI_STEP_RECORDS.map((r) => r.steps.length).join(' + ')}) → one .step-strip__step cell per step (mechanics.js aiSteps, issue #221)`,
       },
-      aiFactorTables: {
-        sel: '#mech-ai .table',
-        expected: AI_FACTOR_RECORDS.length,
-        why: `data/ai.json: ${AI_FACTOR_RECORDS.length} of the ${AI_RECORDS.length} version-${VERSION} AI records carry a non-empty \`factors\` array (the worked example, status moves, hazards/terrain, the AI's low HP, your low-HP mon and the randomness records) → one contract .table (Factor / Score change / Notes) per such record inside its card (mechanics.js aiFactors, issue #221)`,
-      },
       aiFactorRows: {
-        sel: '#mech-ai .table tbody tr',
+        sel: '#mech-ai .ai-factor',
         expected: AI_FACTOR_ROWS,
-        why: `data/ai.json: the ${AI_FACTOR_RECORDS.length} factor-carrying records hold ${AI_FACTOR_ROWS} factor rows the version-${VERSION} build sees (a row scoped to the other build is not rendered) → one .table tbody tr per row (mechanics.js aiFactors, issue #221)`,
+        why: `data/ai.json: the ${AI_FACTOR_RECORDS.length} factor-carrying records hold ${AI_FACTOR_ROWS} factor rows the version-${VERSION} build sees (a row scoped to the other build is not rendered) → one stacked .ai-factor row per row inside #mech-ai (mechanics.js aiFactorRows, ADR-0023)`,
+      },
+      aiFactorBadges: {
+        sel: '#mech-ai .ai-factor__delta',
+        expected: AI_FACTOR_ROWS,
+        why: `data/ai.json: ${AI_FACTOR_ROWS} version-${VERSION}-visible factor rows → one .ai-factor__delta badge per .ai-factor row (the badge always carries the signed text: +N / U+2212−N / 0 / "No fixed delta") (mechanics.js aiFactorRows, ADR-0023)`,
       },
       stackRows: {
         sel: '.stacks__row',
@@ -631,57 +632,64 @@ for (const spec of PAGES) {
   });
 }
 
-test('the Battle AI factor tables render signed deltas and empty delta-less cells (issue #221)', async (t) => {
+test('the Battle AI factor rows render signed delta badges (ADR-0023)', async (t) => {
   if (skipIfNoPlaywright(t)) return;
 
-  // ARRANGE — one expected Score change column per factors-carrying
-  // record, in page order (the tables render inside their cards in data
-  // order), derived from data/ai.json through the formatting contract
-  // (AI_DELTA_TEXT): +N / U+2212−N / empty for delta-less rows, with the
-  // rows scoped to the other build filtered out.
-  const expected = AI_FACTOR_RECORDS.map((r) =>
+  // ARRANGE — one expected badge text per version-visible factor row,
+  // flattened in page order (the stacked rows render inside #mech-ai in
+  // data order), derived from data/ai.json through the formatting
+  // contract (AI_DELTA_TEXT): +N / U+2212−N / 0 / "No fixed delta" for
+  // delta-less rows, with the rows scoped to the other build filtered out.
+  const expected = AI_FACTOR_RECORDS.flatMap((r) =>
     r.factors.filter((f) => !Array.isArray(f.versions) || f.versions.includes(VERSION)).map(AI_DELTA_TEXT)
   );
 
   const { page, errors, close } = await openPage({ path: 'mechanics.html' });
   try {
-    // ACT — every factor table's Score change column (the 2nd cell),
-    // table by table in render order
-    const tables = page.locator('#mech-ai .table');
-    const count = await tables.count();
-
-    // ASSERT — one table per factor record, and each column byte-exact:
-    // the pin a refactor cannot drop the sign, the U+2212 minus or the
-    // empty delta-less cell without reddening here
-    assert.equal(
-      count,
-      expected.length,
-      `mechanics.html: expected ${expected.length} factor tables in #mech-ai (one per factors-carrying record), found ${count}`
+    // ACT — every factor row's delta badge, in render order
+    const badges = await page.locator('#mech-ai .ai-factor__delta').allTextContents();
+    const rows = await page.locator('#mech-ai .ai-factor').count();
+    const badgesPerRow = await page.evaluate(() =>
+      [...document.querySelectorAll('#mech-ai .ai-factor')].map(
+        (row) => row.querySelectorAll(':scope .ai-factor__delta').length
+      )
     );
-    for (let i = 0; i < expected.length; i++) {
-      const cells = await tables.nth(i).locator('tbody tr td:nth-child(2)').allTextContents();
-      assert.deepEqual(
-        cells,
-        expected[i],
-        `mechanics.html: factor table ${i + 1} (${AI_FACTOR_RECORDS[i].id}) Score change column is ${JSON.stringify(cells)}, expected ${JSON.stringify(expected[i])} (data-derived: +N / U+2212−N / empty for delta-less rows)`
-      );
-    }
+
+    // ASSERT — one stacked row and one badge per version-visible factor
+    // row, and each badge byte-exact: the pin a refactor cannot drop
+    // the sign, the U+2212 minus or the "No fixed delta" text without
+    // reddening here
+    assert.equal(
+      rows,
+      expected.length,
+      `mechanics.html: expected ${expected.length} factor rows (#mech-ai .ai-factor) in #mech-ai, found ${rows}`
+    );
+    assert.deepEqual(
+      badgesPerRow,
+      expected.map(() => 1),
+      `mechanics.html: every .ai-factor row must carry exactly one .ai-factor__delta badge (found ${JSON.stringify(badgesPerRow)})`
+    );
+    assert.deepEqual(
+      badges,
+      expected,
+      `mechanics.html: factor-row delta badges are ${JSON.stringify(badges)}, expected ${JSON.stringify(expected)} (data-derived: +N / U+2212−N / 0 / "No fixed delta" for delta-less rows)`
+    );
     assert.deepEqual(errors, [], `mechanics.html (version ${VERSION}): expected zero console errors and pageerrors, got: ${errors.join(' | ')}`);
   } finally {
     await close();
   }
 });
 
-test('the Battle AI factor tables re-scope to the Vanilla rows under ?version=vanilla (issue #221)', async (t) => {
+test('the Battle AI factor rows re-scope to the Vanilla rows under ?version=vanilla (ADR-0023)', async (t) => {
   if (skipIfNoPlaywright(t)) return;
 
   const { page, errors, close } = await openPage({ path: 'mechanics.html', version: 'vanilla' });
   try {
-    // ACT — the factor tables under Vanilla: one .table per factor record
-    // visible under vanilla, one tbody row per vanilla-visible factor row
+    // ACT — the factor rows under Vanilla: one .ai-factor per
+    // vanilla-visible factor row, one .ai-factor__delta badge per row
     const facts = await page.evaluate(() => ({
-      tables: document.querySelectorAll('#mech-ai .table').length,
-      rows: document.querySelectorAll('#mech-ai .table tbody tr').length,
+      rows: document.querySelectorAll('#mech-ai .ai-factor').length,
+      badges: document.querySelectorAll('#mech-ai .ai-factor__delta').length,
       text: document.querySelector('#mech-ai')?.textContent || '',
     }));
 
@@ -690,14 +698,14 @@ test('the Battle AI factor tables re-scope to the Vanilla rows under ?version=va
     // the row sets actually swap: a Vanilla-only row renders, an
     // EX-only row does not
     assert.equal(
-      facts.tables,
-      AI_FACTOR_RECORDS_VANILLA.length,
-      `mechanics.html (?version=vanilla): expected ${AI_FACTOR_RECORDS_VANILLA.length} factor tables in #mech-ai, found ${facts.tables} (derived from data/ai.json)`
-    );
-    assert.equal(
       facts.rows,
       AI_FACTOR_ROWS_VANILLA,
-      `mechanics.html (?version=vanilla): expected ${AI_FACTOR_ROWS_VANILLA} factor rows in #mech-ai, found ${facts.rows} (derived from data/ai.json)`
+      `mechanics.html (?version=vanilla): expected ${AI_FACTOR_ROWS_VANILLA} factor rows (#mech-ai .ai-factor) in #mech-ai, found ${facts.rows} (derived from data/ai.json)`
+    );
+    assert.equal(
+      facts.badges,
+      AI_FACTOR_ROWS_VANILLA,
+      `mechanics.html (?version=vanilla): expected ${AI_FACTOR_ROWS_VANILLA} delta badges (#mech-ai .ai-factor__delta) in #mech-ai, found ${facts.badges} (derived from data/ai.json)`
     );
     assert.ok(facts.text.includes('Healing when the foe does not strike first'), 'mechanics.html (?version=vanilla): the Vanilla-only heal row renders');
     // the label phrase, not "Rapid Spin" alone: the record's source citation names the move under both builds

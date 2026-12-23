@@ -125,6 +125,8 @@ const SWEPT = [
  * swept files (safari short/steps, charms/gameshow differences, ...).
  * Issue #221 added the Battle AI `factors` rows (label + note), which
  * are swept from here on so the em-dash ban covers the new copy.
+ * ADR-0023 added the Battle AI `stages` pipeline (label + detail) and
+ * `flow` branches (condition + outcome + note), swept the same way.
  */
 const RECORD_TEXT_PATHS = [
   'description',
@@ -133,6 +135,11 @@ const RECORD_TEXT_PATHS = [
   'note',
   'factors[].label',
   'factors[].note',
+  'stages[].label',
+  'stages[].detail',
+  'flow[].condition',
+  'flow[].outcome',
+  'flow[].note',
   'gateNote',
   'steps[]',
   'rules[].label',

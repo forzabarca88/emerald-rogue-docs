@@ -118,13 +118,15 @@ const PAGES = [
 ];
 
 /**
- * The pages whose rendered content depends on the active version (the six
- * pages test/ui/version.test.mjs re-renders): the other-version overflow
+ * The pages whose rendered content depends on the active version (the nine
+ * version-sensitive pages; pokedex and items added for the mobile
+ * sticky-budget work, ADR-0024, mechanics added for the Battle AI
+ * EX-only records, ADR-0023): the other-version overflow
  * checks run on these, since re-rendered content can differ in width
  * (232 vs 138 quest cards, 19 vs 12 toggle cards, per-version chips…).
  * index (version-independent hero) and 404 (static) are excluded.
  */
-const TOGGLE_SENSITIVE = ['versions', 'routes', 'quests', 'hub', 'config', 'safari'];
+const TOGGLE_SENSITIVE = ['versions', 'routes', 'quests', 'hub', 'config', 'safari', 'pokedex', 'items', 'mechanics'];
 
 /* Same-row offsetTop tolerance (px): .site-header__inner vertically
  * centers items of differing heights in a row as tall as its tallest item

@@ -48,7 +48,9 @@
  * - one shared chromium launch per test file (process): the first openPage()
  *   call launches lazily, later calls reuse it; closeAll() ends it.
  * - each openPage() creates a fresh context with
- *   { viewport: { width, height }, javaScriptEnabled: js } and collects
+ *   { viewport: { width, height }, javaScriptEnabled: js, isMobile, hasTouch }
+ *   (isMobile/hasTouch default to false and only the mobile suite passes
+ *   true) and collects
  *   console messages of type "error" plus pageerror events into `errors`.
  * - startServer() serves dist/ on an ephemeral port (port 0, bound port read
  *   back from the server) and runs the build first when dist/index.html is
@@ -203,12 +205,14 @@ export async function closeAll() {
  * readiness (see module header). Returns { page, context, errors, close };
  * close() closes the context (and its page).
  */
-export async function openPage({ path: pagePath = 'index.html', version, query, width = 1280, height = 800, js = true } = {}) {
+export async function openPage({ path: pagePath = 'index.html', version, query, width = 1280, height = 800, js = true, isMobile = false, hasTouch = false } = {}) {
   if (!baseUrl) throw new Error('openPage() called before startServer() (see the harness header for the file shape)');
   const browser = await sharedBrowser();
   const context = await browser.newContext({
     viewport: { width, height },
     javaScriptEnabled: js,
+    isMobile,
+    hasTouch,
   });
   openContexts.add(context);
   const page = await context.newPage();

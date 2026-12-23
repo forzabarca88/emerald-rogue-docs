@@ -51,10 +51,10 @@
  * items page to every index: 686 entries — the 672 item records
  * (ROGUE.itemsSearchText — the byte-identical string the cards' data-search
  * carries) + the 14 items prose blocks.
- *   "mega evolution"  — under EX: 97 index entries (30 rows + the overflow
- *                       suffix, 67 more — post-items the 93 EX-only
+ *   "mega evolution"  — under EX: 98 index entries (30 rows + the overflow
+ *                       suffix, 68 more — post-items the 93 EX-only
  *                       mega-stone/mega-ring records' effects name Mega
- *                       Evolution; 4 pre-items), row 0 still the EX-only
+ *                       Evolution; 4 pre-items + the ADR-0023 ai-mega-ultra-burst record), row 0 still the EX-only
  *                       quest "Mega Evolution" (data/quests.json versions
  *                       ["ex"]) → ./quests#rec-quests-MEGA_EVOLUTION
  *                       (the per-card deep link, issue #45), its snippet
@@ -63,7 +63,7 @@
  *                       them that quest row, and row 0 is the BST Cup
  *                       campaign record (data/campaigns.json) →
  *                       ./mechanics#rec-campaigns-campaign-bst-cup.
- *                       Under "mega": 105 index entries in EX (30 rows + 75
+ *                       Under "mega": 108 index entries in EX (30 rows + 78
  *                       more — post-items; row 0 is now the mega-ring card,
  *                       the tier-0 title match), 6 under Vanilla.
  *   "kingambit" /     — Iron Kaizo's per-edition rewards (data/quests.json
@@ -87,16 +87,16 @@
  *                       #rec-quests-THE_FINAL_RUN is the same in both,
  *                       so the deep link lands on the card under either)
  *   "pokmon"          — the fuzzy tier (issue #46): one edit from
- *                       "pokemon". 496 index entries carry the whole token
+ *                       "pokemon". 497 index entries carry the whole token
  *                       "pokemon" under EX (338 pre-items + the 158 item
  *                       entries that carry it) → the list caps at the 30-row
- *                       maxResults with the overflow suffix (466 more);
+ *                       maxResults with the overflow suffix (467 more);
  *                       every row is FUZZY (no exact substring) so NO row
  *                       carries a .search-palette__highlight mark, and row
  *                       0 is the first such entry in index order (the home
- *                       page, "Home"). The clean word "pokemon" (497
- *                       entries, 339 pre-items) is exact-only: capped too
- *                       (467 more), and (issue #153 copy: the
+ *                       page, "Home"). The clean word "pokemon" (498
+ *                       entries, 340 pre-items) is exact-only: capped too
+ *                       (468 more), and (issue #153 copy: the
  *                       unique-mon-pools record's phantom "Unique Pokémon
  *                       page" reference became the real "Unique mons"
  *                       section label — one fewer entry carries the token:
@@ -151,11 +151,11 @@
  *                       its functional forms; the palette stays record-based),
  *                       first grid tile Rattata (#19, the first TM-86 learner
  *                       in dex order).
- *   "/" (a second press while open) — 103 index entries contain a "/"
+ *   "/" (a second press while open) — 104 index entries contain a "/"
  *                       (40 pre-items + the 63 item entries whose text
- *                       carries a "/") → the search.maxResults cap
+ *                       carries a "/" + the ai-teams stage's "/4") → the search.maxResults cap
  *                       (data/site.json: 30) applies (30 rows + the
- *                       moreResults overflow suffix, 73 more).
+ *                       moreResults overflow suffix, 74 more).
  *   "masteries"       — 135 index entries match under EX → the cap (30
  *                       rows + the moreResults overflow suffix, 105 more);
  *                       a narrow query ("the final run", 3 rows) keeps the
@@ -454,9 +454,9 @@ test('hub.html: "/" opens the palette, a second "/" types into it, Escape closes
 
     // second "/": the palette is already open → the key simply types into the
     // focused input (search.js: the shortcut does nothing special while open).
-    // 103 index entries contain a "/" (40 pre-items + the 63 item entries
-    // whose text carries a "/") → the maxResults cap, and the pre-cap
-    // total (103) exceeds the rows shown → the moreResults overflow suffix.
+    // 104 index entries contain a "/" (40 pre-items + the 63 item entries
+    // whose text carries a "/" + the ai-teams EX preset-boosts stage's "/4") → the maxResults cap, and the pre-cap
+    // total (104) exceeds the rows shown → the moreResults overflow suffix.
     // (The AI's two "/"-carrying entries: the ai-random-ties record's EX
     // viability note (which cites src/battle_ai_util.c) and the ai-no-items
     // record's "switch/item decision" phrasing; the game-modes
@@ -464,12 +464,12 @@ test('hub.html: "/" opens the palette, a second "/" types into it, Escape closes
     // Inactive / Current Mode' popup name.)
     await page.keyboard.press('/');
     await page.waitForFunction(() => document.querySelector('.search-palette__input').value === '/', null, { timeout: SETTLE_TIMEOUT_MS });
-    await waitForCount(page, COUNT_OVERFLOW(MAX_RESULTS, 73, '/'), 'hub.html (second "/" — the capped result)');
+    await waitForCount(page, COUNT_OVERFLOW(MAX_RESULTS, 74, '/'), 'hub.html (second "/" — the capped result)');
     f = await page.evaluate(paletteFacts);
     assert.equal(f.open, true, 'a second "/" must not close the palette (it is not a toggle)');
     assert.equal(f.inputValue, '/', 'the second "/" is typed into the palette input');
-    assert.equal(f.rows.length, MAX_RESULTS, `the capped result shows exactly ${MAX_RESULTS} rows (data/site.json search.maxResults; 103 index entries contain a "/" — 40 pre-items + 63 item entries)`);
-    assert.ok(f.count.endsWith(MORE(73)), `the count line appends the site.json search.moreResults overflow copy (103 − ${MAX_RESULTS} = 73 more)`);
+    assert.equal(f.rows.length, MAX_RESULTS, `the capped result shows exactly ${MAX_RESULTS} rows (data/site.json search.maxResults; 104 index entries contain a "/" — 40 pre-items + 63 item entries + the ai-teams stage's "/4")`);
+    assert.ok(f.count.endsWith(MORE(74)), `the count line appends the site.json search.moreResults overflow copy (104 − ${MAX_RESULTS} = 74 more)`);
 
     // Escape closes; reopening starts fresh (the query is reset)
     await page.keyboard.press('Escape');
@@ -492,24 +492,25 @@ test('index.html: typing filters live — the count line and rows track the quer
   try {
     await page.click('#site-search-trigger');
     await waitForOpen(page, 'index.html (trigger open)');
-    // post-items: 105 index entries match "mega" under EX (the 12 pre-items
-    // + the 93 EX-only mega-stone/mega-ring records; row 0 is the mega-ring
-    // card, the tier-0 title match) → capped at 30 rows, 75 more
+    // post-items: 108 index entries match "mega" under EX (the 12 pre-items
+    // + the 93 EX-only mega-stone/mega-ring records + the ADR-0023
+    // ai-mega-ultra-burst record and stages/flow text on ai-terastallize-dynamax
+    // / ai-teams; row 0 is the mega-ring card, the tier-0 title match) → capped at 30 rows, 78 more
     await typeQuery(page, 'mega');
-    await waitForCount(page, COUNT_OVERFLOW(MAX_RESULTS, 75, 'mega'), 'index.html (EX, "mega")');
+    await waitForCount(page, COUNT_OVERFLOW(MAX_RESULTS, 78, 'mega'), 'index.html (EX, "mega")');
     let f = await page.evaluate(paletteFacts);
-    assert.equal(f.rows.length, MAX_RESULTS, 'data-derived: 105 index entries match "mega" under EX — 30 shown + 75 more (title starts/includes or body)');
+    assert.equal(f.rows.length, MAX_RESULTS, 'data-derived: 108 index entries match "mega" under EX — 30 shown + 78 more (title starts/includes or body)');
     assert.equal(f.emptyVisible, false, 'the hint disappears once a query has results');
     assert.equal(f.listVisible, true, 'the listbox is visible with results');
 
-    // post-items: 97 entries match "mega evolution" under EX (the 4 pre-items
+    // post-items: 98 entries match "mega evolution" under EX (the 4 pre-items
     // + the 93 EX-only mega-stone/mega-ring records whose effects name Mega
-    // Evolution) → capped at 30 rows, 67 more — row 0 is still the EX-only
+    // Evolution + the ADR-0023 ai-mega-ultra-burst record) → capped at 30 rows, 68 more — row 0 is still the EX-only
     // quest (the only tier-0 title match)
     await typeQuery(page, 'mega evolution');
-    await waitForCount(page, COUNT_OVERFLOW(MAX_RESULTS, 67, 'mega evolution'), 'index.html (EX, "mega evolution")');
+    await waitForCount(page, COUNT_OVERFLOW(MAX_RESULTS, 68, 'mega evolution'), 'index.html (EX, "mega evolution")');
     f = await page.evaluate(paletteFacts);
-    assert.equal(f.rows.length, MAX_RESULTS, 'data-derived: 97 index entries match "mega evolution" under EX — 30 shown + 67 more (searchQuery over the 1260-entry index)');
+    assert.equal(f.rows.length, MAX_RESULTS, 'data-derived: 98 index entries match "mega evolution" under EX — 30 shown + 68 more (searchQuery over the 1260-entry index)');
     const row0 = f.rows[0];
     assert.equal(row0.id, 'search-result-0', 'row ids are #search-result-<i>');
     assert.equal(row0.name, EX_ONLY_QUEST, 'the tier-0 title match ranks first: the EX-only quest "Mega Evolution" (data/quests.json)');
@@ -553,7 +554,7 @@ test('index.html: a broad query beyond the cap appends the overflow copy; a narr
     // narrow: "the final run" (3 rows under EX) stays within the cap — the
     // count line is byte-identical to the pre-overflow copy (no spurious
     // "more" text). (Post-items the former narrow fixture, "mega evolution",
-    // overflowed to 97 EX entries — the 93 EX-only mega-stone/mega-ring
+    // overflowed to 98 EX entries — the 93 EX-only mega-stone/mega-ring
     // records' effects name Mega Evolution.)
     await typeQuery(page, 'the final run');
     await waitForCount(page, COUNT(3, 'the final run'), 'index.html (EX, "the final run" — unchanged)');
@@ -622,7 +623,7 @@ test('quests.html: the OPEN palette re-scopes live on a version toggle (the head
     await page.click('#site-search-trigger');
     await waitForOpen(page, 'quests.html (trigger open)');
     await typeQuery(page, 'mega evolution');
-    await waitForCount(page, COUNT_OVERFLOW(MAX_RESULTS, 67, 'mega evolution'), 'quests.html (EX open, "mega evolution")');
+    await waitForCount(page, COUNT_OVERFLOW(MAX_RESULTS, 68, 'mega evolution'), 'quests.html (EX open, "mega evolution")');
     let f = await page.evaluate(paletteFacts);
     assert.equal(f.rows[0].name, EX_ONLY_QUEST, 'under EX the first row is the EX-only quest');
 
@@ -634,14 +635,14 @@ test('quests.html: the OPEN palette re-scopes live on a version toggle (the head
     f = await page.evaluate(paletteFacts);
     assert.equal(f.open, true, 'the palette stays open across the version toggle');
     assert.equal(f.inputValue, 'mega evolution', 'the query survives the re-scope');
-    assert.equal(f.rows.length, 2, 'the re-scoped result drops the 95 EX-only matches (97 → 2 — post-items the 93 EX-only mega-stone/mega-ring records + the EX-only quest)');
+    assert.equal(f.rows.length, 2, 'the re-scoped result drops the 96 EX-only matches (98 → 2 — post-items the 93 EX-only mega-stone/mega-ring records, the EX-only quest and the ADR-0023 ai-mega-ultra-burst record among them)');
     assert.equal(f.rows.some((r) => r.name === EX_ONLY_QUEST), false, 'the EX-only quest row drops out under Vanilla');
 
     // and back to EX
     await page.click('.version-toggle__option[data-version="ex"]');
-    await waitForCount(page, COUNT_OVERFLOW(MAX_RESULTS, 67, 'mega evolution'), 'quests.html (live toggle back to EX)');
+    await waitForCount(page, COUNT_OVERFLOW(MAX_RESULTS, 68, 'mega evolution'), 'quests.html (live toggle back to EX)');
     f = await page.evaluate(paletteFacts);
-    assert.equal(f.rows.length, MAX_RESULTS, 'toggling back restores the EX-scoped result (2 → 97, capped at 30 rows)');
+    assert.equal(f.rows.length, MAX_RESULTS, 'toggling back restores the EX-scoped result (2 → 98, capped at 30 rows)');
     assert.equal(f.rows[0].name, EX_ONLY_QUEST, 'the EX-only quest is first again');
     assert.deepEqual(errors, [], `unexpected page errors across the toggle re-scope: ${errors.join('; ')}`);
   } finally {
@@ -656,14 +657,14 @@ test('index.html: a typo query ("pokmon") shows the fuzzy tier 3 — capped, unh
     await page.click('#site-search-trigger');
     await waitForOpen(page, 'index.html (trigger open)');
 
-    // "pokmon" (one edit from "pokemon"): 496 index entries carry the
-    // whole token "pokemon" under EX (338 pre-items + the 158 item entries
+    // "pokmon" (one edit from "pokemon"): 497 index entries carry the
+    // whole token "pokemon" under EX (339 pre-items + the 158 item entries
     // that carry it; data-derived over the real index) → the list caps at
-    // 30 rows and the count line signposts the 466 hidden matches
+    // 30 rows and the count line signposts the 467 hidden matches
     await typeQuery(page, 'pokmon');
-    await waitForCount(page, COUNT_OVERFLOW(MAX_RESULTS, 466, 'pokmon'), 'index.html (EX, "pokmon" — fuzzy, capped)');
+    await waitForCount(page, COUNT_OVERFLOW(MAX_RESULTS, 467, 'pokmon'), 'index.html (EX, "pokmon" — fuzzy, capped)');
     let f = await page.evaluate(paletteFacts);
-    assert.equal(f.rows.length, MAX_RESULTS, 'the fuzzy result caps at exactly search.maxResults rows (496 pre-cap, data-derived)');
+    assert.equal(f.rows.length, MAX_RESULTS, 'the fuzzy result caps at exactly search.maxResults rows (497 pre-cap, data-derived)');
     assert.equal(f.rows[0].name, 'Home', 'tier 3 keeps the stable index order: the first "pokemon" entry (the home page) is row 0');
     assert.ok(f.rows.every((r) => r.snippet.length > 0), 'every fuzzy row carries a snippet centred on the aligned token');
     // the fuzzy rows are UNHIGHLIGHTED: the span centres the snippet but
@@ -674,11 +675,11 @@ test('index.html: a typo query ("pokmon") shows the fuzzy tier 3 — capped, unh
     assert.deepEqual(fuzzyMarks, new Array(MAX_RESULTS).fill(0), 'no fuzzy row carries a .search-palette__highlight mark');
 
     // and the exact rows of the same root word still highlight: "pokemon"
-    // (497 entries, 339 pre-items — data-derived) is exact-only — capped at
-    // 30 rows with the 467-more overflow, tier-0 row 0 (the site hero)
+    // (498 entries, 340 pre-items — data-derived) is exact-only — capped at
+    // 30 rows with the 468-more overflow, tier-0 row 0 (the site hero)
     // highlighting "Pokémon" in its original casing
     await typeQuery(page, 'pokemon');
-    await waitForCount(page, COUNT_OVERFLOW(MAX_RESULTS, 467, 'pokemon'), 'index.html (EX, "pokemon" — exact, capped)');
+    await waitForCount(page, COUNT_OVERFLOW(MAX_RESULTS, 468, 'pokemon'), 'index.html (EX, "pokemon" — exact, capped)');
     f = await page.evaluate(paletteFacts);
     const exactHl = await page.evaluate(() => {
       const row = document.querySelector('.search-palette__row');
@@ -794,7 +795,7 @@ test('index.html: ArrowDown/ArrowUp move the active row with wrap-around; Escape
     await page.click('#site-search-trigger');
     await waitForOpen(page, 'index.html (trigger open)');
     // "the final run": 3 rows under EX (post-items the former fixture,
-    // "mega evolution", overflowed the cap — 97 EX entries)
+    // "mega evolution", overflowed the cap — 98 EX entries)
     await typeQuery(page, 'the final run');
     await waitForCount(page, COUNT(3, 'the final run'), 'index.html (keyboard nav)');
 
@@ -829,7 +830,7 @@ test('index.html: Enter on a CROSS-page entry navigates to the relative clean pa
     await page.click('#site-search-trigger');
     await waitForOpen(page, 'index.html (trigger open)');
     await typeQuery(page, 'mega evolution');
-    await waitForCount(page, COUNT_OVERFLOW(MAX_RESULTS, 67, 'mega evolution'), 'index.html (cross-page Enter)');
+    await waitForCount(page, COUNT_OVERFLOW(MAX_RESULTS, 68, 'mega evolution'), 'index.html (cross-page Enter)');
 
     await page.keyboard.press('Enter');
 
@@ -869,7 +870,7 @@ test('quests.html: Enter on a SAME-page entry scrolls to the CARD WITHOUT a relo
     await page.keyboard.press('/');
     await waitForOpen(page, 'quests.html ("/" open)');
     await typeQuery(page, 'mega evolution');
-    await waitForCount(page, COUNT_OVERFLOW(MAX_RESULTS, 67, 'mega evolution'), 'quests.html (same-page Enter)');
+    await waitForCount(page, COUNT_OVERFLOW(MAX_RESULTS, 68, 'mega evolution'), 'quests.html (same-page Enter)');
     const f0 = await page.evaluate(paletteFacts);
     assert.equal(f0.rows[0].meta, site.pages.quests.title, 'row 0 targets the quests page — the CURRENT page');
 
@@ -1626,7 +1627,7 @@ test('360×640: the open/type/navigate/close cycle with no horizontal overflow a
 
     // type
     await typeQuery(page, 'mega evolution');
-    await waitForCount(page, COUNT_OVERFLOW(MAX_RESULTS, 67, 'mega evolution'), '360×640 (typing)');
+    await waitForCount(page, COUNT_OVERFLOW(MAX_RESULTS, 68, 'mega evolution'), '360×640 (typing)');
     f = await page.evaluate(paletteFacts);
     assert.equal(f.rows.length, MAX_RESULTS, 'the result is viewport-independent (the index depends on the version, not the viewport size)');
     await assertNoOverflow(page, '360×640 (palette open, 30 rows)');
