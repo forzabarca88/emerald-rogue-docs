@@ -109,7 +109,21 @@ const PAGES = [
   },
   {
     path: 'quests.html',
-    chips: questsData.display_groups.length,
+    /* quests.js grouped() drops zero-count groups (starter_challenges
+     * holds no quests in the default version), so the strip derives
+     * from the groups that actually hold version-filtered records —
+     * effective display_group, the structured differences override
+     * applied on top of the top-level field, as quests.js does */
+    chips: (() => {
+      const v = siteJson.defaultVersion;
+      const seen = new Set();
+      for (const r of questsData.records) {
+        if (!Array.isArray(r.versions) || !r.versions.includes(v)) continue;
+        const side = r.differences && typeof r.differences === 'object' ? r.differences[v] : null;
+        seen.add((side && typeof side === 'object' && side.display_group) || r.display_group || 'default_quests');
+      }
+      return seen.size;
+    })(),
     firstHref: '#quest-' + questsData.display_groups[0].id,
   },
   { path: 'config.html', chips: 5, firstHref: '#config-modes' },

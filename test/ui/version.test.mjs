@@ -34,8 +34,9 @@
  *                   36 cards + the count line in both.
  *   quests.html   — the 94 EX-only quests (data/quests.json: 232 total, 138
  *                   shared): 232 cards / "232 quests" in EX, 138 cards /
- *                   "138 quests" under Vanilla; 9 groups with the same one
- *                   empty group (starter_challenges) in both; the 94
+ *                   "138 quests" under Vanilla; 8 non-empty groups in both
+ *                   (starter_challenges holds no quests and renders no
+ *                   section in either); the 94
  *                   .badge--ex badges drop to 0.
  *   hub.html      — the 3 per-version-divergent workbench upgrades
  *                   (data/hub.json `differences`): their "Differs in …"
@@ -559,9 +560,9 @@ test('quests.html: EX shows all 232 quests (94 EX badges); the result line and g
     });
     assert.equal(facts.cards, 232, 'data/quests.json: 232 records, all include ex (138 shared + 94 EX-only) → 232 cards');
     assert.equal(facts.result, '232 quests', 'the quest log live count line (quests.js bindSearch)');
-    assert.equal(facts.groups, 9, 'data/quests.json display_groups: 9 groups, all rendered');
-    assert.equal(facts.empty, 1, 'under EX exactly one group (starter_challenges) holds no quests');
-    assert.equal(facts.emptyId, 'quest-starter_challenges', 'the empty group under EX is starter_challenges');
+    assert.equal(facts.groups, 8, 'data/quests.json display_groups: 9 groups, but starter_challenges is empty under EX and renders no section');
+    assert.equal(facts.empty, 0, 'no empty-group note renders under EX (starter_challenges is dropped)');
+    assert.equal(facts.emptyId, null, 'no empty group under EX');
     assert.equal(facts.badgeEx, 94, 'the 94 EX-only records wear the .badge--ex badge (ROGUE.badgeClass)');
     assert.ok(facts.hasMegaEvolution, 'the EX-only quest "Mega Evolution" (data/quests.json) is present under EX');
     assert.deepEqual(
@@ -611,9 +612,9 @@ test('quests.html: clicking Vanilla drops the 94 EX-only quests to 138 cards and
     });
     assert.equal(facts.cards, 138, 'data/quests.json: only the 138 shared records include vanilla → 138 cards');
     assert.equal(facts.result, '138 quests', 'the result-count line updates to the rendered card count');
-    assert.equal(facts.groups, 9, 'all 9 display groups stay rendered under Vanilla');
-    assert.equal(facts.empty, 1, 'under Vanilla exactly one group (starter_challenges) holds no quests');
-    assert.equal(facts.emptyId, 'quest-starter_challenges', 'the empty group under Vanilla is the same one (starter_challenges)');
+    assert.equal(facts.groups, 8, 'the 8 non-empty display groups stay rendered under Vanilla');
+    assert.equal(facts.empty, 0, 'no empty-group note renders under Vanilla (starter_challenges is dropped)');
+    assert.equal(facts.emptyId, null, 'no empty group under Vanilla');
     assert.equal(facts.badgeEx, 0, 'no .badge--ex badge under Vanilla — the 94 EX-only records (and their badges) are filtered out');
     assert.equal(facts.hasMegaEvolution, false, 'the EX-only quest "Mega Evolution" is absent under Vanilla');
     assert.deepEqual(

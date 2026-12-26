@@ -1422,7 +1422,7 @@ test('quests.html (in-page regression): the quest search filters cards, updates 
     assert.equal(q1.line, `2 quests match ${Q_OPEN}mega evolution${Q_CLOSE}`, 'the live count line reads "2 quests match …" (quests.js applyFilter, plural form)');
     assert.equal(q1.visible, 2, 'exactly two cards match under EX (data/quests.json: the "Mega Evolution" name + the "Post Game?" EX reward)');
     assert.deepEqual(q1.visibleNames, ['Post Game?', EX_ONLY_QUEST], 'the matching cards, in group order (starter_quests before default_challenges)');
-    assert.deepEqual(await visibleGroups(), ['starter_quests', 'default_challenges'], 'groups with no matches are hidden — only starter_quests + default_challenges stay (7 of 9 groups hidden)');
+    assert.deepEqual(await visibleGroups(), ['starter_quests', 'default_challenges'], 'groups with no matches are hidden — only starter_quests + default_challenges stay (6 of the 8 rendered groups hidden)');
 
     // issue #50 parity: a REWARD word absent from every quest's name +
     // description ("wobbuffet" — The Final Run.'s reward, data/quests.json)
@@ -1449,7 +1449,7 @@ test('quests.html (in-page regression): the quest search filters cards, updates 
     }));
     assert.equal(q2.line, `No quests match ${Q_OPEN}${NOISE}${Q_CLOSE}.`, 'the empty state message (quests.js applyFilter)');
     assert.equal(q2.visible, 0, 'no cards for a non-matching query');
-    assert.deepEqual(await visibleGroups(), [], 'all 9 groups are hidden for a non-matching query');
+    assert.deepEqual(await visibleGroups(), [], 'all 8 rendered groups are hidden for a non-matching query');
 
     // clearing restores the full log
     await page.fill('#quest-search', '');

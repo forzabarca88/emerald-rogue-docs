@@ -266,6 +266,10 @@
           html += '<div class="set-values">' + rows + '</div>';
         }
       }
+      /* the per-version difference note (the EX-only toggles carry a
+       * vanilla side explaining their absence from the Vanilla menu);
+       * records without differences render no note */
+      html += ROGUE.diffNote(record);
       if (record.note) html += '<p class="set-note">' + ROGUE.esc(record.note) + '</p>';
       if (record.source) html += '<p class="card__source">' + ROGUE.citeHtml(record.source) + '</p>';
       return html + '</article>';

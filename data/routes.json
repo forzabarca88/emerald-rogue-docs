@@ -2,7 +2,7 @@
   "meta": {
     "id": "routes",
     "title": "Routes",
-    "description": "The 36 route maps every adventure path is built from: the ROGUE_ROUTE naming scheme, the six terrain types, each route's three-type wild table, forest/cave item drop rarity bonuses, the calm/average/tough route sub-types, and the six Fairy typing swaps EX makes. All 36 routes exist in both Vanilla and EX, Sinnoh's included."
+    "description": "The 36 route maps every adventure path is built from: the ROGUE_ROUTE naming scheme, the seven terrain types (Field, Forest, Cave, Mountain, WaterFront, Urban and Island), each route's three-type wild table, forest/cave item drop rarity bonuses, the calm/average/tough route sub-types, and the six Fairy typing swaps EX makes. All 36 routes exist in both Vanilla and EX, Sinnoh's included."
   },
   "prose": [
     {
@@ -14,7 +14,7 @@
       "id": "type-taxonomy",
       "heading": "Route types and wild Pokémon",
       "text": "Each route carries a wild type table of exactly three types (for example, Hoenn Forest 0: Bug, Ghost, Poison). Think pool, not roster: when a Route room is placed, the game gathers every non-legendary species matching any of those three types, directly or through an evolution, and fills the grass encounter table from that pool. Calm routes get 5 slots, Average 3 and Tough 2, and wild-encounter Charms and Curses can add or subtract slots. The first slot is reserved for the room's hint type, one of the table's three cycled by the room's position on the path board. If the pool holds a species of that type, the slot is guaranteed to be it; if not, any pool species can fill in, and the remaining slots stay random. The battle you actually face then draws a random slot from the table, skipping recent repeats, so the hint type biases the table but never guarantees a particular encounter. Water encounters work separately: 2 slots on Calm, 1 on Average and Tough, all from a Water-type-only table fixed at the start of the run, never from the route's three types. Those same three types also drive the route's themed weather. The sub-type's weather roll (5%, 25% or 45%, never rolled at the first ladder stage before your first badge) picks one of the three types at random, and only types with a weather can change it; Normal, Flying and Dragon have none. Each route can also define an item drop rarity bonus, added to every item drop it makes. Forests and caves are therefore the best routes for item hunting.",
-      "terrains": ["Field", "Forest", "Cave", "Mountain", "WaterFront", "Urban"]
+      "terrains": ["Field", "Forest", "Cave", "Mountain", "WaterFront", "Urban", "Island"]
     },
     {
       "id": "calm-average-tough",

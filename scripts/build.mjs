@@ -19,7 +19,8 @@
  *    - every record needs `name` and `source`
  *    - every record's `versions` is a non-empty subset of { "vanilla", "ex" }
  *    - every record's optional `differences` maps version keys ("vanilla",
- *      "ex") to either a free-form string or, for structured differences
+ *      "ex") — a subset of the record's `versions`, except for the
+ *      whitelisted EX-only settings toggles — to either a free-form string or, for structured differences
  *      (data/quests.json), an object whose keys are a subset of
  *      { description, trigger, rewards, requirements, display_group }
  * 2b. Asserts the four prose contracts the UI parses at run time (the site
@@ -177,14 +178,46 @@ const ALLOWED_VERSIONS = new Set(['vanilla', 'ex']);
  * "Friendship" } overlay, BerryItemToTreatBuff's ROGUE_EXPANSION
  * split). */
 const DIFFERENCE_FIELDS = new Set(['description', 'trigger', 'rewards', 'requirements', 'display_group', 'treat']);
+/**
+ * EX-only settings toggles whose `differences` is intentionally keyed by
+ * the `vanilla` build they do not ship in: the vanilla side explains the
+ * absence ("Not present in the Vanilla settings menu"), and config.js
+ * renders it through ROGUE.diffNote under EX, so the subset check below
+ * must not reject it. Keyed by record id; a new record that needs a
+ * foreign side must be added here with its own justification.
+ */
+const DIFFERENCE_VERSION_WHITELIST = new Set([
+  'toggle-affection',
+  'toggle-region-sinnoh',
+  'toggle-region-unova',
+  'toggle-region-kalos',
+  'toggle-region-alola',
+  'toggle-region-galar',
+  'toggle-region-paldea',
+]);
 const errors = [];
 
 /**
  * Validate a record's optional `differences` object. Each side (vanilla/ex)
  * is either a free-form string or an object of structured per-version field
- * values (keys limited to DIFFERENCE_FIELDS, non-empty values).
+ * values (keys limited to DIFFERENCE_FIELDS, non-empty values). The
+ * difference sides must be a subset of the record's `versions` (a side
+ * keyed by a build the record does not ship in is a data error, unless the
+ * record is whitelisted above).
  */
-function validateDifferences(ctx, recordId, differences) {
+function validateDifferences(ctx, record, differences) {
+  const recordId = (record && typeof record.id === 'string' && record.id) || (record && record.name) || 'records[?]';
+  const versions = record && Array.isArray(record.versions) ? record.versions : [];
+  if (versions.length && !DIFFERENCE_VERSION_WHITELIST.has(recordId)) {
+    for (const side of Object.keys(differences && typeof differences === 'object' && !Array.isArray(differences) ? differences : {})) {
+      if (!versions.includes(side)) {
+        fail(
+          `${ctx} ${recordId}.differences.${side} describes a build the record does not ship in` +
+            ` (record versions: ${versions.map((v) => JSON.stringify(v)).join(', ')}; differences sides must be a subset of versions)`,
+        );
+      }
+    }
+  }
   if (typeof differences !== 'object' || differences === null || Array.isArray(differences)) {
     fail(`${ctx} ${recordId}.differences must be an object`);
     return;
@@ -770,7 +803,7 @@ function validateEnvelope(file, stem, data) {
         });
       }
       if (record.differences !== undefined) {
-        validateDifferences(ctx, record.name ?? `records[${i}]`, record.differences);
+        validateDifferences(ctx, record, record.differences);
       }
     });
   }

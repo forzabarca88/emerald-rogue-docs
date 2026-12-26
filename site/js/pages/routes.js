@@ -106,11 +106,10 @@
     }
 
     /**
-     * The canonical terrain columns for the matrix: the six named
+     * The canonical terrain columns for the matrix: the seven named
      * terrain types from the type-taxonomy block's structured `terrains`
      * field (re-encoded from the trimmed prose). If it is ever removed
-     * the matrix falls back to the terrains present in the records
-     * (which then also include the seventh "Island" terrain).
+     * the matrix falls back to the terrains present in the records.
      */
     function canonicalTerrains(tax, presentTerrains) {
       var list = tax && Array.isArray(tax.terrains) ? tax.terrains : [];
@@ -271,9 +270,8 @@
      * route count) and a row-total column: the totals add up to all 36
      * routes. The grid is decorative (aria-hidden); the figcaption
      * carries the same meaning for screen readers, including the
-     * per-terrain column totals (the diagram's point), the Sinnoh
-     * routes that carry no terrain class and the seventh "Island"
-     * terrain beyond the six matrix columns. */
+     * per-terrain column totals (the diagram's point) and the Sinnoh
+     * routes that carry no terrain class. */
     function routeMatrix(terrains) {
       var regions = uniqueValues('region');
       var rows = regions.map(function (r) {
@@ -292,9 +290,9 @@
       });
       if (!rows.length || !terrains.length) return '';
 
-      /* the grid template is per-data (6 terrain columns from the
-         structured field, or 7 under the fallback to the terrains
-         present in the records) */
+      /* the grid template is per-data (terrain columns from the
+         structured field, or the terrains present in the records
+         under the fallback) */
       var gridCols =
         'grid-template-columns:minmax(0,1.3fr) ' +
         terrains
