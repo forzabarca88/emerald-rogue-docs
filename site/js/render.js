@@ -533,7 +533,9 @@
     // pins exactly 40), so a 41+ hex typo links its first 40 chars while the
     // verifier fails it loudly at its SHA existence gate: never a silent
     // skip, and CI never fetches a garbage prefix.
-    var CITATION_RE = /([A-Za-z0-9_\-./<>]+)\s+@(vanilla|origin\/expansion|[0-9a-f]{40})/g;
+    // Token class (keep in sync with scripts/verify/citations.mjs): path
+    // characters plus `*`/`?` wildcards and literal `+`/`~` filenames.
+    var CITATION_RE = /([A-Za-z0-9_\-./<>*+~?]+)\s+@(vanilla|origin\/expansion|[0-9a-f]{40})/g;
     var LINE_REF_RE = /L(\d+)(?:-(\d+))?/g; // keep in sync with scripts/verify/citations.mjs
     var CLAIM_TOKENS = ['identical', 'lines']; // keep in sync with scripts/verify/citations.mjs
     var citations = siteOrEmpty().citations;
@@ -550,7 +552,7 @@
     // Token classification mirrors classifyToken() in scripts/verify/citations.mjs (order matters: claims first).
     var classifyToken = function (token) {
       if (CLAIM_TOKENS.indexOf(token) !== -1) return 'claim';
-      if (token.indexOf('<') !== -1) return 'glob';
+      if (token.indexOf('<') !== -1 || token.indexOf('*') !== -1 || token.indexOf('?') !== -1) return 'glob';
       if (token === 'Makefile' || /\.[A-Za-z0-9]+$/.test(token)) return 'path';
       return 'continuation';
     };
@@ -602,12 +604,13 @@
       }
       var baseHref = repo + '/blob/' + sha + '/' + file;
 
-      if (kind === 'glob' || (kind === 'continuation' && file.indexOf('<') !== -1)) {
+      var wildcardIndex = Math.min.apply(null, ['<', '*', '?'].map(function (c) { var idx = file.indexOf(c); return idx === -1 ? Number.POSITIVE_INFINITY : idx; }));
+      if (kind === 'glob' || (kind === 'continuation' && wildcardIndex !== Number.POSITIVE_INFINITY)) {
         // Glob, or a continuation inheriting a glob file: link the parent
-        // directory (strip the `<…>` suffix, keep a trailing "/"); the
-        // segment carries no line anchors (the verifier skips glob line refs
-        // too, so the two parsers stay behaviorally identical).
-        var dirPrefix = file.slice(0, file.indexOf('<'));
+        // directory (strip from the first `<`/`*`/`?` wildcard, keep a
+        // trailing "/"); the segment carries no line anchors (the verifier
+        // skips glob line refs too, so the two parsers stay identical).
+        var dirPrefix = wildcardIndex === Number.POSITIVE_INFINITY ? '' : file.slice(0, wildcardIndex);
         if (dirPrefix.indexOf('/') === -1) {
           // No directory to link to: render the citation plain.
           html += ROGUE.esc(match.text);

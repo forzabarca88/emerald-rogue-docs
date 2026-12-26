@@ -46,9 +46,10 @@
  *    A lazy file whose stem collides with one of the build's own
  *    dist/data/ outputs (bundle) fails the build — it would otherwise be
  *    emitted as dist/data/<stem>.js on top of that output, clobbering it
- * 4. Emits `dist/sitemap.xml` (one absolute URL per nav page, each with a
- *    build-time `<lastmod>`; 404.html is a fallback, not a page, so it is
- *    omitted) and `dist/robots.txt` (allow all + a `Sitemap:` reference),
+ * 4. Emits `dist/sitemap.xml` (one absolute URL per nav page; 404.html is a
+ *    fallback, not a page, so it is omitted; `<lastmod>` is omitted unless
+ *    `SOURCE_DATE_EPOCH` pins it, so builds are deterministic) and
+ *    `dist/robots.txt` (allow all + a `Sitemap:` reference),
  *    generated from `data/site.json`'s `nav` order, per-page `pages` titles
  *    and descriptions, and the single base URL `site.url`. Both files are
  *    written into the temp dir BEFORE the rename, so they are part of the
@@ -66,7 +67,10 @@
  *    SAVE_VER_ID-style marker (format only; the build never reads
  *    references/), a `versions` object with non-empty string values
  *    keyed exactly by the `versions.order` ids for the documented entry
- *    (a non-empty subset for historical entries), and a non-empty
+ *    (a non-empty subset for historical entries) and, for the documented
+ *    entry, equal to `scripts/verify/baseline.json`'s version fields
+ *    (`vanilla`/`ex` map to the baseline's `vanilla`/`expansion`), and a
+ *    non-empty
  *    `source`; `documented` must name exactly one list id and that
  *    entry must be `list[0]`. Release ids are plain strings (not
  *    BUNDLE_ID-shaped): "2.2.1" legitimately starts with a digit, and
@@ -92,6 +96,7 @@ import {
   readdirSync,
   renameSync,
   rmSync,
+  statSync,
   writeFileSync,
 } from 'node:fs';
 import path from 'node:path';
@@ -138,6 +143,20 @@ function* walkFiles(dir) {
   }
 }
 
+/** Relative paths of every entry (files and directories) under `dir`. */
+function collectEntryPaths(dir) {
+  const paths = new Set();
+  const walk = (current) => {
+    for (const entry of readdirSync(current, { withFileTypes: true })) {
+      const p = path.join(current, entry.name);
+      paths.add(path.relative(dir, p));
+      if (entry.isDirectory()) walk(p);
+    }
+  };
+  walk(dir);
+  return paths;
+}
+
 /** Every entry of `live` (recursive) that has no counterpart in `fresh` —
  * the stale entries a publish removes after the atomic per-file renames. */
 function* staleEntries(live, fresh) {
@@ -170,6 +189,10 @@ function validateDifferences(ctx, recordId, differences) {
     fail(`${ctx} ${recordId}.differences must be an object`);
     return;
   }
+  if (Object.keys(differences).length === 0) {
+    fail(`${ctx} ${recordId}.differences must not be an empty object`);
+    return;
+  }
   for (const [side, value] of Object.entries(differences)) {
     if (!ALLOWED_VERSIONS.has(side)) {
       fail(`${ctx} ${recordId}.differences has unknown side ${JSON.stringify(side)} (allowed: "vanilla", "ex")`);
@@ -194,10 +217,18 @@ function validateDifferences(ctx, recordId, differences) {
             ` (allowed: ${[...DIFFERENCE_FIELDS].map((f) => `"${f}"`).join(', ')})`,
         );
       }
-      if (typeof fieldValue !== 'string' && !Array.isArray(fieldValue)) {
+      if (typeof fieldValue === 'string') {
+        if (fieldValue.trim().length === 0) {
+          fail(`${ctx} ${recordId}.differences.${side}.${field} must not be an empty string`);
+        }
+      } else if (Array.isArray(fieldValue)) {
+        if (fieldValue.length === 0) {
+          fail(`${ctx} ${recordId}.differences.${side}.${field} must not be an empty array`);
+        } else if (fieldValue.some((v) => typeof v !== 'string' || v.trim().length === 0)) {
+          fail(`${ctx} ${recordId}.differences.${side}.${field} must contain only non-empty strings`);
+        }
+      } else {
         fail(`${ctx} ${recordId}.differences.${side}.${field} must be a string or an array of strings`);
-      } else if (Array.isArray(fieldValue) && fieldValue.some((v) => typeof v !== 'string')) {
-        fail(`${ctx} ${recordId}.differences.${side}.${field} must contain only strings`);
       }
     }
   }
@@ -247,7 +278,13 @@ function checkQuestDisplayGroups(file, data) {
 /** safari: the slot diagram parses "N–M are regular/legendary" from the record. */
 function checkSafariSlotLayout(file, data) {
   const rec = (Array.isArray(data.records) ? data.records : []).find((r) => r && r.id === 'pool-slot-layout');
-  if (!rec) return;
+  if (!rec) {
+    fail(
+      `data/${file}: missing the "pool-slot-layout" record the safari slot contract anchors to` +
+        ' — the contract cannot pass vacuously; restore the record (with the "N–M are regular/legendary" phrasing) or remove the contract',
+    );
+    return;
+  }
   const desc = String(rec.description || '');
   for (const role of ['regular', 'legendary']) {
     // the exact phrasing site/js/pages/safari.js slotRange() matches
@@ -280,7 +317,13 @@ function checkRoutesWildTypes(file, data) {
 /** campaigns: the trigger record lists ≥5 "'PHRASE' (Name)" hidden phrases. */
 function checkCampaignTrigger(file, data) {
   const rec = (Array.isArray(data.records) ? data.records : []).find((r) => r && r.id === 'campaign-trigger');
-  if (!rec) return;
+  if (!rec) {
+    fail(
+      `data/${file}: missing the "campaign-trigger" record the campaigns contract anchors to` +
+        ' — the contract cannot pass vacuously; restore the record (with at least 5 hidden phrases) or remove the contract',
+    );
+    return;
+  }
   // the exact pattern site/js/pages/config.js parsePhrases() uses
   const pattern = /'([A-Z][A-Z0-9 ]+?)'\s*\(([A-Za-z]+(?: [A-Za-z]+)*)\)/g;
   const count = (String(rec.description || '').match(pattern) ?? []).length;
@@ -524,17 +567,80 @@ function validateReleases(siteData) {
       fail(`${ctx} "releases.documented" (${JSON.stringify(documented)}) must name exactly one "releases.list" entry (found ${matches.length})`);
     } else if (!list[0] || typeof list[0] !== 'object' || list[0].id !== documented) {
       fail(`${ctx} "releases.documented" (${JSON.stringify(documented)}) must name the first entry of "releases.list" (list[0] is ${JSON.stringify(list[0] && list[0].id)}): the list is newest-first and the documented release leads it`);
+    } else {
+      // The documented release is the baseline lockstep (issue #253): its
+      // per-branch versions must equal scripts/verify/baseline.json's
+      // version fields (this file is in scripts/, not references/, so
+      // reading it keeps the build's never-read-references/ rule intact).
+      const baseline = loadBaselineVersions();
+      if (baseline) {
+        const entry = list[0];
+        if (entry.versions && typeof entry.versions === 'object' && !Array.isArray(entry.versions)) {
+          for (const orderId of order) {
+            const baselineKey = BASELINE_KEY_BY_ORDER_ID[orderId];
+            if (!baselineKey || !(orderId in entry.versions)) continue;
+            const expected = baseline[baselineKey];
+            if (entry.versions[orderId] !== expected) {
+              fail(
+                `${ctx} releases.list[0].versions.${orderId} (${JSON.stringify(entry.versions[orderId])})` +
+                  ` must equal scripts/verify/baseline.json ${baselineKey}.version (${JSON.stringify(expected)})` +
+                  ' — bump data/site.json and scripts/verify/baseline.json together',
+              );
+            }
+          }
+        }
+      }
     }
   }
 }
 
+/** `versions.order` id → `scripts/verify/baseline.json` branch key. */
+const BASELINE_KEY_BY_ORDER_ID = { vanilla: 'vanilla', ex: 'expansion', expansion: 'expansion' };
+
+/** Read baseline version strings (fail by name on a missing/invalid baseline). */
+function loadBaselineVersions() {
+  const baselinePath = path.join(root, 'scripts', 'verify', 'baseline.json');
+  let baseline;
+  try {
+    baseline = JSON.parse(readFileSync(baselinePath, 'utf8'));
+  } catch (err) {
+    fail(`data/site.json: cannot read scripts/verify/baseline.json to check the documented release against it — ${err.message}`);
+    return null;
+  }
+  const versions = {};
+  for (const key of ['vanilla', 'expansion']) {
+    const version = baseline && baseline[key] ? baseline[key].version : undefined;
+    if (!isNonEmptyString(version)) {
+      fail(`data/site.json: scripts/verify/baseline.json ${key}.version must be a non-empty string to check the documented release against it`);
+      return null;
+    }
+    versions[key] = version;
+  }
+  return versions;
+}
+
 /** sitemap.xml: one `<url>` per nav page (404.html is a fallback, not a page —
- * never listed), each with the build time as `<lastmod>`. */
+ * never listed). `<lastmod>` is optional in the sitemap protocol and is
+ * emitted only when a caller supplies one (derived from
+ * SOURCE_DATE_EPOCH), so the default build output is deterministic. */
 function sitemapXml(pages, lastmod) {
   const urls = pages
-    .map((p) => `  <url>\n    <loc>${xmlEscape(p.url)}</loc>\n    <lastmod>${lastmod}</lastmod>\n  </url>`)
+    .map(
+      (p) =>
+        `  <url>\n    <loc>${xmlEscape(p.url)}</loc>${lastmod ? `\n    <lastmod>${lastmod}</lastmod>` : ''}\n  </url>`,
+    )
     .join('\n');
   return `<?xml version="1.0" encoding="UTF-8"?>\n<urlset xmlns="http://www.sitemaps.org/schemas/sitemap/0.9">\n${urls}\n</urlset>\n`;
+}
+
+/** Deterministic `<lastmod>` from SOURCE_DATE_EPOCH (seconds), else undefined. */
+function sourceDateEpochLastmod(env = process.env) {
+  const raw = env.SOURCE_DATE_EPOCH;
+  if (typeof raw !== 'string' || !/^\d+$/.test(raw)) return undefined;
+  const epoch = Number(raw);
+  if (!Number.isSafeInteger(epoch)) return undefined;
+  const date = new Date(epoch * 1000);
+  return Number.isNaN(date.getTime()) ? undefined : date.toISOString();
 }
 
 /** robots.txt: allow every crawler and point at the sitemap. */
@@ -612,6 +718,9 @@ function validateEnvelope(file, stem, data) {
   if (!isNonEmptyString(meta.title)) {
     fail(`${ctx} "meta.title" must be a non-empty string`);
   }
+  if ('lazy' in meta && typeof meta.lazy !== 'boolean') {
+    fail(`${ctx} "meta.lazy" must be a boolean when present, got ${JSON.stringify(meta.lazy)}`);
+  }
 
   const hasProse = Array.isArray(data.prose);
   const hasRecords = Array.isArray(data.records);
@@ -649,9 +758,14 @@ function validateEnvelope(file, stem, data) {
       if (!Array.isArray(versions) || versions.length === 0) {
         fail(`${ctx} records[${i}].versions must be a non-empty array`);
       } else {
+        const seenVersions = new Set();
         versions.forEach((v) => {
           if (!ALLOWED_VERSIONS.has(v)) {
             fail(`${ctx} records[${i}].versions contains unknown version ${JSON.stringify(v)} (allowed: "vanilla", "ex")`);
+          } else if (seenVersions.has(v)) {
+            fail(`${ctx} records[${i}].versions contains duplicate version ${JSON.stringify(v)}`);
+          } else {
+            seenVersions.add(v);
           }
         });
       }
@@ -751,7 +865,7 @@ function main() {
     // SEO files are written into the temp dir BEFORE the publish below, so
     // they are part of the same in-place publish — readers of dist/ never
     // see a build missing its sitemap.xml / robots.txt.
-    writeFileSync(path.join(tmpDir, 'sitemap.xml'), sitemapXml(seo.pages, new Date().toISOString()), 'utf8');
+    writeFileSync(path.join(tmpDir, 'sitemap.xml'), sitemapXml(seo.pages, sourceDateEpochLastmod()), 'utf8');
     writeFileSync(path.join(tmpDir, 'robots.txt'), robotsTxt(seo.base), 'utf8');
     // Canonical links (issue #191) are injected into the copied shells the
     // same way — same temp dir, same atomic publish, same base URL.
@@ -781,15 +895,42 @@ function main() {
   // removed only after every rename has landed.
   // Stale entries must be enumerated BEFORE the renames — the files are
   // moved out of the temp dir as they are published, so the comparison
-  // tree has to be read while it is still complete.
+  // tree has to be read while it is still complete. The fresh entry set
+  // is captured at the same moment, so each stale entry can be
+  // re-verified against it immediately before deletion.
+  //
+  // Concurrency contract: this re-verification only guards against an
+  // entry this build itself ships. Concurrent builds MUST use identical
+  // inputs (site/ + data/ + baseline) — as under `node --test`, where
+  // every build publishes the same tree and last-writer-wins is harmless.
+  // Builds with different inputs must be serialised (e.g. with a lock);
+  // one build's stale set can otherwise name a file another build
+  // legitimately publishes, and this build would delete it.
   const stale = [...staleEntries(distDir, tmpDir)];
-  for (const file of walkFiles(tmpDir)) {
-    const target = path.join(distDir, path.relative(tmpDir, file));
-    mkdirSync(path.dirname(target), { recursive: true });
-    renameSync(file, target);
-  }
-  for (const entry of stale) {
-    rmSync(entry, { recursive: true, force: true });
+  const freshPaths = collectEntryPaths(tmpDir);
+  try {
+    for (const file of walkFiles(tmpDir)) {
+      const target = path.join(distDir, path.relative(tmpDir, file));
+      mkdirSync(path.dirname(target), { recursive: true });
+      // A fresh file cannot atomically rename onto a directory of the
+      // same name (and vice versa): drop a target whose type differs
+      // from the fresh entry first, then rename onto the clear path.
+      if (existsSync(target) && statSync(target).isDirectory()) {
+        rmSync(target, { recursive: true, force: true });
+      }
+      renameSync(file, target);
+    }
+    for (const entry of stale) {
+      // Re-verify immediately before deletion: if the entry is in the
+      // fresh set captured above, a concurrent build (or this publish)
+      // has shipped it since enumeration — never delete fresh output.
+      if (freshPaths.has(path.relative(distDir, entry))) continue;
+      rmSync(entry, { recursive: true, force: true });
+    }
+  } catch (err) {
+    // A mid-publish failure must not strand an orphaned dist.tmp-<pid>.
+    rmSync(tmpDir, { recursive: true, force: true });
+    throw err;
   }
   rmSync(tmpDir, { recursive: true, force: true });
 

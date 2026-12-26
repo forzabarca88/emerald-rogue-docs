@@ -427,9 +427,15 @@ test('merge tries REST first and falls back to GraphQL only on 404', async () =>
 });
 
 test('merge rethrows non-404 REST failures without any GraphQL attempt', async () => {
-  // ARRANGE / ACT / ASSERT — for 422 and 500, the REST error surfaces
-  // as-is and no fallback call (PR fetch or GraphQL) is ever made.
-  for (const status of [422, 500]) {
+  // ARRANGE / ACT / ASSERT — a 422 is a permanent client error and is
+  // never retried; a 500 is transient, so request() retries it (default
+  // 3 retries, 4 attempts) and then surfaces the error as-is. Neither
+  // ever falls back to GraphQL.
+  const cases = [
+    { status: 422, expectedCalls: 1 },
+    { status: 500, expectedCalls: 4 },
+  ];
+  for (const { status, expectedCalls } of cases) {
     const { fetchImpl, calls } = fakeFetch((call) => {
       if (call.url.includes('/pulls/7/merge')) {
         return { status, body: { message: `merge rejected with ${status}` } };
@@ -441,9 +447,8 @@ test('merge rethrows non-404 REST failures without any GraphQL attempt', async (
       client.mergePr(7),
       (err) => err instanceof GithubApiError && err.status === status,
     );
-    assert.equal(calls.length, 1);
-    assert.equal(calls[0].method, 'PUT');
-    assert.ok(calls[0].url.endsWith('/pulls/7/merge'));
+    assert.equal(calls.length, expectedCalls, `status ${status} must be attempted ${expectedCalls} time(s)`);
+    assert.ok(calls.every((call) => call.method === 'PUT' && call.url.endsWith('/pulls/7/merge')));
   }
 });
 
@@ -707,4 +712,215 @@ test('--owner and --repo are validated before any transport runs', async () => {
   // ASSERT — exit 0 and the planned call targets the validated owner/repo.
   assert.equal(ok, 0);
   assert.ok(logs.some((line) => line.includes('/repos/octocat/hello-world/pulls')), 'planned call must target the validated owner/repo:\n' + logs.join('\n'));
+});
+
+test('request retries transient 5xx and network failures, never 4xx', async () => {
+  // ARRANGE — 503 twice, then success; a network throw twice, then success;
+  // and a 404 that must surface immediately.
+  let attempts = 0;
+  const flaky = fakeFetch(() => {
+    attempts += 1;
+    return attempts < 3 ? { status: 503, body: { message: 'unavailable' } } : { body: { ok: true } };
+  });
+  const client = makeClient({ fetch: flaky.fetchImpl });
+  // ACT — one request through the flaky transport.
+  const result = await client.request({ method: 'GET', path: '/repos/forzabarca88/emerald-rogue-docs' });
+  // ASSERT — the retry eventually succeeds, after three wire attempts.
+  assert.deepEqual(result, { ok: true });
+  assert.equal(flaky.calls.length, 3);
+
+  let netAttempts = 0;
+  const netFlaky = fakeFetch(() => {
+    netAttempts += 1;
+    if (netAttempts < 3) throw new Error('socket hang up');
+    return { body: { ok: true } };
+  });
+  const netClient = makeClient({ fetch: netFlaky.fetchImpl });
+  const netResult = await netClient.request({ method: 'GET', path: '/repos/forzabarca88/emerald-rogue-docs' });
+  assert.deepEqual(netResult, { ok: true });
+  assert.equal(netFlaky.calls.length, 3);
+
+  const notFound = fakeFetch(() => ({ status: 404, body: { message: 'Not Found' } }));
+  const notFoundClient = makeClient({ fetch: notFound.fetchImpl });
+  await assert.rejects(
+    notFoundClient.request({ method: 'GET', path: '/repos/forzabarca88/emerald-rogue-docs/nope' }),
+    (err) => err instanceof GithubApiError && err.status === 404,
+  );
+  assert.equal(notFound.calls.length, 1, 'a 4xx must not be retried');
+});
+
+test('waitForCi keeps polling through transient 5xx/network failures until green', async () => {
+  // ARRANGE — request retries disabled so the poll loop itself must
+  // absorb the transient failures: 500, then a network throw, then green.
+  const sha = '0123456789abcdef0123456789abcdef01234567';
+  let poll = 0;
+  const { fetchImpl, calls } = fakeFetch(() => {
+    poll += 1;
+    if (poll === 1) return { status: 500, body: { message: 'boom' } };
+    if (poll === 2) throw new Error('connection reset');
+    return { body: { workflow_runs: [{ id: 9, status: 'completed', conclusion: 'success' }] } };
+  });
+  const client = makeClient({ fetch: fetchImpl, config: { requestRetries: 0 } });
+  // ACT — wait for CI.
+  const result = await client.waitForCi({ headSha: sha, maxAttempts: 5, intervalMs: 0 });
+  // ASSERT — green on the third poll instead of aborting on the first error.
+  assert.equal(result.green, true);
+  assert.equal(result.attempts, 3);
+  assert.equal(calls.length, 3);
+});
+
+test('ship requires pr.head.sha and never falls back to local HEAD', async () => {
+  // ARRANGE — openPr returns a PR with no head.sha at all; the local
+  // rev-parse transport would happily supply one, which must not happen.
+  const { fetchImpl, calls } = fakeFetch((call) => {
+    if (call.method === 'POST' && call.url.endsWith('/pulls')) return { body: { number: 42 } };
+    throw new Error(`unexpected call: ${call.method} ${call.url}`);
+  });
+  const { run, calls: gitCalls } = fakeRun('0123456789abcdef0123456789abcdef01234567\n');
+  const client = makeClient({ fetch: fetchImpl, run });
+  // ACT + ASSERT — ship refuses without a PR head SHA, before any CI poll.
+  await assert.rejects(
+    client.ship({ branch: 'fix/no-head-sha', title: 't', body: 'x' }),
+    (err) => err instanceof UsageError && /pr\.head\.sha/.test(err.message),
+  );
+  assert.deepEqual(gitCalls, [['git', 'push', 'origin', 'fix/no-head-sha']], 'local HEAD must never be consulted');
+  assert.ok(calls.every((call) => !call.url.includes('/actions/runs')));
+});
+
+test('unknown flags are usage errors, per-command and global', async () => {
+  // ARRANGE — recording transports that must stay untouched.
+  const { fetchImpl, calls } = fakeFetch(() => ({ body: {} }));
+  const deps = {
+    fetch: fetchImpl,
+    run: fakeRun('').run,
+    env: { GH_TOKEN: 'test-token' },
+    log: () => {},
+    err: () => {},
+    sleep: () => Promise.resolve(),
+  };
+  const sha = '0123456789abcdef0123456789abcdef01234567';
+  // ACT — a wholly unknown flag, a flag valid for another command, and
+  // an unknown flag on wait-ci.
+  const bogus = await main(['open-pr', '--head', 'b', '--title', 't', '--body', 'x', '--bogus', 'y'], deps);
+  const wrongCommand = await main(['push', 'b', '--sha', sha], deps);
+  const ciBogus = await main(['wait-ci', '--head-sha', sha, '--bogus'], deps);
+  const bareBogus = await main(['--bogus'], deps);
+  // ASSERT — all exit 2, nothing executed.
+  assert.equal(bogus, 2);
+  assert.equal(wrongCommand, 2);
+  assert.equal(ciBogus, 2);
+  assert.equal(bareBogus, 2);
+  assert.equal(calls.length, 0);
+});
+
+test('intFlag rejects malformed numbers like 60abc', async () => {
+  // ARRANGE — recording transports that must stay untouched.
+  const { fetchImpl, calls } = fakeFetch(() => ({ body: {} }));
+  const deps = {
+    fetch: fetchImpl,
+    run: fakeRun('').run,
+    env: { GH_TOKEN: 'test-token' },
+    log: () => {},
+    err: () => {},
+    sleep: () => Promise.resolve(),
+  };
+  const sha = '0123456789abcdef0123456789abcdef01234567';
+  // ACT — trailing junk, a decimal, a junky issue and a junky timeout.
+  assert.equal(await main(['wait-ci', '--head-sha', sha, '--max-attempts', '60abc'], deps), 2);
+  assert.equal(await main(['wait-ci', '--head-sha', sha, '--poll-interval-ms', '1.5'], deps), 2);
+  assert.equal(await main(['open-pr', '--head', 'b', '--title', 't', '--body', 'x', '--issue', '223x'], deps), 2);
+  assert.equal(await main(['--request-timeout-ms', '30s', 'wait-ci', '--head-sha', sha], deps), 2);
+  assert.equal(await main(['merge', '60abc'], deps), 2);
+  assert.equal(calls.length, 0);
+  // ASSERT — a well-formed integer still works in dry-run mode.
+  assert.equal(await main(['--dry-run', 'wait-ci', '--head-sha', sha, '--max-attempts', '60'], deps), 0);
+});
+
+test('dry-run ship previews a plausible PR number and the forced GraphQL fallback', async () => {
+  // ARRANGE — a dry-run client whose transports must never run.
+  const logs = [];
+  const client = createClient({
+    fetch: async () => { throw new Error('fetch must not run in dry-run'); },
+    run: async () => { throw new Error('git must not run in dry-run'); },
+    env: {},
+    log: (line) => logs.push(String(line)),
+    dryRun: true,
+  });
+  // ACT — ship the whole loop in dry-run.
+  const shipped = await client.ship({ branch: 'fix/dry-run', title: 't', body: 'x' });
+  // ASSERT — the synthetic PR is #1, not #0, and the merge is previewed.
+  assert.equal(shipped.pr.number, 1);
+  assert.ok(logs.some((line) => line.includes('Would have merged PR #1 via REST')), logs.join('\n'));
+  assert.ok(!logs.some((line) => line.includes('PR #0')), logs.join('\n'));
+
+  // ARRANGE — a dry-run client that forces the 404 -> GraphQL path.
+  const gqlLogs = [];
+  const gqlClient = createClient({
+    fetch: async () => { throw new Error('fetch must not run in dry-run'); },
+    run: async () => { throw new Error('git must not run in dry-run'); },
+    env: {},
+    log: (line) => gqlLogs.push(String(line)),
+    dryRun: true,
+    forceGraphqlMerge: true,
+  });
+  // ACT — merge in forced-GraphQL dry-run mode.
+  const merged = await gqlClient.mergePr(1);
+  // ASSERT — the fallback is previewed end to end, with no real calls.
+  assert.equal(merged.merged, true);
+  assert.ok(gqlLogs.some((line) => /returned 404; falling back to the GraphQL/.test(line)), gqlLogs.join('\n'));
+  assert.ok(gqlLogs.some((line) => line.includes('[dry-run] GET') && line.includes('/pulls/1')), gqlLogs.join('\n'));
+  assert.ok(gqlLogs.some((line) => line.includes('[dry-run] POST /graphql')), gqlLogs.join('\n'));
+  assert.ok(gqlLogs.some((line) => line.includes('Would have merged PR #1 via GraphQL')), gqlLogs.join('\n'));
+
+  // ARRANGE — the CLI flag that forces the fallback needs dry-run mode.
+  const cliDeps = {
+    fetch: async () => { throw new Error('fetch must not run'); },
+    run: async () => { throw new Error('git must not run'); },
+    env: {},
+    log: () => {},
+    err: () => {},
+    sleep: () => Promise.resolve(),
+  };
+  assert.equal(await main(['merge', '1', '--force-graphql-merge'], cliDeps), 2);
+  assert.equal(await main(['--dry-run', 'merge', '1', '--force-graphql-merge'], cliDeps), 0);
+});
+
+test('ship post-merge failures say the merge completed and which follow-up failed', async () => {
+  // ARRANGE — a ship that merges cleanly, then fails on branch deletion.
+  const sha = '0123456789abcdef0123456789abcdef01234567';
+  const failingDelete = fakeFetch((call) => {
+    if (call.method === 'POST' && call.url.endsWith('/pulls')) return { body: { number: 42, head: { sha } } };
+    if (call.method === 'GET' && call.url.includes('/actions/runs')) return { body: { workflow_runs: [{ id: 1, status: 'completed', conclusion: 'success' }] } };
+    if (call.method === 'PUT' && call.url.includes('/merge')) return { body: { merged: true, sha } };
+    if (call.method === 'DELETE') return { status: 403, body: { message: 'Forbidden' } };
+    throw new Error(`unexpected call: ${call.method} ${call.url}`);
+  });
+  const { run, calls: gitCalls } = fakeRun('');
+  const client = makeClient({ fetch: failingDelete.fetchImpl, run });
+  // ACT + ASSERT — the error is a post-merge error, not a merge failure.
+  await assert.rejects(
+    client.ship({ branch: 'fix/post-merge', title: 't', body: 'x' }),
+    (err) => /merged/i.test(err.message) && /deleteBranch/.test(err.message),
+  );
+  assert.deepEqual(gitCalls, [['git', 'push', 'origin', 'fix/post-merge']], 'syncMain must not run after a failed deleteBranch');
+
+  // ARRANGE — deletion succeeds, but syncing main fails.
+  const okApi = fakeFetch((call) => {
+    if (call.method === 'POST' && call.url.endsWith('/pulls')) return { body: { number: 43, head: { sha } } };
+    if (call.method === 'GET' && call.url.includes('/actions/runs')) return { body: { workflow_runs: [{ id: 1, status: 'completed', conclusion: 'success' }] } };
+    if (call.method === 'PUT' && call.url.includes('/merge')) return { body: { merged: true, sha } };
+    if (call.method === 'DELETE') return { body: {} };
+    throw new Error(`unexpected call: ${call.method} ${call.url}`);
+  });
+  const syncGitCalls = [];
+  const syncRun = async (argv) => {
+    syncGitCalls.push(argv);
+    if (argv[1] === 'checkout') throw new Error('git checkout main failed');
+    return { stdout: '', stderr: '' };
+  };
+  const syncClient = makeClient({ fetch: okApi.fetchImpl, run: syncRun });
+  await assert.rejects(
+    syncClient.ship({ branch: 'fix/post-merge-2', title: 't', body: 'x' }),
+    (err) => /merged/i.test(err.message) && /syncMain/.test(err.message),
+  );
 });

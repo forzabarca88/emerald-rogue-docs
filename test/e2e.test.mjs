@@ -68,7 +68,7 @@ import { test, after } from 'node:test';
 import assert from 'node:assert/strict';
 import { spawn, spawnSync } from 'node:child_process';
 import vm from 'node:vm';
-import { cpSync, existsSync, mkdtempSync, readdirSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
+import { cpSync, existsSync, mkdirSync, mkdtempSync, readdirSync, readFileSync, rmSync, statSync, writeFileSync } from 'node:fs';
 import os from 'node:os';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
@@ -1538,5 +1538,166 @@ test('every served page wires in the release state script (release.js after vers
   } finally {
     await new Promise((resolve) => server.close(resolve));
     server = undefined;
+  }
+});
+
+test('publish replaces a target whose type differs and removes stale entries', () => {
+  // ARRANGE — a temp copy of the build inputs, with dist/ pre-seeded
+  // wrongly: dist/index.html as a directory (type differs from the fresh
+  // file) and stale entries this build no longer ships.
+  const tmpRoot = mkdtempSync(path.join(os.tmpdir(), 'build-publish-'));
+  try {
+    cpSync(path.join(root, 'site'), path.join(tmpRoot, 'site'), { recursive: true });
+    cpSync(path.join(root, 'scripts'), path.join(tmpRoot, 'scripts'), { recursive: true });
+    cpSync(path.join(root, 'data'), path.join(tmpRoot, 'data'), { recursive: true });
+    mkdirSync(path.join(tmpRoot, 'dist', 'index.html'), { recursive: true });
+    writeFileSync(path.join(tmpRoot, 'dist', 'index.html', 'junk.txt'), 'stale');
+    writeFileSync(path.join(tmpRoot, 'dist', 'stale.txt'), 'stale');
+    mkdirSync(path.join(tmpRoot, 'dist', 'old-dir'), { recursive: true });
+    writeFileSync(path.join(tmpRoot, 'dist', 'old-dir', 'file.txt'), 'stale');
+
+    // ACT — run the real build against the pre-seeded dist/
+    const result = spawnSync(process.execPath, ['scripts/build.mjs'], { cwd: tmpRoot, encoding: 'utf8' });
+
+    // ASSERT — the directory is replaced by the fresh file, stale entries
+    // are gone, and no temp publish dir is left behind.
+    assert.equal(result.status, 0, `build exited non-zero:\n${result.stdout}\n${result.stderr}`);
+    assert.ok(statSync(path.join(tmpRoot, 'dist', 'index.html')).isFile(), 'dist/index.html must be a file, not the pre-seeded directory');
+    assert.ok(!existsSync(path.join(tmpRoot, 'dist', 'stale.txt')), 'stale dist/stale.txt must be removed');
+    assert.ok(!existsSync(path.join(tmpRoot, 'dist', 'old-dir')), 'stale dist/old-dir must be removed');
+    assert.deepEqual(readdirSync(tmpRoot).filter((f) => f.startsWith('dist.tmp-')), [], 'no dist.tmp-* residue');
+  } finally {
+    rmSync(tmpRoot, { recursive: true, force: true });
+  }
+});
+
+test('sitemap.xml is deterministic: lastmod only from SOURCE_DATE_EPOCH', () => {
+  // ARRANGE — two temp copies of the build inputs, built once with a
+  // pinned SOURCE_DATE_EPOCH and once without it.
+  const buildIn = (env) => {
+    const tmpRoot = mkdtempSync(path.join(os.tmpdir(), 'build-sitemap-'));
+    cpSync(path.join(root, 'site'), path.join(tmpRoot, 'site'), { recursive: true });
+    cpSync(path.join(root, 'scripts'), path.join(tmpRoot, 'scripts'), { recursive: true });
+    cpSync(path.join(root, 'data'), path.join(tmpRoot, 'data'), { recursive: true });
+    const cleanEnv = { ...process.env };
+    delete cleanEnv.SOURCE_DATE_EPOCH;
+    const result = spawnSync(process.execPath, ['scripts/build.mjs'], { cwd: tmpRoot, encoding: 'utf8', env: { ...cleanEnv, ...env } });
+    assert.equal(result.status, 0, `build exited non-zero:\n${result.stdout}\n${result.stderr}`);
+    const sitemap = readFileSync(path.join(tmpRoot, 'dist', 'sitemap.xml'), 'utf8');
+    rmSync(tmpRoot, { recursive: true, force: true });
+    return sitemap;
+  };
+  // ACT
+  const pinned = buildIn({ SOURCE_DATE_EPOCH: '1700000000' });
+  const first = buildIn({});
+  const second = buildIn({});
+  // ASSERT — pinned epoch derives the lastmod; unpinned builds omit it
+  // entirely and are byte-identical (no build-time nondeterminism).
+  assert.ok(pinned.includes(`<lastmod>${new Date(1700000000 * 1000).toISOString()}</lastmod>`), pinned);
+  assert.ok(!first.includes('<lastmod>'), `unpinned sitemap must omit <lastmod>:\n${first}`);
+  assert.equal(first, second, 'two unpinned builds must produce identical sitemap.xml');
+});
+
+test('a missing prose-contract anchor record fails the build by record id', () => {
+  // ARRANGE — temp copies with the safari slot-layout / campaigns trigger
+  // anchor record removed: the contract must fail, not silently skip.
+  const cases = [
+    { file: 'safari.json', id: 'pool-slot-layout' },
+    { file: 'campaigns.json', id: 'campaign-trigger' },
+  ];
+  for (const { file, id } of cases) {
+    const tmpRoot = mkdtempSync(path.join(os.tmpdir(), 'build-anchor-'));
+    try {
+      cpSync(path.join(root, 'site'), path.join(tmpRoot, 'site'), { recursive: true });
+      cpSync(path.join(root, 'scripts'), path.join(tmpRoot, 'scripts'), { recursive: true });
+      cpSync(path.join(root, 'data'), path.join(tmpRoot, 'data'), { recursive: true });
+      const dataPath = path.join(tmpRoot, 'data', file);
+      const data = JSON.parse(readFileSync(dataPath, 'utf8'));
+      data.records = data.records.filter((r) => r && r.id !== id);
+      writeFileSync(dataPath, JSON.stringify(data));
+      // ACT
+      const result = spawnSync(process.execPath, ['scripts/build.mjs'], { cwd: tmpRoot, encoding: 'utf8' });
+      // ASSERT
+      assert.equal(result.status, 1, `build with missing ${id} unexpectedly succeeded:\n${result.stdout}`);
+      assert.ok(result.stderr.includes(id), `error must name the missing record ${id}:\n${result.stderr}`);
+      assert.ok(!existsSync(path.join(tmpRoot, 'dist')), 'a failing build must not publish a dist/');
+    } finally {
+      rmSync(tmpRoot, { recursive: true, force: true });
+    }
+  }
+});
+
+test('poisoned envelope shapes fail the build (meta.lazy type, duplicate versions, empty differences)', () => {
+  // ARRANGE — temp copies poisoning one envelope rule each in timeofday.json.
+  const cases = [
+    { what: 'meta.lazy is not a boolean', poison: (data) => { data.meta.lazy = 'yes'; }, expect: /meta\.lazy/ },
+    { what: 'duplicate record versions', poison: (data) => { data.records[0].versions = ['vanilla', 'vanilla']; }, expect: /duplicate/ },
+    { what: 'differences is an empty object', poison: (data) => { data.records[0].differences = {}; }, expect: /differences/ },
+    { what: 'structured difference is an empty string', poison: (data) => { data.records[0].differences = { vanilla: { description: '' } }; }, expect: /description/ },
+    { what: 'structured difference is an empty array', poison: (data) => { data.records[0].differences = { vanilla: { rewards: [] } }; }, expect: /rewards/ },
+    { what: 'structured difference array has an empty element', poison: (data) => { data.records[0].differences = { vanilla: { rewards: [''] } }; }, expect: /rewards/ },
+  ];
+  for (const { what, poison, expect } of cases) {
+    const tmpRoot = mkdtempSync(path.join(os.tmpdir(), 'build-envelope-'));
+    try {
+      cpSync(path.join(root, 'site'), path.join(tmpRoot, 'site'), { recursive: true });
+      cpSync(path.join(root, 'scripts'), path.join(tmpRoot, 'scripts'), { recursive: true });
+      cpSync(path.join(root, 'data'), path.join(tmpRoot, 'data'), { recursive: true });
+      const dataPath = path.join(tmpRoot, 'data', 'timeofday.json');
+      const data = JSON.parse(readFileSync(dataPath, 'utf8'));
+      poison(data);
+      writeFileSync(dataPath, JSON.stringify(data));
+      // ACT
+      const result = spawnSync(process.execPath, ['scripts/build.mjs'], { cwd: tmpRoot, encoding: 'utf8' });
+      // ASSERT
+      assert.equal(result.status, 1, `poisoned envelope (${what}) unexpectedly succeeded:\n${result.stdout}`);
+      assert.ok(result.stderr.includes('data/timeofday.json'), `error must name the file (${what}):\n${result.stderr}`);
+      assert.ok(expect.test(result.stderr), `error must explain the violation (${what}):\n${result.stderr}`);
+      assert.ok(!existsSync(path.join(tmpRoot, 'dist')), `a failing build must not publish a dist/ (${what})`);
+    } finally {
+      rmSync(tmpRoot, { recursive: true, force: true });
+    }
+  }
+});
+
+test('documented release versions must equal scripts/verify/baseline.json', () => {
+  // ARRANGE — two temp copies: one poisons the documented release in
+  // site.json, one poisons the baseline version itself.
+  const cases = [
+    {
+      what: 'site.json documented vanilla version drifts from the baseline',
+      poison: (tmpRoot) => {
+        const sitePath = path.join(tmpRoot, 'data', 'site.json');
+        const site = JSON.parse(readFileSync(sitePath, 'utf8'));
+        site.releases.list[0].versions.vanilla = 'v9.9.9';
+        writeFileSync(sitePath, JSON.stringify(site));
+      },
+    },
+    {
+      what: 'baseline vanilla version drifts from the documented release',
+      poison: (tmpRoot) => {
+        const baselinePath = path.join(tmpRoot, 'scripts', 'verify', 'baseline.json');
+        const baseline = JSON.parse(readFileSync(baselinePath, 'utf8'));
+        baseline.vanilla.version = 'v9.9.9';
+        writeFileSync(baselinePath, JSON.stringify(baseline));
+      },
+    },
+  ];
+  for (const { what, poison } of cases) {
+    const tmpRoot = mkdtempSync(path.join(os.tmpdir(), 'build-baseline-'));
+    try {
+      cpSync(path.join(root, 'site'), path.join(tmpRoot, 'site'), { recursive: true });
+      cpSync(path.join(root, 'scripts'), path.join(tmpRoot, 'scripts'), { recursive: true });
+      cpSync(path.join(root, 'data'), path.join(tmpRoot, 'data'), { recursive: true });
+      poison(tmpRoot);
+      // ACT
+      const result = spawnSync(process.execPath, ['scripts/build.mjs'], { cwd: tmpRoot, encoding: 'utf8' });
+      // ASSERT
+      assert.equal(result.status, 1, `baseline drift (${what}) unexpectedly succeeded:\n${result.stdout}`);
+      assert.ok(/baseline/i.test(result.stderr), `error must name the baseline (${what}):\n${result.stderr}`);
+      assert.ok(!existsSync(path.join(tmpRoot, 'dist')), `a failing build must not publish a dist/ (${what})`);
+    } finally {
+      rmSync(tmpRoot, { recursive: true, force: true });
+    }
   }
 });

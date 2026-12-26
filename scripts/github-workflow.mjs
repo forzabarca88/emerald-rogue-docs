@@ -50,6 +50,10 @@ export const DEFAULTS = {
   gitTimeoutMs: 120_000,
   ciPollIntervalMs: 60_000,
   ciMaxAttempts: 60, // ~60 minutes at the default interval
+  // Transient API failures (5xx / network) are retried this many times
+  // with exponential backoff; 4xx errors are permanent and never retried.
+  requestRetries: 3,
+  requestRetryBaseDelayMs: 250,
 };
 
 export class GithubApiError extends Error {
@@ -89,6 +93,15 @@ export class UsageError extends Error {
     this.name = 'UsageError';
   }
 }
+
+export class ShipPostMergeError extends Error {
+  constructor(message, options) {
+    super(message, options);
+    this.name = 'ShipPostMergeError';
+  }
+}
+// Alias: the post-merge follow-up failure is the ship's distinct error.
+export const PostMergeError = ShipPostMergeError;
 
 const SHA_RE = /^[0-9a-f]{40}$/;
 const REPO_PART_RE = /^[A-Za-z0-9][A-Za-z0-9_.-]*$/;
@@ -225,6 +238,8 @@ class GithubWorkflowClient {
     sleep = defaultSleep,
     log = (line) => console.log(line),
     dryRun = false,
+    forceGraphqlMerge = false,
+    dryRunForceGraphqlMerge = false,
     config = {},
   } = {}) {
     if (typeof fetchImpl !== 'function') {
@@ -237,6 +252,11 @@ class GithubWorkflowClient {
     this.log = log;
     this.dryRun = dryRun;
     this.config = { ...DEFAULTS, ...config };
+    // Dry-run only: simulate a 404 from PUT /pulls/{n}/merge so the
+    // GraphQL fallback is previewed instead of the REST success.
+    this.forceGraphqlMerge = Boolean(
+      forceGraphqlMerge ?? dryRunForceGraphqlMerge ?? config.forceGraphqlMerge ?? config.dryRunForceGraphqlMerge ?? false,
+    );
     assertValidRepoPart(this.config.owner, '--owner');
     assertValidRepoPart(this.config.repo, '--repo');
   }
@@ -263,6 +283,9 @@ class GithubWorkflowClient {
     if (this.dryRun) {
       this.log(`[dry-run] ${method} ${path}${queryString}`);
       if (body !== undefined) this.log(`[dry-run] body: ${JSON.stringify(body)}`);
+      if (this.forceGraphqlMerge && method === 'PUT' && /\/pulls\/\d+\/merge$/.test(path)) {
+        throw new GithubApiError(method, path, 404, 'simulated 404 (dry-run --force-graphql-merge)');
+      }
       return this.dryRunResponse(method, path, body);
     }
     const token = this.token;
@@ -271,45 +294,61 @@ class GithubWorkflowClient {
         'GH_TOKEN is not set in the environment; the GitHub App installation token is injected by the pi-github-app-auth extension.',
       );
     }
-    let response;
-    try {
-      response = await this.fetch(`${this.config.apiBase}${path}${queryString}`, {
-        method,
-        headers: {
-          Authorization: `Bearer ${token}`,
-          Accept: 'application/vnd.github+json',
-          'X-GitHub-Api-Version': '2022-11-28',
-          ...(body !== undefined ? { 'Content-Type': 'application/json' } : {}),
-        },
-        body: body !== undefined ? JSON.stringify(body) : undefined,
-        signal: AbortSignal.timeout(this.config.requestTimeoutMs),
-      });
-    } catch (err) {
-      throw new GithubNetworkError(
-        this.scrub(`GitHub API ${method} ${path} request failed: ${err?.message ?? err}`),
-      );
-    }
-    const text = await response.text();
-    let data = null;
-    if (text) {
+    const maxRetries = Number.isInteger(this.config.requestRetries) && this.config.requestRetries >= 0
+      ? this.config.requestRetries
+      : DEFAULTS.requestRetries;
+    const backoff = (attempt) =>
+      Math.min((this.config.requestRetryBaseDelayMs ?? DEFAULTS.requestRetryBaseDelayMs) * 2 ** attempt, 5000);
+    for (let attempt = 0; ; attempt++) {
+      let response;
       try {
-        data = JSON.parse(text);
-      } catch {
-        data = text;
+        response = await this.fetch(`${this.config.apiBase}${path}${queryString}`, {
+          method,
+          headers: {
+            Authorization: `Bearer ${token}`,
+            Accept: 'application/vnd.github+json',
+            'X-GitHub-Api-Version': '2022-11-28',
+            ...(body !== undefined ? { 'Content-Type': 'application/json' } : {}),
+          },
+          body: body !== undefined ? JSON.stringify(body) : undefined,
+          signal: AbortSignal.timeout(this.config.requestTimeoutMs),
+        });
+      } catch (err) {
+        // Network / abort failures are transient: retry with backoff,
+        // then surface a network error once retries are exhausted.
+        if (attempt < maxRetries) {
+          await this.sleep(backoff(attempt));
+          continue;
+        }
+        throw new GithubNetworkError(
+          this.scrub(`GitHub API ${method} ${path} request failed: ${err?.message ?? err}`),
+        );
       }
-    }
-    if (!response.ok) {
+      const text = await response.text();
+      let data = null;
+      if (text) {
+        try {
+          data = JSON.parse(text);
+        } catch {
+          data = text;
+        }
+      }
+      if (response.ok) return data;
+      // 5xx is transient and retried; 4xx is permanent and surfaces at once.
+      if (response.status >= 500 && attempt < maxRetries) {
+        await this.sleep(backoff(attempt));
+        continue;
+      }
       const detail = typeof data === 'string' ? data : data?.message || JSON.stringify(data);
       throw new GithubApiError(method, path, response.status, this.scrub(String(detail ?? '').slice(0, 200)));
     }
-    return data;
   }
 
   /** Synthetic success payloads so a dry run can walk the whole flow. */
   dryRunResponse(method, path, body) {
     if (method === 'POST' && path.endsWith('/pulls')) {
       return {
-        number: 0,
+        number: 1,
         html_url: '(dry run)',
         head: { sha: '0000000000000000000000000000000000000000' },
       };
@@ -327,7 +366,7 @@ class GithubWorkflowClient {
       return { node_id: 'PR_dry_run' };
     }
     if (method === 'POST' && path === '/graphql') {
-      return { data: { mergePullRequest: { pullRequest: { number: 0, state: 'MERGED', merged: true } } } };
+      return { data: { mergePullRequest: { pullRequest: { number: 1, state: 'MERGED', merged: true } } } };
     }
     return { dryRun: true };
   }
@@ -440,7 +479,21 @@ class GithubWorkflowClient {
       return { green: true, dryRun: true, attempts: 1, run: null };
     }
     for (let attempt = 1; attempt <= maxAttempts; attempt++) {
-      const data = await this.listRuns({ headSha });
+      let data;
+      try {
+        data = await this.listRuns({ headSha });
+      } catch (err) {
+        // Transient API failures (5xx / network, after request() retries)
+        // are not CI verdicts: keep polling until the cap, then let the
+        // cap escalate as CiTimeoutError. Permanent (4xx / usage) errors
+        // surface immediately.
+        const transient = err instanceof GithubNetworkError || (err instanceof GithubApiError && err.status >= 500);
+        if (!transient) throw err;
+        if (attempt >= maxAttempts) break;
+        this.log(`CI poll failed transiently (attempt ${attempt}/${maxAttempts}): ${this.scrub(err.message)}; waiting ${intervalMs}ms.`);
+        await this.sleep(intervalMs);
+        continue;
+      }
       const run = Array.isArray(data?.workflow_runs) ? data.workflow_runs[0] : null;
       onPoll?.(attempt, run);
       if (isCiGreen(run)) {
@@ -517,6 +570,12 @@ class GithubWorkflowClient {
 
   async deleteBranch(branch) {
     assertValidBranch(branch, { forbidMain: true });
+    // Verified live on 2026-12-26 against the real API: a throwaway
+    // `test/delete-branch-probe` branch (created via POST /git/refs) was
+    // deleted with the encodeURIComponent form
+    // `/git/refs/heads/test%2Fdelete-branch-probe` and returned 204, and
+    // a follow-up GET returned 404. So slashes stay %2F-encoded; do not
+    // switch to per-segment encoding without re-verifying live.
     await this.request({
       method: 'DELETE',
       path: `${this.repoPath('/git/refs/heads')}/${encodeURIComponent(branch)}`,
@@ -552,11 +611,32 @@ class GithubWorkflowClient {
     if (headSha !== undefined) assertValidSha(headSha, '--head-sha');
     await this.push(branch);
     const pr = await this.openPr({ head: branch, base, title, body, issue });
-    const sha = headSha || pr?.head?.sha || (await this.currentHeadSha());
+    // Never fall back to local HEAD: the CI gate must poll the SHA the
+    // PR itself reports (an explicit --head-sha overrides it). A PR
+    // response without head.sha is a hard error, not a guess.
+    const sha = headSha ?? pr?.head?.sha;
+    if (!sha) {
+      throw new UsageError(
+        `ship: PR #${pr?.number ?? '?'} response did not include pr.head.sha; ` +
+          'pass --head-sha <sha> to poll CI against an explicit SHA instead of guessing from local HEAD.',
+      );
+    }
     const ci = await this.waitForCi({ headSha: sha, maxAttempts, intervalMs });
     const merged = await this.mergePr(pr.number);
-    await this.deleteBranch(branch);
-    await this.syncMain();
+    // The merge has already landed by here: a follow-up failure must not
+    // read as a merge failure (the PR is merged and must not be retried).
+    // Name the merge and the step that failed instead.
+    let step = 'deleteBranch';
+    try {
+      await this.deleteBranch(branch);
+      step = 'syncMain';
+      await this.syncMain();
+    } catch (err) {
+      throw new ShipPostMergeError(
+        `PR #${pr.number} was merged, but post-merge step ${step} failed: ${err?.message ?? err}`,
+        { cause: err },
+      );
+    }
     return { pr, ci, merged };
   }
 }
@@ -566,7 +646,21 @@ export function createClient(deps = {}) {
   return new GithubWorkflowClient(deps);
 }
 
-function parseArgs(argv) {
+/** Flags accepted for every command. */
+const GLOBAL_FLAGS = new Set(['dry-run', 'help', 'h', 'owner', 'repo', 'base', 'request-timeout-ms']);
+/** Flags accepted per command, on top of GLOBAL_FLAGS. */
+const COMMAND_FLAGS = {
+  'create-branch': new Set(['sha']),
+  push: new Set(),
+  'open-pr': new Set(['head', 'title', 'body', 'issue']),
+  'wait-ci': new Set(['head-sha', 'max-attempts', 'poll-interval-ms']),
+  merge: new Set(['force-graphql-merge']),
+  'delete-branch': new Set(),
+  'sync-main': new Set(),
+  ship: new Set(['branch', 'title', 'body', 'issue', 'head-sha', 'max-attempts', 'poll-interval-ms', 'force-graphql-merge']),
+};
+
+export function parseArgs(argv) {
   const flags = {};
   const positionals = [];
   for (let i = 0; i < argv.length; i++) {
@@ -582,11 +676,25 @@ function parseArgs(argv) {
       } else {
         flags[arg.slice(2)] = true;
       }
+    } else if (arg.startsWith('-') && arg !== '-') {
+      throw new UsageError(`Unknown flag: ${arg}. Run with --help.`);
     } else {
       positionals.push(arg);
     }
   }
-  return { command: positionals[0], flags, positionals: positionals.slice(1) };
+  const command = positionals[0];
+  // Unknown commands are reported by main(); only validate flags once
+  // the command (and therefore its allowlist) is known. With no command,
+  // only global flags are meaningful.
+  const allowed = command && COMMAND_FLAGS[command] ? new Set([...GLOBAL_FLAGS, ...COMMAND_FLAGS[command]]) : GLOBAL_FLAGS;
+  if (!command || COMMAND_FLAGS[command]) {
+    for (const name of Object.keys(flags)) {
+      if (!allowed.has(name)) {
+        throw new UsageError(`Unknown flag --${name}${command ? ` for command ${command}` : ''}. Run with --help.`);
+      }
+    }
+  }
+  return { command, flags, positionals: positionals.slice(1) };
 }
 
 /** String flag value, or a usage error when a bare flag parsed as `true`. */
@@ -598,14 +706,14 @@ function stringFlag(flags, name) {
   return value;
 }
 
-function intFlag(flags, name, fallback) {
+export function intFlag(flags, name, fallback) {
   const value = flags[name];
   if (value === undefined) return fallback;
-  const parsed = Number.parseInt(value, 10);
-  if (!Number.isInteger(parsed) || parsed < 0) {
-    throw new UsageError(`--${name} must be a non-negative integer, got "${value}".`);
+  // Digits only: parseInt alone would accept "60abc" as 60 and "1.5" as 1.
+  if (typeof value !== 'string' || !/^\d+$/.test(value)) {
+    throw new UsageError(`--${name} must be a non-negative integer, got ${JSON.stringify(value)}.`);
   }
-  return parsed;
+  return Number.parseInt(value, 10);
 }
 
 const HELP = `Usage: github-workflow <command> [options]
@@ -632,7 +740,8 @@ Commands:
       terminal non-success conclusion or when the poll cap is hit.
   merge <number>
       PUT /pulls/<n>/merge (merge commit). On a persistent 404, falls
-      back to the GraphQL mergePullRequest mutation.
+      back to the GraphQL mergePullRequest mutation. In --dry-run,
+      --force-graphql-merge previews that fallback (simulated 404).
   delete-branch <branch>
       DELETE /git/refs/heads/<branch>.
   sync-main
@@ -660,7 +769,6 @@ Examples:
 `;
 
 export async function main(argv, deps = {}) {
-  const { command, flags, positionals } = parseArgs(argv);
   const log = deps.log || ((line) => console.log(line));
   const err = deps.err || ((line) => console.error(line));
   // Defence in depth: the single error surface below scrubs the token
@@ -668,6 +776,7 @@ export async function main(argv, deps = {}) {
   // the client's env choice (deps.env when given, else process.env).
   const scrubToken = (deps.env ?? process.env)?.GH_TOKEN;
   try {
+    const { command, flags, positionals } = parseArgs(argv);
     if (flags.help || !command) {
       log(HELP.trimEnd());
       return flags.help ? 0 : 2;
@@ -682,7 +791,16 @@ export async function main(argv, deps = {}) {
     if (flags['request-timeout-ms'] !== undefined) {
       config.requestTimeoutMs = intFlag(flags, 'request-timeout-ms', DEFAULTS.requestTimeoutMs);
     }
-    const client = createClient({ ...deps, dryRun: Boolean(flags['dry-run']), log, config });
+    if (flags['force-graphql-merge'] && !flags['dry-run']) {
+      throw new UsageError('--force-graphql-merge only applies to --dry-run (it previews the GraphQL fallback without executing it).');
+    }
+    const client = createClient({
+      ...deps,
+      dryRun: Boolean(flags['dry-run']),
+      forceGraphqlMerge: Boolean(flags['force-graphql-merge']),
+      log,
+      config,
+    });
     const commonCi = {};
     if (flags['max-attempts'] !== undefined) {
       commonCi.maxAttempts = intFlag(flags, 'max-attempts', DEFAULTS.ciMaxAttempts);
@@ -722,8 +840,12 @@ export async function main(argv, deps = {}) {
         break;
       }
       case 'merge': {
-        const number = intFlag({ n: positionals[0] }, 'n', 0);
-        if (!number) throw new UsageError('merge requires a PR <number> argument.');
+        if (!positionals[0]) throw new UsageError('merge requires a PR <number> argument.');
+        if (!/^\d+$/.test(positionals[0])) {
+          throw new UsageError(`merge requires a positive integer PR number, got ${JSON.stringify(positionals[0])}.`);
+        }
+        const number = Number.parseInt(positionals[0], 10);
+        if (!number) throw new UsageError('merge requires a positive integer PR number.');
         await client.mergePr(number);
         break;
       }
