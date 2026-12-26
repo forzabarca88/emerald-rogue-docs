@@ -165,7 +165,16 @@ function assertRepoSane() {
 function warnBaselineDrift() {
   const basePath = path.join(ROOT, 'scripts', 'verify', 'baseline.json');
   if (!existsSync(basePath)) return;
-  const base = JSON.parse(readFileSync(basePath, 'utf8'));
+  let base;
+  try {
+    base = JSON.parse(readFileSync(basePath, 'utf8'));
+    if (!base || typeof base !== 'object' || typeof base.vanilla?.sha !== 'string' || typeof base.expansion?.sha !== 'string') {
+      throw new Error('baseline.json is missing a string vanilla.sha / expansion.sha');
+    }
+  } catch (error) {
+    console.log(`WARNING: could not read scripts/verify/baseline.json (${error.message}) — skipping the baseline-drift check.`);
+    return;
+  }
   const checks = [
     ['vanilla', git('rev-parse', 'HEAD'), base.vanilla?.sha],
     ['expansion', git('rev-parse', 'origin/expansion'), base.expansion?.sha],
@@ -345,6 +354,7 @@ function composite(pngBuf, palBuf, label) {
   const maxIdx = img.indices.reduce((m, v) => (v > m ? v : m), 0);
   if (maxIdx >= img.plte.length / 3) fail(`${label}: pixel index ${maxIdx} out of PLTE range`);
   if (maxIdx >= colors.length) fail(`${label}: pixel index ${maxIdx} out of JASC palette range (${colors.length} colours)`);
+  if (maxIdx >= 16) fail(`${label}: pixel index ${maxIdx} out of the 16-slot palette range`);
   if (!img.indices.includes(0)) fail(`${label}: no index-0 (transparent) pixel — this is not a sprite front`);
 
   const slots = paletteSlots(colors);
@@ -532,7 +542,7 @@ function expansionProfiles() {
     files.push(line.slice(tab + 1));
     shas.push(line.slice(0, tab).split(' ')[2]);
   }
-  if (shas.length === 0) return { species: new Map(), levelUp: new Map() };
+  if (shas.length === 0) fail('expansionProfiles: ls-tree listed no expansion_profile.json files under src/data/rogue/pokemon/expansion — repo state inconsistent, re-run after \'git fetch origin\'');
   const batch = gitBytes(['cat-file', '--batch'], shas.join('\n') + '\n');
   const species = new Map();
   const levelUp = new Map();
@@ -545,14 +555,19 @@ function expansionProfiles() {
     const body = batch.toString('utf8', off, off + Number(size));
     off += Number(size) + 1; // include the trailing 0x00
     let data;
-    try { data = JSON.parse(body); } catch { continue; }
-    const sp = (data.Species ?? []).map((s) => s.slice('SPECIES_'.length).toLowerCase());
+    try { data = JSON.parse(body); } catch (error) { fail(`expansionProfiles: malformed JSON in ${file}: ${error.message}`); }
+    if (!data || !Array.isArray(data.Species) || !data.Species.every((s) => typeof s === 'string')) {
+      fail(`expansionProfiles: ${file} has no Species array of strings`);
+    }
+    if (!Array.isArray(data.LevelUpMoves ?? [])) fail(`expansionProfiles: ${file} has a non-array LevelUpMoves`);
+    const sp = data.Species.map((s) => s.slice('SPECIES_'.length).toLowerCase());
     if (sp.length > 0) {
       const id = file.replace(/^src\/data\/rogue\/pokemon\/expansion\//, '').replace(/\/expansion_profile\.json$/, '');
       species.set(id, sp);
       levelUp.set(id, (data.LevelUpMoves ?? []).map((mv) => [mv.Move, mv.Level]));
     }
   }
+  if (species.size === 0 || levelUp.size === 0) fail(`expansionProfiles: ls-tree succeeded but parsed an empty profile set (${species.size} species, ${levelUp.size} levelUp)`);
   return { species, levelUp };
 }
 
@@ -561,222 +576,231 @@ function expansionProfiles() {
 // Main
 // ---------------------------------------------------------------------------
 
-assertRepoSane();
-warnBaselineDrift();
+function main() {
+  assertRepoSane();
+  warnBaselineDrift();
 
-const expTree = expListing();
+  const expTree = expListing();
 
-const vanillaDirs = readdirSync(path.join(repoPath, 'graphics', 'pokemon'))
-  .filter((d) => statSync(path.join(repoPath, 'graphics', 'pokemon', d)).isDirectory())
-  .sort();
+  const vanillaDirs = readdirSync(path.join(repoPath, 'graphics', 'pokemon'))
+    .filter((d) => statSync(path.join(repoPath, 'graphics', 'pokemon', d)).isDirectory())
+    .sort();
 
-// The parsed expansion species tables — the nine gen files are the
-// pokedex extractor's entry domain (1505 initializers); species_info.h
-// adds the egg/placeholder entries the manifest and rosters classify but
-// the records never use. All consumers share these exact texts.
-const exGenTableTexts = [1, 2, 3, 4, 5, 6, 7, 8, 9].map((g) => git(`show`, `origin/expansion:src/data/pokemon/species_info/gen_${g}.h`));
-const exSpeciesTableTexts = [...exGenTableTexts, git('show', 'origin/expansion:src/data/pokemon/species_info.h')];
+  // The parsed expansion species tables — the nine gen files are the
+  // pokedex extractor's entry domain (1505 initializers); species_info.h
+  // adds the egg/placeholder entries the manifest and rosters classify but
+  // the records never use. All consumers share these exact texts.
+  const exGenTableTexts = [1, 2, 3, 4, 5, 6, 7, 8, 9].map((g) => git(`show`, `origin/expansion:src/data/pokemon/species_info/gen_${g}.h`));
+  const exSpeciesTableTexts = [...exGenTableTexts, git('show', 'origin/expansion:src/data/pokemon/species_info.h')];
 
-// Form-sprite manifest (shared with the pokedex extractor — the single
-// source of the form→art rule). Needs the RAW headers: the species
-// initializers are macro calls whose #define lives in the same headers.
-const formManifest = formSpriteManifest({
-  pokemonH: git('show', 'origin/expansion:src/data/graphics/pokemon.h'),
-  speciesTableTexts: exSpeciesTableTexts,
-  // only species art directories — the manifest's baseDirs contract
-  // (the icon-palette / placeholder dirs are not base directories; the
-  // union loop below skips them from per-species processing too)
-  baseDirs: new Set(
-    [...vanillaDirs, ...expTree.ids].map((d) => d.toLowerCase()).filter((d) => !NON_SPECIES_DIRS.has(d)),
-  ),
-  exTreeFiles: expTree.treeFiles,
-  label: 'sprites',
-});
-const formWanted = [...formManifest.forms.values()].filter((f) => f.cls === 'own').flatMap((f) => [f.frontPath, f.palPath]);
-const exp = { ids: expTree.ids, ...loadExpansion(expTree, new Set(formWanted)) };
+  // Form-sprite manifest (shared with the pokedex extractor — the single
+  // source of the form→art rule). Needs the RAW headers: the species
+  // initializers are macro calls whose #define lives in the same headers.
+  const formManifest = formSpriteManifest({
+    pokemonH: git('show', 'origin/expansion:src/data/graphics/pokemon.h'),
+    speciesTableTexts: exSpeciesTableTexts,
+    // only species art directories — the manifest's baseDirs contract
+    // (the icon-palette / placeholder dirs are not base directories; the
+    // union loop below skips them from per-species processing too)
+    baseDirs: new Set(
+      [...vanillaDirs, ...expTree.ids].map((d) => d.toLowerCase()).filter((d) => !NON_SPECIES_DIRS.has(d)),
+    ),
+    exTreeFiles: expTree.treeFiles,
+    label: 'sprites',
+  });
+  const formWanted = [...formManifest.forms.values()].filter((f) => f.cls === 'own').flatMap((f) => [f.frontPath, f.palPath]);
+  const exp = { ids: expTree.ids, ...loadExpansion(expTree, new Set(formWanted)) };
 
-// Form rosters (shared rule with the pokedex extractor): an own form ships
-// art only when a record's `forms` list can reference it. Same raw headers
-// as the manifest above.
-const profiles = expansionProfiles();
-const baseRosters = formRosterDomain({
-  pokedexH: git('show', 'origin/expansion:include/constants/pokedex.h'),
-  speciesTableTexts: exSpeciesTableTexts,
-  formTableTexts: [
-    git('show', 'origin/expansion:src/data/pokemon/form_species_tables.h'),
-    git('show', 'origin/expansion:src/data/pokemon/form_change_tables.h'),
-  ],
-  profiles: profiles.species,
-  label: 'sprites',
-});
+  // Form rosters (shared rule with the pokedex extractor): an own form ships
+  // art only when a record's `forms` list can reference it. Same raw headers
+  // as the manifest above.
+  const profiles = expansionProfiles();
+  const baseRosters = formRosterDomain({
+    pokedexH: git('show', 'origin/expansion:include/constants/pokedex.h'),
+    speciesTableTexts: exSpeciesTableTexts,
+    formTableTexts: [
+      git('show', 'origin/expansion:src/data/pokemon/form_species_tables.h'),
+      git('show', 'origin/expansion:src/data/pokemon/form_change_tables.h'),
+    ],
+    profiles: profiles.species,
+    label: 'sprites',
+  });
 
-// The git-show provider over origin/expansion — the same { fetch, has }
-// shape pokedex.mjs's exProvider carries; one object, reused by the
-// evo-refs pass below and the shared mega-availability parse (#177/#180)
-const exProvider = {
-  fetch: (f) => git(`show`, `origin/expansion:${f}`),
-  has: (f) => spawnSync('git', ['-C', repoPath, 'cat-file', '-e', `origin/expansion:${f}`], { stdio: 'ignore' }).status === 0,
-};
+  // The git-show provider over origin/expansion — the same { fetch, has }
+  // shape pokedex.mjs's exProvider carries; one object, reused by the
+  // evo-refs pass below and the shared mega-availability parse (#177/#180)
+  const exProvider = {
+    fetch: (f) => git(`show`, `origin/expansion:${f}`),
+    has: (f) => spawnSync('git', ['-C', repoPath, 'cat-file', '-e', `origin/expansion:${f}`], { stdio: 'ignore' }).status === 0,
+  };
 
-// Plus the evo-referenced forms (the shared evoLinks pass — the identical
-// refs pokedex.mjs applies to the same base rosters, so the two
-// extractors' form lists can never drift and pokedex.mjs's missing-form-art
-// gate enforces that every referenced own form has its file on disk).
-const evoRefRosters = exEvoRosters({
-  provider: exProvider,
-  genTableTexts: exGenTableTexts,
-  baseDomain: baseRosters,
-  profiles,
-});
-for (const [rec, extra] of evoRefRosters) {
-  console.log(`evo-referenced forms: ${rec} += ${extra.join(', ')}`);
-}
-let formRosters = addExtraRosters(baseRosters, evoRefRosters);
-
-// #177/#180 — the playable-mega rule (the shared module; the identical
-// per-record rule the pokedex extractor applies to its rosters, so the
-// shipped <formEntryId>.png set and the dex's forms can never drift):
-// the unplayable disabled-stone name-only megas drop out of every roster
-// (their own-classified form entries then get no file, and the stale-
-// output cleanup below removes any prior generation's PNG) and the
-// playable megas the profiles omit are added (their own-classified form
-// entries gain <formEntryId>.png). The module's GLOBAL gate hard-fails
-// if any available mega is missing from — or shared between — records'
-// family form tables.
-const megaAvailability = parseMegaAvailability({ provider: exProvider, label: 'mega availability (sprites)' });
-formRosters = applyMegaAvailabilityToDomain(formRosters, { available: megaAvailability.available, label: 'mega availability (sprites)' });
-
-const union = [...new Set([...vanillaDirs, ...exp.ids])].sort();
-const skipped = [];
-const divergent = [];
-const stats = { vanilla: {}, expansion: {} };
-const bump = (side, key) => { stats[side][key] = (stats[side][key] ?? 0) + 1; };
-
-const outputs = new Map(); // filename -> PNG buffer
-let vanillaCount = 0;
-let expansionCount = 0;
-let sharedCount = 0;
-
-for (const id of union) {
-  if (NON_SPECIES_DIRS.has(id)) {
-    skipped.push(id);
-    continue;
+  // Plus the evo-referenced forms (the shared evoLinks pass — the identical
+  // refs pokedex.mjs applies to the same base rosters, so the two
+  // extractors' form lists can never drift and pokedex.mjs's missing-form-art
+  // gate enforces that every referenced own form has its file on disk).
+  const evoRefRosters = exEvoRosters({
+    provider: exProvider,
+    genTableTexts: exGenTableTexts,
+    baseDomain: baseRosters,
+    profiles,
+  });
+  for (const [rec, extra] of evoRefRosters) {
+    console.log(`evo-referenced forms: ${rec} += ${extra.join(', ')}`);
   }
-  const v = resolveVanilla(id);
-  const e = exp.ids.has(id) ? exp.resolve(id) : null;
-  if (!v && !e) fail(`no front art for species '${id}' (tried ${BASE_CANDIDATES.map((c) => c.png).join(', ')} on both branches) — new layout? update the extractor`);
+  let formRosters = addExtraRosters(baseRosters, evoRefRosters);
 
-  if (v) {
-    const r = composite(v.png, v.pal, `vanilla/${id} (${v.candidate})`);
-    bump('vanilla', `src:${r.h === 64 ? '64x64' : `64x${r.h}-frame0`}`);
-    bump('vanilla', `depth${r.depth}`);
-    bump('vanilla', v.candidate);
-    vanillaCount++;
-    if (e) {
-      const r2 = composite(e.png, e.pal, `expansion/${id} (${e.candidate})`);
-      bump('expansion', r2.h === 64 ? '64x64' : `64x${r2.h}-frame0`);
-      bump('expansion', `depth${r2.depth}`);
-      bump('expansion', e.candidate);
-      sharedCount++;
-      if (r.png.equals(r2.png)) {
-        outputs.set(`${id}.png`, r.png);
-      } else {
-        outputs.set(`${id}.png`, r.png);
-        outputs.set(`${id}-ex.png`, r2.png);
-        divergent.push(id);
-      }
+  // #177/#180 — the playable-mega rule (the shared module; the identical
+  // per-record rule the pokedex extractor applies to its rosters, so the
+  // shipped <formEntryId>.png set and the dex's forms can never drift):
+  // the unplayable disabled-stone name-only megas drop out of every roster
+  // (their own-classified form entries then get no file, and the stale-
+  // output cleanup below removes any prior generation's PNG) and the
+  // playable megas the profiles omit are added (their own-classified form
+  // entries gain <formEntryId>.png). The module's GLOBAL gate hard-fails
+  // if any available mega is missing from — or shared between — records'
+  // family form tables.
+  const megaAvailability = parseMegaAvailability({ provider: exProvider, label: 'mega availability (sprites)' });
+  formRosters = applyMegaAvailabilityToDomain(formRosters, { available: megaAvailability.available, label: 'mega availability (sprites)' });
+
+  const union = [...new Set([...vanillaDirs, ...exp.ids])].sort();
+  const skipped = [];
+  const divergent = [];
+  const stats = { vanilla: {}, expansion: {} };
+  const bump = (side, key) => { stats[side][key] = (stats[side][key] ?? 0) + 1; };
+
+  const outputs = new Map(); // filename -> PNG buffer
+  let vanillaCount = 0;
+  let expansionCount = 0;
+  let sharedCount = 0;
+
+  for (const id of union) {
+    if (NON_SPECIES_DIRS.has(id)) {
+      skipped.push(id);
       continue;
     }
-    outputs.set(`${id}.png`, r.png);
-  } else {
-    const r = composite(e.png, e.pal, `expansion/${id} (${e.candidate})`);
-    bump('expansion', r.h === 64 ? '64x64' : `64x${r.h}-frame0`);
-    bump('expansion', `depth${r.depth}`);
-    bump('expansion', e.candidate);
-    expansionCount++;
-    outputs.set(`${id}.png`, r.png);
-  }
-}
+    const v = resolveVanilla(id);
+    const e = exp.ids.has(id) ? exp.resolve(id) : null;
+    if (!v && !e) fail(`no front art for species '${id}' (tried ${BASE_CANDIDATES.map((c) => c.png).join(', ')} on both branches) — new layout? update the extractor`);
 
-// ---- form sprites (purely additive — base outputs above are untouched) ----
-const formStats = { own: 0, unreferenced: 0, baseIdentical: 0, ternary: 0 };
-const formReport = []; // one line per form entry, sorted by id
-for (const [id, form] of formManifest.forms) {
-  if (form.cls !== 'own') {
-    formStats[form.cls === 'base-identical' ? 'baseIdentical' : 'ternary']++;
-    formReport.push([id, form.cls, `${form.cls} — base art (sources: ${form.frontPath} + ${form.palPath})`]);
-    continue;
-  }
-  if (!formRosters.referenced.has(id)) {
-    formStats.unreferenced++;
-    formReport.push([id, 'own', 'own — NOT referenced by any record form roster — no file (dead species-table data)']);
-    continue;
-  }
-  const png = exp.blob(form.frontPath);
-  const pal = exp.blob(form.palPath);
-  if (!png || !pal) fail(`form ${id}: ls-tree lists ${form.frontPath}/${form.palPath} but cat-file returned no blob — repo state inconsistent, re-run after 'git fetch origin'`);
-  const r = composite(png, pal, `expansion-form/${id} (${form.frontPath.split('/').slice(-2).join('/')})`);
-  bump('expansion', r.h === 64 ? '64x64' : `64x${r.h}-frame0`);
-  bump('expansion', `depth${r.depth}`);
-  formStats.own++;
-  formReport.push([id, 'own', `own → ${form.frontPath} + ${form.palPath}`]);
-  outputs.set(formSpriteFile(id), r.png);
-}
-formReport.sort((a, b) => (a[0] < b[0] ? -1 : a[0] > b[0] ? 1 : 0));
-
-const expansionOnly = expansionCount;
-const total = outputs.size;
-
-if (check) {
-  if (!existsSync(outDir)) fail(`--check: output directory ${rel(outDir)} does not exist — run 'npm run extract:sprites' first`);
-  const actual = readdirSync(outDir).sort();
-  const missing = [...outputs.keys()].filter((f) => !actual.includes(f));
-  const stale = [...outputs.keys()].filter((f) => actual.includes(f) && !outputs.get(f).equals(readFileSync(path.join(outDir, f))));
-  const unexpected = actual.filter((f) => !outputs.has(f));
-  if (missing.length || stale.length || unexpected.length) {
-    console.error(`ERROR: ${rel(outDir)} is not up to date: ${missing.length} missing, ${stale.length} stale, ${unexpected.length} unexpected`);
-    for (const f of missing) console.error(`  missing:    ${f}`);
-    for (const f of stale) console.error(`  stale:      ${f}`);
-    for (const f of unexpected) console.error(`  unexpected: ${f}`);
-    fail("run 'npm run extract:sprites' to regenerate");
-  }
-  console.log(`check ok: ${total} sprite(s) in ${rel(outDir)} are up to date`);
-  process.exit(0);
-}
-
-// Stale form outputs: a prior generation's <formEntryId>.png for a form that
-// is no longer roster-referenced (form-scope only — base files are never
-// touched here; --check reports them as unexpected instead).
-if (existsSync(outDir)) {
-  for (const f of readdirSync(outDir)) {
-    const id = f.slice(0, -'.png'.length);
-    if (formManifest.forms.has(id) && !outputs.has(f)) {
-      rmSync(path.join(outDir, f));
-      console.log(`removed stale form output ${f}`);
+    if (v) {
+      const r = composite(v.png, v.pal, `vanilla/${id} (${v.candidate})`);
+      bump('vanilla', `src:${r.h === 64 ? '64x64' : `64x${r.h}-frame0`}`);
+      bump('vanilla', `depth${r.depth}`);
+      bump('vanilla', v.candidate);
+      vanillaCount++;
+      if (e) {
+        const r2 = composite(e.png, e.pal, `expansion/${id} (${e.candidate})`);
+        bump('expansion', r2.h === 64 ? '64x64' : `64x${r2.h}-frame0`);
+        bump('expansion', `depth${r2.depth}`);
+        bump('expansion', e.candidate);
+        sharedCount++;
+        if (r.png.equals(r2.png)) {
+          outputs.set(`${id}.png`, r.png);
+        } else {
+          outputs.set(`${id}.png`, r.png);
+          outputs.set(`${id}-ex.png`, r2.png);
+          divergent.push(id);
+        }
+        continue;
+      }
+      outputs.set(`${id}.png`, r.png);
+    } else {
+      const r = composite(e.png, e.pal, `expansion/${id} (${e.candidate})`);
+      bump('expansion', r.h === 64 ? '64x64' : `64x${r.h}-frame0`);
+      bump('expansion', `depth${r.depth}`);
+      bump('expansion', e.candidate);
+      expansionCount++;
+      outputs.set(`${id}.png`, r.png);
     }
   }
-}
 
-mkdirSync(outDir, { recursive: true });
-let written = 0;
-for (const [f, buf] of [...outputs.entries()].sort((a, b) => a[0] < b[0] ? -1 : a[0] > b[0] ? 1 : 0)) {
-  const p = path.join(outDir, f);
-  if (!existsSync(p) || !readFileSync(p).equals(buf)) {
-    writeFileSync(p, buf);
-    written++;
+  // ---- form sprites (purely additive — base outputs above are untouched) ----
+  const formStats = { own: 0, unreferenced: 0, baseIdentical: 0, ternary: 0 };
+  const formReport = []; // one line per form entry, sorted by id
+  for (const [id, form] of formManifest.forms) {
+    if (form.cls !== 'own') {
+      formStats[form.cls === 'base-identical' ? 'baseIdentical' : 'ternary']++;
+      formReport.push([id, form.cls, `${form.cls} — base art (sources: ${form.frontPath} + ${form.palPath})`]);
+      continue;
+    }
+    if (!formRosters.referenced.has(id)) {
+      formStats.unreferenced++;
+      formReport.push([id, 'own', 'own — NOT referenced by any record form roster — no file (dead species-table data)']);
+      continue;
+    }
+    const png = exp.blob(form.frontPath);
+    const pal = exp.blob(form.palPath);
+    if (!png || !pal) fail(`form ${id}: ls-tree lists ${form.frontPath}/${form.palPath} but cat-file returned no blob — repo state inconsistent, re-run after 'git fetch origin'`);
+    const r = composite(png, pal, `expansion-form/${id} (${form.frontPath.split('/').slice(-2).join('/')})`);
+    bump('expansion', r.h === 64 ? '64x64' : `64x${r.h}-frame0`);
+    bump('expansion', `depth${r.depth}`);
+    formStats.own++;
+    formReport.push([id, 'own', `own → ${form.frontPath} + ${form.palPath}`]);
+    outputs.set(formSpriteFile(id), r.png);
   }
+  formReport.sort((a, b) => (a[0] < b[0] ? -1 : a[0] > b[0] ? 1 : 0));
+
+  const expansionOnly = expansionCount;
+  const total = outputs.size;
+
+  if (check) {
+    if (!existsSync(outDir)) fail(`--check: output directory ${rel(outDir)} does not exist — run 'npm run extract:sprites' first`);
+    const actual = readdirSync(outDir).sort();
+    const missing = [...outputs.keys()].filter((f) => !actual.includes(f));
+    const stale = [...outputs.keys()].filter((f) => actual.includes(f) && !outputs.get(f).equals(readFileSync(path.join(outDir, f))));
+    const unexpected = actual.filter((f) => !outputs.has(f));
+    if (missing.length || stale.length || unexpected.length) {
+      console.error(`ERROR: ${rel(outDir)} is not up to date: ${missing.length} missing, ${stale.length} stale, ${unexpected.length} unexpected`);
+      for (const f of missing) console.error(`  missing:    ${f}`);
+      for (const f of stale) console.error(`  stale:      ${f}`);
+      for (const f of unexpected) console.error(`  unexpected: ${f}`);
+      fail("run 'npm run extract:sprites' to regenerate");
+    }
+    console.log(`check ok: ${total} sprite(s) in ${rel(outDir)} are up to date`);
+    process.exit(0);
+  }
+
+  // Stale outputs: any *.png in the managed output directory that this
+  // generation does not emit (a prior generation's base-species or form
+  // file) is removed in write mode; --check reports them as unexpected
+  // instead. Non-PNG files are never touched.
+  if (existsSync(outDir)) {
+    for (const f of readdirSync(outDir)) {
+      if (f.endsWith('.png') && !outputs.has(f)) {
+        rmSync(path.join(outDir, f));
+        console.log(`removed stale output ${f}`);
+      }
+    }
+  }
+
+  mkdirSync(outDir, { recursive: true });
+  let written = 0;
+  for (const [f, buf] of [...outputs.entries()].sort((a, b) => a[0] < b[0] ? -1 : a[0] > b[0] ? 1 : 0)) {
+    const p = path.join(outDir, f);
+    if (!existsSync(p) || !readFileSync(p).equals(buf)) {
+      writeFileSync(p, buf);
+      written++;
+    }
+  }
+
+  const sum = (o) => Object.entries(o).map(([k, n]) => `${k}=${n}`).join(' ');
+  console.log(`vanilla:   ${vanillaCount} species  [${sum(stats.vanilla)}]`);
+  console.log(`expansion: ${sharedCount + expansionOnly} species  [${sum(stats.expansion)}]`);
+  console.log(`shared ids: ${sharedCount}; expansion-only: ${expansionOnly}; skipped non-species dirs: ${skipped.join(', ') || '(none)'}`);
+  if (divergent.length) {
+    console.log(`divergent (branch-specific art) — ${divergent.length} id(s) also emitted as <id>-ex.png:`);
+    for (const id of divergent) console.log(`  ${id}`);
+  } else {
+    console.log('divergent: 0 (every shared id composites identically on both branches)');
+  }
+  console.log(`form sprites: ${formStats.own} own (emitted as <formEntryId>.png — roster-referenced) · ${formStats.unreferenced} own but unreferenced by any record form roster (no file) · ${formStats.baseIdentical} base-identical (base art) · ${formStats.ternary} ternary-macro (base art) — forms with no species entry get no file (base-sprite fallback)`);
+  for (const [id, cls, detail] of formReport) console.log(`  ${id}: ${detail}`);
+  console.log(`wrote ${written} file(s) (${total} total) to ${rel(outDir)}`);
 }
 
-const sum = (o) => Object.entries(o).map(([k, n]) => `${k}=${n}`).join(' ');
-console.log(`vanilla:   ${vanillaCount} species  [${sum(stats.vanilla)}]`);
-console.log(`expansion: ${sharedCount + expansionOnly} species  [${sum(stats.expansion)}]`);
-console.log(`shared ids: ${sharedCount}; expansion-only: ${expansionOnly}; skipped non-species dirs: ${skipped.join(', ') || '(none)'}`);
-if (divergent.length) {
-  console.log(`divergent (branch-specific art) — ${divergent.length} id(s) also emitted as <id>-ex.png:`);
-  for (const id of divergent) console.log(`  ${id}`);
-} else {
-  console.log('divergent: 0 (every shared id composites identically on both branches)');
+try {
+  main();
+} catch (error) {
+  console.error(`ERROR: ${error.message ?? error}`);
+  process.exit(1);
 }
-console.log(`form sprites: ${formStats.own} own (emitted as <formEntryId>.png — roster-referenced) · ${formStats.unreferenced} own but unreferenced by any record form roster (no file) · ${formStats.baseIdentical} base-identical (base art) · ${formStats.ternary} ternary-macro (base art) — forms with no species entry get no file (base-sprite fallback)`);
-for (const [id, cls, detail] of formReport) console.log(`  ${id}: ${detail}`);
-console.log(`wrote ${written} file(s) (${total} total) to ${rel(outDir)}`);

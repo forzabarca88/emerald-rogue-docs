@@ -80,7 +80,7 @@
         "movepool depth: the count of distinct move types across the species' level-up/TM/tutor learnset, each move's type from the active build's catalog",
         "the two charts differ on exactly two shared cells: Steel resists incoming Ghost and Dark moves (×0.5) in Vanilla and loses that resistance in EX (B_STEEL_RESISTANCES = GEN_LATEST)"
       ],
-      "source": "src/battle_util.c @origin/expansion L1196-1230; src/battle_main.c @vanilla L329-443 (the metrics are computed from the site data at run time — typeChart, the records and data/routes.json)"
+      "source": "src/battle_util.c @origin/expansion L1199-1230; src/battle_main.c @vanilla L329-443 (the metrics are computed from the site data at run time — typeChart, the records and data/routes.json)"
     }
   ],
   "typeChart": {
@@ -548,7 +548,7 @@
         1
       ]
     ],
-    "source": "src/battle_util.c @origin/expansion L1196-1230 (dense uq4_12 matrix; the B_STEEL_RESISTANCES = GEN_LATEST guard resolves to the Gen 6 rule, so Steel does not resist incoming Ghost/Dark moves — the Vanilla branch keeps the ×0.5 resistance); src/battle_main.c @vanilla L329-443 (flat attacker-defender-multiplier triples; unlisted pairs are neutral by default)",
+    "source": "src/battle_util.c @origin/expansion L1199-1230 (dense uq4_12 matrix; the B_STEEL_RESISTANCES = GEN_LATEST guard resolves to the Gen 6 rule, so Steel does not resist incoming Ghost/Dark moves — the Vanilla branch keeps the ×0.5 resistance); src/battle_main.c @vanilla L329-443 (flat attacker-defender-multiplier triples; unlisted pairs are neutral by default)",
     "vanilla": {
       "types": [
         "Normal",

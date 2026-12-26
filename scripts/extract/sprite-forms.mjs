@@ -217,8 +217,13 @@ export function stripComments(text) {
     }
     if (c === '/' && n === '*') {
       out += '  '; i += 2;
-      while (i < text.length && !(text[i] === '*' && text[i + 1] === '/')) { out += text[i] === '\n' ? '\n' : ' '; i++; }
-      if (i < text.length) { out += '  '; i += 2; }
+      let closed = false;
+      while (i < text.length) {
+        if (text[i] === '*' && text[i + 1] === '/') { closed = true; break; }
+        out += text[i] === '\n' ? '\n' : ' '; i++;
+      }
+      if (!closed) throw new Error('unterminated block comment');
+      out += '  '; i += 2;
       continue;
     }
     out += c;
@@ -292,6 +297,7 @@ function findCall(text, name, from) {
  */
 export function expandBody(text, macros) {
   let out = text;
+  let changedInLastRound = false;
   for (let round = 0; round < 64; round++) {
     let next = out;
     let changed = false;
@@ -326,9 +332,11 @@ export function expandBody(text, macros) {
       if (re.test(next)) { next = next.replace(re, () => def.body); changed = true; }
     }
     next = paste(next);
+    changedInLastRound = changed;
     if (!changed) break;
     out = next;
   }
+  if (changedInLastRound) throw new Error(`expandBody: macro expansion did not converge after 64 rounds: ${out.slice(0, 80)}`);
   return out;
 }
 
@@ -584,20 +592,28 @@ export function formSpriteManifest({ pokemonH, speciesTableTexts, baseDirs, exTr
 export function formRosterDomain({ pokedexH, speciesTableTexts, formTableTexts, profiles, label = 'form-rosters' }) {
   const die = (msg) => { throw new Error(`${label}: ${msg}`); };
 
-  // 1. the national dex enum (plain sequential; NONE = 0)
+  // 1. the national dex enum (sequential from NONE = 0, honouring any
+  //    explicit `= N` initializer, which resets the running value)
   const start = pokedexH.indexOf('NATIONAL_DEX_NONE');
   if (start < 0) die('NATIONAL_DEX_NONE not found in pokedex.h');
   const enumBlock = pokedexH.slice(start, pokedexH.indexOf('};', start));
   const records = [];
   const dexValue = new Map(); // record id -> national dex number
+  const seenValues = new Set();
   let value = 0;
-  for (const m of enumBlock.matchAll(/NATIONAL_DEX_([A-Z0-9_]+)/g)) {
+  for (const m of enumBlock.matchAll(/NATIONAL_DEX_([A-Z0-9_]+)\s*(?:=\s*(\d+))?/g)) {
     const id = m[1].toLowerCase();
     if (id === 'none') continue;
+    value = m[2] !== undefined ? Number(m[2]) : value + 1;
+    if (dexValue.has(id)) die(`duplicate NATIONAL_DEX member ${m[1]}`);
+    if (seenValues.has(value)) die(`duplicate NATIONAL_DEX value ${value} for ${m[1]}`);
+    seenValues.add(value);
     records.push(id);
-    dexValue.set(id, ++value);
+    dexValue.set(id, value);
   }
-  if (records.length < 1000) die(`NATIONAL_DEX enum has ${records.length} members (expected ~1025)`);
+  if (records.length !== 1025) die(`NATIONAL_DEX enum has ${records.length} members (expected exactly 1025, the 1-1025 dex set)`);
+  const dexValues = [...dexValue.values()].sort((a, b) => a - b);
+  if (dexValues.some((v, i) => v !== i + 1)) die(`NATIONAL_DEX values are not the full 1-1025 set (got ${dexValues.slice(0, 5).join(',')}...${dexValues.slice(-3).join(',')})`);
 
   // 2. entries: macro-expanded .formSpeciesIdTable + .natDexNum per entry
   const entryIds = new Set();
@@ -628,7 +644,12 @@ export function formRosterDomain({ pokedexH, speciesTableTexts, formTableTexts, 
     let m;
     const re = new RegExp(tableRe.source, 'g');
     while ((m = re.exec(stripComments(txt)))) {
-      const ids = [...m[2].matchAll(/SPECIES_([A-Z0-9_]+)/g)].map((s) => s[1].toLowerCase()).filter((s) => entryIds.has(s));
+      const body = m[2].replace(/FORM_SPECIES_END\b/g, '');
+      const members = [...body.matchAll(/SPECIES_([A-Z0-9_]+)/g)].map((s) => s[1]);
+      for (const member of members) {
+        if (!entryIds.has(member.toLowerCase())) die(`form table ${m[1]} member SPECIES_${member} has no species entry`);
+      }
+      const ids = members.map((s) => s.toLowerCase());
       if (ids.length > 0) formTables.set(m[1], ids);
     }
   }

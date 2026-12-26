@@ -219,8 +219,11 @@ function titleItemName(s) {
   }).join(' ');
 }
 
-function unescapeC(literal) {
-  return literal.replace(/\\n/g, '\n').replace(/\\"/g, '"').replace(/\\\\/g, '\\');
+export function unescapeC(literal) {
+  // Single pass: `\\n` (an escaped backslash followed by n) must stay a
+  // literal backslash + n, which sequential replaces corrupt by matching
+  // the second backslash against the n first.
+  return literal.replace(/\\(.)/g, (_, c) => (c === 'n' ? '\n' : c === '"' ? '"' : c === '\\' ? '\\' : `\\${c}`));
 }
 
 /** Parse concatenated C string literals ("a" "b" …) into one unescaped string. */
@@ -963,7 +966,7 @@ function extract(repo) {
     return out;
   }
 
-  /** The source text from the line matching startRe through the table's `};` close. */
+  /** The source text from the line matching startRe through the table's `};` close, with the 1-indexed line range it spans (citations derive from these, never from hardcoded line numbers). */
   function sliceTableRegion(raw, startRe, where) {
     const lines = raw.split('\n');
     const start = lines.findIndex((l) => startRe.test(l));
@@ -973,7 +976,7 @@ function extract(repo) {
       if (lines[i].trim() === '};') { end = i; break; }
     }
     if (end === -1) fail(`${where}: table closing brace not found`);
-    return lines.slice(start, end + 1).join('\n');
+    return { text: lines.slice(start, end + 1).join('\n'), start: start + 1, end: end + 1 };
   }
 
   const CHART_VALUES = [0, 0.5, 1, 2]; // the game's multiplier set (both branches)
@@ -994,7 +997,7 @@ function extract(repo) {
   function parseExTypeChart(pp, raw, where) {
     const types = typeAxisOrder(pp, typeByValue, where);
     const numTypes = types.length;
-    const region = sliceTableRegion(raw, /sTypeEffectivenessTable\[NUMBER_OF_MON_TYPES\]/, where);
+    const { text: region, start, end } = sliceTableRegion(raw, /sTypeEffectivenessTable\[NUMBER_OF_MON_TYPES\]/, where);
     const rows = new Map(); // TYPE_X const -> cell values
     for (const line of filterRegionGuards(region, pp, where)) {
       const t = line.trim();
@@ -1024,14 +1027,14 @@ function extract(repo) {
       if (row === undefined) fail(`${where}: row ${name} is not a chart type`);
       mult[row] = cells;
     }
-    return { types, mult };
+    return { types, mult, start, end };
   }
 
   /** The Vanilla flat (attacker, defender, multiplier) triple list — unlisted pairs neutral. */
   function parseVanillaTypeChart(pp, raw, where) {
     const types = typeAxisOrder(pp, vanTypeByValue, where);
     const numTypes = types.length;
-    const region = sliceTableRegion(raw, /const u8 gTypeEffectiveness\[\d+\]\s*=/, where);
+    const { text: region, start, end } = sliceTableRegion(raw, /const u8 gTypeEffectiveness\[\d+\]\s*=/, where);
     const declared = Number(/gTypeEffectiveness\[(\d+)\]/.exec(region)[1]);
     if (declared % 3 !== 0) fail(`${where}: the table holds ${declared} elements, not whole triples`);
     const multByName = {
@@ -1067,7 +1070,7 @@ function extract(repo) {
     if (sentinels.size !== 2 || !sentinels.has('TYPE_FORESIGHT') || !sentinels.has('TYPE_ENDTABLE')) {
       fail(`${where}: expected the TYPE_FORESIGHT + TYPE_ENDTABLE sentinel rows, found ${[...sentinels].join(', ') || 'none'}`);
     }
-    return { types, mult };
+    return { types, mult, start, end };
   }
 
   const exTypeChart = parseExTypeChart(exPp, exProvider.fetch('src/battle_util.c'), 'EX typeChart');
@@ -1077,11 +1080,15 @@ function extract(repo) {
   // build that agrees never ships redundant data).
   const exTypeValue = new Map(exTypeChart.types.map((t, i) => [t, i]));
   const exOnVanillaAxes = vanTypeChart.types.map((t) => vanTypeChart.types.map((d) => exTypeChart.mult[exTypeValue.get(t)][exTypeValue.get(d)]));
+  const typeChartRanges = {
+    ex: [exTypeChart.start, exTypeChart.end],
+    vanilla: [vanTypeChart.start, vanTypeChart.end],
+  };
   const typeChart = {
     types: exTypeChart.types,
     mult: exTypeChart.mult,
     source:
-      'src/battle_util.c @origin/expansion L1196-1230 (dense uq4_12 matrix; the B_STEEL_RESISTANCES = GEN_LATEST guard resolves to the Gen 6 rule, so Steel does not resist incoming Ghost/Dark moves — the Vanilla branch keeps the ×0.5 resistance); src/battle_main.c @vanilla L329-443 (flat attacker-defender-multiplier triples; unlisted pairs are neutral by default)',
+      `src/battle_util.c @origin/expansion L${exTypeChart.start}-${exTypeChart.end} (dense uq4_12 matrix; the B_STEEL_RESISTANCES = GEN_LATEST guard resolves to the Gen 6 rule, so Steel does not resist incoming Ghost/Dark moves — the Vanilla branch keeps the ×0.5 resistance); src/battle_main.c @vanilla L${vanTypeChart.start}-${vanTypeChart.end} (flat attacker-defender-multiplier triples; unlisted pairs are neutral by default)`,
   };
   if (JSON.stringify(exOnVanillaAxes) !== JSON.stringify(vanTypeChart.mult)) {
     typeChart.vanilla = { types: vanTypeChart.types, mult: vanTypeChart.mult };
@@ -1410,6 +1417,13 @@ function extract(repo) {
       const nm = /\.name\s*=\s*_\("((?:[^"\\]|\\.)*)"\)/.exec(m[2]);
       if (nm) byConst.set(`ITEM_${m[1]}`, unescapeC(nm[1]));
     }
+    // Gate (the CANONICAL_NAME_FIXES pattern): a correction whose key or
+    // value no longer diverges from the raw .name silently does nothing
+    // — fail loudly instead of shipping the mangled spelling.
+    for (const [key, corrected] of corrections) {
+      if (!byConst.has(key)) fail(`${where}: correction ${key} has no raw .name in the item tables — wrong key?`);
+      if (byConst.get(key) === corrected) fail(`${where}: correction ${key} no longer diverges from its raw .name (${JSON.stringify(corrected)}) — drop it from the corrections`);
+    }
     const out = new Map();
     for (const file of ['include/constants/items.h', 'include/constants/rogue.h']) {
       for (const line of pp.provider.fetch(file).split('\n')) {
@@ -1648,8 +1662,13 @@ function extract(repo) {
   const STAT_FIELDS = { baseHP: 'hp', baseAttack: 'atk', baseDefense: 'def', baseSpAttack: 'spa', baseSpDefense: 'spd', baseSpeed: 'spe' };
 
   const exEntries = new Map(); // id -> entry
-  const missingFields = new Map();
-  const missingExamples = {};
+  // Required entry fields: every numeric/stat field must be present and
+  // finite — a missing one would otherwise ship as NaN/null in the
+  // record. Text fields (description, categoryName, speciesName) are
+  // genuinely optional (the Minior meteor forms carry no pokedex text)
+  // and stay nullable, as before.
+  const REQUIRED_NUMERIC_FIELDS = ['hp', 'atk', 'def', 'spa', 'spd', 'spe', 'catchRate', 'expYield', 'natDexNum', 'height', 'weight'];
+  const REQUIRED_STRUCTURED_FIELDS = ['types', 'genderRatio', 'eggGroups', 'abilities'];
   for (const file of exEntryFiles) {
     const raw = exPp.process(file, 'output');
     const bm = /\[SPECIES_([A-Z0-9_]+)\]\s*=\s*/g;
@@ -1720,8 +1739,11 @@ function extract(repo) {
         else if (['eggCycles', 'friendship', 'growthRate', 'bodyColor', 'forceTeraType', 'cryId', 'footprint', 'cannotBeTraded', 'itemCommon', 'itemRare', 'enemyMonElevation', 'noFlip', 'formChangeTable', 'levelUpLearnset', 'teachableLearnset', 'shinyPalette', 'paletteFemale', 'shinyPaletteFemale', 'allPerfectIVs', 'pokemonOffset', 'pokemonScale', 'trainerOffset', 'trainerScale', 'backAnimId', 'backPic', 'backPicSize', 'backPicYOffset', 'frontAnimDelay', 'frontAnimFrames', 'frontAnimId', 'frontPicSize', 'frontPicYOffset', 'frontPicFemale', 'frontPicSizeFemale', 'backPicFemale', 'backPicSizeFemale', 'iconPalIndex', 'iconSprite', 'iconSpriteFemale', 'iconPalIndexFemale', 'stub'].includes(field)) { /* present in the game struct but not part of the record schema (moves come from the per-species profiles; sprites from the committed site assets; LEARNSETS(x) expands to .stub = 0) */ }
         else fail(`${where}: unhandled entry field .${field}`);
       }
-      for (const req of ['hp', 'atk', 'def', 'spa', 'spd', 'spe', 'types', 'catchRate', 'expYield', 'genderRatio', 'eggGroups', 'abilities', 'natDexNum', 'height', 'weight', 'description', 'categoryName', 'speciesName']) {
-        if (e[req] === undefined) { missingFields[req] = (missingFields[req] ?? 0) + 1; if ((missingFields[req] ?? 0) <= 3) missingExamples[`${req}`] = (missingExamples[req] ?? []).concat(id); }
+      for (const req of REQUIRED_NUMERIC_FIELDS) {
+        if (e[req] === undefined || typeof e[req] !== 'number' || !Number.isFinite(e[req])) fail(`${where}: missing or non-numeric required field .${req}`);
+      }
+      for (const req of REQUIRED_STRUCTURED_FIELDS) {
+        if (e[req] === undefined) fail(`${where}: missing required field .${req}`);
       }
       if (exEntries.has(id)) fail(`${file}: duplicate entry for ${id}`);
       exEntries.set(id, {
@@ -1768,7 +1790,12 @@ function extract(repo) {
     const re = /static const u16 (s[A-Za-z0-9_]+FormSpeciesIdTable)\[\]\s*=\s*\{([\s\S]*?)\};/g;
     let m;
     while ((m = re.exec(raw))) {
-      const ids = [...m[2].matchAll(/SPECIES_([A-Z0-9_]+)/g)].map((s) => s[1].toLowerCase()).filter((s) => exSpecies.idByValue.has(s));
+      const body = m[2].replace(/FORM_SPECIES_END\b/g, '');
+      const members = [...body.matchAll(/SPECIES_([A-Z0-9_]+)/g)].map((s) => s[1]);
+      for (const member of members) {
+        if (!exSpecies.idByValue.has(member.toLowerCase())) fail(`form table ${m[1]} member SPECIES_${member} has no species entry`);
+      }
+      const ids = members.map((s) => s.toLowerCase());
       if (ids.length > 0) tables.set(m[1], ids);
     }
     return tables;
@@ -1941,10 +1968,6 @@ function extract(repo) {
     else exDisplayNames.set(entry.id, formDisplayName(entry, base));
   }
 
-  for (const [field, count] of missingFields) {
-    console.error(`note: .${field} absent on ${count} EX entr${count === 1 ? 'y' : 'ies'}: ${missingExamples[field].slice(0, 8).join(', ')}${missingExamples[field].length > 8 ? ', …' : ''}`);
-  }
-
   // value -> the record that OWNS that value: a record's own value maps to
   // itself; a dex-less form's value maps to its family base (evolution
   // targets that reference a form resolve to the base's record)
@@ -1972,8 +1995,10 @@ function extract(repo) {
     exEvoRaw.set(entry.id, parseEvoTuples(exPp, entry.evoBlocks, `EX evolution for ${entry.id}`, 0xffff));
   }
   // GetBaseEvolution's SPECIES_MELTAN case — the species table entry has no
-  // .evolutions at all; the game uses this fixed table instead
-  const meltanEvoRaw = [{ method: 0xfffe, param: 0, target: resolveConst(exPp, 'SPECIES_MELMETAL', 'EX SPECIES_MELMETAL') }];
+  // .evolutions at all; the game uses this fixed table instead. EVO_NONE is
+  // resolved via the preprocessor (EX defines it); 0xfffe is the fallback.
+  const exEvoNone = (() => { try { return exPp.evalExpr('EVO_NONE', 'EX EVO_NONE'); } catch { return 0xfffe; } })();
+  const meltanEvoRaw = [{ method: exEvoNone, param: 0, target: resolveConst(exPp, 'SPECIES_MELMETAL', 'EX SPECIES_MELMETAL') }];
 
   // ----- Vanilla species data --------------------------------------------------
   const vanBaseStats = (() => {
@@ -2061,7 +2086,7 @@ function extract(repo) {
     while ((m = bm.exec(raw))) {
       const species = m[1].toLowerCase();
       let i = bm.lastIndex;
-      if (raw[i] !== '{') continue;
+      if (raw[i] !== '{') fail(`vanilla evolution [SPECIES_${m[1]}]: expected a braced evolution table, found ${JSON.stringify(raw.slice(i, i + 40))} — a macro-call entry would be silently skipped`);
       let depth = 0;
       let end = i;
       for (; i < raw.length; i++) {
@@ -2200,15 +2225,18 @@ function extract(repo) {
     }
     const body = raw.slice(open + 1, end);
     const tms = new Set();
+    let entries = 0;
     let m;
-    const re = /\[\s*(?:ITEM_TM\d+)\s*-\s*ITEM_TM01\s*\]\s*=\s*(MOVE_[A-Z0-9_]+)/g;
+    // Both indexing forms: `[ITEM_TMxx - ITEM_TM01]` and plain `[ITEM_TMxx]`.
+    const re = /\[\s*(?:ITEM_TM\d+\s*-\s*ITEM_TM01|ITEM_TM\d+)\s*\]\s*=\s*(MOVE_[A-Z0-9_]+)/g;
     while ((m = re.exec(body))) {
       const move = m[1];
       if (move === 'MOVE_NONE') continue;
       if (!moveNames.has(move)) fail(`${label}: TM move ${move} has no name`);
+      entries++;
       tms.add(moveNames.get(move));
     }
-    if (tms.size < 20) fail(`${label}: only ${tms.size} TMs parsed`);
+    if (entries !== 50 || tms.size !== 50) fail(`${label}: expected exactly 50 TMs, parsed ${entries} entries (${tms.size} distinct moves)`);
     return tms;
   };
   const vanTmMoves = parseTmTable(vanPp, 'src/data/party_menu.h', 'vanilla TMs', vanMoveNames);
@@ -2849,6 +2877,9 @@ function extract(repo) {
       exId = bases.length === 1 ? bases[0] : candidates[0];
     }
     if (!exId) {
+      // The legacy Unown letters are handled above (no vanilla pokedex
+      // entry); any other numbered dex species must have an EX candidate.
+      if (vanDex >= 1 && vanDex <= 386) fail(`vanilla dex ${vanDex} species ${vanId} has no EX candidate at that dex number`);
       vanillaOnly++;
       continue;
     }
@@ -2868,7 +2899,7 @@ function extract(repo) {
   }
   console.error(`note: form sprites — ${referencedOwn.size} of ${formManifest.counts.own} own entries are roster-referenced; all ${referencedOwn.size} ship <formEntryId>.png (verified on disk)`);
 
-  return { records, counts: { total: records.length, shared: sharedCount, exOnly: records.length - sharedCount, vanillaOnly, exEntries: exEntryCount, noDex: exNoDexMap.size, synthesized: exSynthesized.length }, catalog, typeChart };
+  return { records, counts: { total: records.length, shared: sharedCount, exOnly: records.length - sharedCount, vanillaOnly, exEntries: exEntryCount, noDex: exNoDexMap.size, synthesized: exSynthesized.length }, catalog, typeChart, typeChartRanges };
 }
 
 // ---------------------------------------------------------------------------
@@ -2879,7 +2910,7 @@ function extract(repo) {
 // tables render: the EX values keyed by display name (moves: type / power /
 // accuracy / PP + the in-game description as `effect`; abilities: the
 // description) plus the diff-only `catalog.vanilla` overlay.
-function buildDoc({ records, counts, catalog, typeChart }) {
+function buildDoc({ records, counts, catalog, typeChart, typeChartRanges }) {
   const spriteExCount = records.filter((r) => r.spriteEx).length;
   const formSpriteCount = records.flatMap((r) => r.forms ?? []).filter((f) => f && f.sprite).length;
   return {
@@ -2976,7 +3007,7 @@ function buildDoc({ records, counts, catalog, typeChart }) {
           'the two charts differ on exactly two shared cells: Steel resists incoming Ghost and Dark moves (×0.5) in Vanilla and loses that resistance in EX (B_STEEL_RESISTANCES = GEN_LATEST)',
         ],
         source:
-          'src/battle_util.c @origin/expansion L1196-1230; src/battle_main.c @vanilla L329-443 (the metrics are computed from the site data at run time — typeChart, the records and data/routes.json)',
+          `src/battle_util.c @origin/expansion L${typeChartRanges.ex[0]}-${typeChartRanges.ex[1]}; src/battle_main.c @vanilla L${typeChartRanges.vanilla[0]}-${typeChartRanges.vanilla[1]} (the metrics are computed from the site data at run time — typeChart, the records and data/routes.json)`,
       },
     ],
     typeChart,
@@ -2991,12 +3022,14 @@ function buildDoc({ records, counts, catalog, typeChart }) {
 
 function main() {
   const args = parseArgs(process.argv.slice(2));
-  const repo = path.resolve(args.repo);
+  // Relative --repo / --out resolve against PROJECT_ROOT, not the caller's
+  // CWD (the quests.mjs convention), so a run from anywhere finds the repo.
+  const repo = path.isAbsolute(args.repo) ? args.repo : path.resolve(PROJECT_ROOT, args.repo);
   assertRepoSane(repo);
-  const { records, counts, catalog, typeChart } = extract(repo);
-  const doc = buildDoc({ records, counts, catalog, typeChart });
+  const { records, counts, catalog, typeChart, typeChartRanges } = extract(repo);
+  const doc = buildDoc({ records, counts, catalog, typeChart, typeChartRanges });
   const rendered = JSON.stringify(doc, null, 2) + '\n';
-  const outPath = path.resolve(args.out);
+  const outPath = path.isAbsolute(args.out) ? args.out : path.resolve(PROJECT_ROOT, args.out);
   if (args.check) {
     const current = existsSync(outPath) ? readFileSync(outPath, 'utf8') : null;
     if (current === rendered) {
@@ -3010,4 +3043,9 @@ function main() {
   console.log(`Wrote ${args.out}: ${counts.total} records (${counts.shared} shared, ${counts.exOnly} EX-only, ${counts.vanillaOnly} vanilla-only excluded)`);
 }
 
-main();
+// Run as a CLI only; importing this module (tests) must not extract.
+// Shared modules throw on failure; keep the CLI behaviour (exit 1,
+// message on stderr) for those, on top of fail() for this module's own.
+if (process.argv[1] && path.resolve(process.argv[1]) === fileURLToPath(import.meta.url)) {
+  try { main(); } catch (error) { console.error(`ERROR: ${error.message ?? error}`); process.exit(1); }
+}
