@@ -42,6 +42,59 @@ test('workflow-level permissions are read-only and the deploy job keeps its scop
   assert.match(deployJob, /^    permissions:\n      pages: write\n      id-token: write$/m, 'deploy job permissions changed');
 });
 
+/** Text of one job block (from its `  <name>:` line to the next job). */
+function jobBlock(name) {
+  const start = workflow.indexOf(`\n  ${name}:`);
+  assert.ok(start >= 0, `job ${name} not found`);
+  const rest = workflow.slice(start + 1);
+  const next = rest.slice(2).search(/^  [a-z][a-z-]*:$/m);
+  return next < 0 ? rest : rest.slice(0, next + 2);
+}
+
+test('build and deploy are main-only (issue #336); test/ui/verify run on PRs too', () => {
+  // ARRANGE — the five job blocks
+  // ACT + ASSERT — build/deploy keep the PR exclusion and add the main
+  // ref guard, so a workflow_dispatch from another ref cannot build or
+  // deploy unmerged code; the validation jobs carry no `if:` gate at all.
+  for (const name of ['build', 'deploy']) {
+    const block = jobBlock(name);
+    assert.match(block, /^    if: github\.event_name != 'pull_request' && github\.ref == 'refs\/heads\/main'$/m, `${name} must be gated on main only`);
+  }
+  for (const name of ['test', 'ui', 'verify']) {
+    assert.doesNotMatch(jobBlock(name), /^    if:/m, `${name} must run on pull requests too`);
+  }
+  assert.match(jobBlock('deploy'), /needs: \[build, test, ui, verify\]/);
+});
+
+test('verify asserts the baseline SHAs and fetches commit-pinned SHAs from every data/*.json source field (issue #337)', () => {
+  // ARRANGE — the verify job block
+  const verify = jobBlock('verify');
+  // ACT + ASSERT — the clone is asserted against both baseline SHAs,
+  // and the fetch step scans all data/*.json `source` fields (not just
+  // site.json releases), deduped and by SHA only.
+  assert.match(verify, /rev-parse HEAD\)" != "\$VANILLA_SHA/);
+  assert.match(verify, /rev-parse origin\/expansion\)" != "\$EXPANSION_SHA/);
+  assert.match(verify, /readdirSync\("data"\)/);
+  assert.match(verify, /typeof node\.source === "string"/);
+  assert.ok(verify.includes('matchAll(/@[0-9a-f]{40}(?![0-9a-f])/g)'), 'fetch step must use the exactly-40 lookahead regex');
+  assert.match(verify, /git -C references\/pokeemerald-rogue fetch --depth 1 origin "\$sha"/);
+});
+
+test('every job has a timeout and the ui job caches Playwright keyed by its pinned version (issue #346)', () => {
+  // ARRANGE — the five job blocks
+  // ACT + ASSERT — timeouts are bounded (10-20 minutes, sized per job)
+  // and the ui job restores ~/.cache/ms-playwright via a SHA-pinned
+  // actions/cache keyed by playwright@1.61.1.
+  const expected = { test: 15, ui: 20, verify: 20, build: 10, deploy: 10 };
+  for (const [name, minutes] of Object.entries(expected)) {
+    assert.match(jobBlock(name), new RegExp(`^    timeout-minutes: ${minutes}$`, 'm'), `${name} timeout`);
+  }
+  const ui = jobBlock('ui');
+  assert.match(ui, /uses: actions\/cache@[0-9a-f]{40} # v\d+\.\d+\.\d+/);
+  assert.match(ui, /path: ~\/\.cache\/ms-playwright/);
+  assert.match(ui, /key: playwright@1\.61\.1-/);
+});
+
 test('Dependabot watches the github-actions ecosystem weekly', () => {
   // ARRANGE — the dependabot config
   const config = readFileSync(path.join(root, '.github', 'dependabot.yml'), 'utf8');

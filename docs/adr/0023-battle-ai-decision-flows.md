@@ -40,27 +40,31 @@
     changing the ADR and design choices. The original ask (switching,
     move selection, team generation, visual delivery over walls of
     text) is unchanged.
-  - `SCOUT.md` and `PLAN.md` (repo root, branch `ai-221-227-decision-flows`):
-    the root-cause evidence above, the current 11-record inventory, the
-    game-source locations for switching, gimmicks and team generation,
-    and the 17-step build plan this record locks step 5 of.
-  - The current `data/ai.json` (1 prose block + 11 records, 37 factor
-    rows on 6 records, 2 step strips of 5), `site/js/pages/mechanics.js`
-    (the `aiSteps()` and `aiFactors()` helpers slotted through
-    `card(r, 'ai', aiSteps(r) + aiFactors(r))` inside
-    `<div class="grid mech-grid">`), and `test/ai-content.test.mjs`
-    (the 11-record, 6-factor-record, 2-step-strip contract this record
-    replaces). All three are pre-change evidence: nothing in this draft
-    has been implemented yet.
+  - Implemented evidence: commit `6c47115` (PR #229, merge `819c791`,
+    2026-12-24), "feat: battle AI decision flows and mobile Pokedex
+    disclosure (#221, #227, #228)" — the `data/ai.json` rebuild,
+    `site/js/pages/mechanics.js` (`aiStages()`, `aiFlow()` and
+    `aiFactorRows()`), the page-scoped `#mech-ai` CSS in
+    `site/css/pages.css`, and the rewritten `test/ai-content.test.mjs`
+    (the 15-record contract) with the new `test/ui/ai-layout.test.mjs`
+    layout guard. The root-cause measurements above (329px intrinsic
+    table width against 200px/288px card content boxes) are the
+    pre-change reproduction that this commit removes.
+  - Measured shipped state: `data/ai.json` carries 1 prose block and
+    15 records in the Decision's order; 37 `factors` rows on 6 records,
+    two 5-step `steps` strips, `stages` only on `ai-teams` (11 stages)
+    and `flow` on the five branching-decision records (7, 10, 9, 10 and
+    8 branches). `npm run verify:citations` passes over the shipped data
+    (2,853 source fields checked, 0 failed). The `ai-layout` guard pins
+    the end state: no descendant of `#mech-ai` scrolls horizontally and
+    the document does not overflow at 360, 390, 1056 and 1280px in
+    either build.
   - The vendored game source at the pinned baselines
     (`references/pokeemerald-rogue`, Vanilla `5ccb74cf1ef2c0349dfa5d70883b030bbc9ff803`
     and `origin/expansion` EX `a6adfcf18d7eaf99c2803e4b0bc04eca7af2f014`,
-    per `scripts/verify/baseline.json`), as located by `SCOUT.md` for the
-    switching, gimmick and team-generation code. The research ledgers
-    for steps 2 to 4 of PLAN.md are not yet produced at draft time, so
-    no content claim from them is asserted in this record; the
-    provenance rule in the Decision binds what the later content batches
-    may write from them.
+    per `scripts/verify/baseline.json`) for the switching, gimmick and
+    team-generation code behind the new records; every shipped citation
+    is re-verified against those baselines by `verify:citations`.
 - **Related:** Supersedes in part ADR-0021 and ADR-0020 (presentation and
   record-visual shape only). Assumes ADR-0002 (the per-system
   `data/*.json` file as the single source of truth, enforced by the
