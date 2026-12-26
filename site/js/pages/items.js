@@ -245,7 +245,7 @@
      * it). */
     var byId = {};
     records.forEach(function (r) {
-      byId[r.id] = r;
+      if (r && typeof r.id === 'string' && r.id) byId[r.id] = r;
     });
 
     /* The precomputed haystack per record (one pass at load: the
@@ -255,7 +255,7 @@
      * string emitted into each card's data-search below. */
     var hayById = {};
     records.forEach(function (r) {
-      hayById[r.id] = ROGUE.itemsSearchText(r);
+      if (r && typeof r.id === 'string' && r.id) hayById[r.id] = ROGUE.itemsSearchText(r);
     });
 
     /* The version-scoped STREAMS: records in (CATEGORY_ORDER → data
@@ -265,6 +265,7 @@
     ['vanilla', 'ex'].forEach(function (v) {
       var byCat = {};
       records.forEach(function (r) {
+        if (!r || typeof r.id !== 'string' || !r.id || !Array.isArray(r.versions)) return;
         (byCat[r.category] = byCat[r.category] || []).push(r);
       });
       var out = [];

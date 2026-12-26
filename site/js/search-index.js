@@ -825,7 +825,8 @@
       for (var i = 0; i < ixs.length; i++) {
         var ix = ixs[i];
         if (!ix) continue;
-        parts.push(ix.with, ix.effect);
+        if (typeof ix.with === 'string' && ix.with) parts.push(ix.with);
+        if (typeof ix.effect === 'string' && ix.effect) parts.push(ix.effect);
       }
       return parts;
     },
@@ -1014,7 +1015,7 @@
     // issue #149: the in-game spelling (a mangled name's alias, present
     // only when it diverges from the canonical name recordParts added)
     push(r.gameName);
-    push(String(r.dexNum));
+    if (typeof r.dexNum === 'number') push(String(r.dexNum));
     push(get('category'));
     push(r.region);
     push(get('description'));
@@ -1381,26 +1382,26 @@
         if (!record || typeof record !== 'object') continue;
         var recKey = record.id || 'r' + i;
         var recTarget = recordTarget(fileId, record);
-        // the quest entry's lowercased haystack IS ROGUE.questSearchText:
-        // the exact string the Quests page writes into each card's
-        // data-search (issue #50 on-page/palette parity); the pokedex
-        // entry's IS ROGUE.pokedexSearchText: the exact string the
-        // Pokedex page's on-page filter uses; the items entry's IS
-        // ROGUE.itemsSearchText: the exact string the Items page writes
-        // into each card's data-search; the record entry's anchor is the
-        // per-card DOM id (issue #45)
+        // The union parts are computed ONCE per record and reused for
+        // both the entry text and the shared haystack below (the quest
+        // entry's haystack IS ROGUE.questSearchText, the pokedex entry's
+        // IS ROGUE.pokedexSearchText and the items entry's IS
+        // ROGUE.itemsSearchText — each of those helpers is exactly
+        // resolvePlaceholders(recordParts(...).join(' ')).toLowerCase(),
+        // so deriving the shared haystack from the same unionParts is
+        // byte-identical to calling the helper, without recomputing the
+        // parts; the record entry's anchor is the per-card DOM id
+        // (issue #45)). buildEditions() still computes the two
+        // edition-scoped parts sets, which are distinct from the union.
+        var unionParts = recordParts(fileId, record);
         var sharedHaystack =
-          fileId === 'quests'
-            ? ROGUE.questSearchText(record)
-            : fileId === 'pokedex'
-              ? ROGUE.pokedexSearchText(record)
-              : fileId === 'items'
-                ? ROGUE.itemsSearchText(record)
-                : undefined;
+          fileId === 'quests' || fileId === 'pokedex' || fileId === 'items'
+            ? ROGUE.resolvePlaceholders(unionParts.join(' ')).toLowerCase()
+            : undefined;
         var entry = makeEntry(
           'rec-' + fileId + '-' + recKey,
           str(record.name),
-          recordParts(fileId, record),
+          unionParts,
           recTarget.page,
           recTarget.anchor,
           Array.isArray(record.versions) ? record.versions : BOTH_VERSIONS,
@@ -1711,24 +1712,28 @@
           var otherId = activeVersion === 'vanilla' ? 'ex' : 'vanilla';
           var activeEd = e.editions[activeVersion];
           var otherEd = e.editions[otherId];
-          var inActive =
-            result.tier === 3 ? activeEd.tokens.indexOf(best.tok) !== -1 : activeEd.foldedText.indexOf(q) !== -1;
-          var inOther =
-            result.tier === 3 ? otherEd.tokens.indexOf(best.tok) !== -1 : otherEd.foldedText.indexOf(q) !== -1;
-          if (inActive || inOther) {
-            var sel = inActive ? activeEd : otherEd;
-            if (result.tier === 3) {
-              var tIdx = sel.tokens.indexOf(best.tok);
-              result.matchIndex = sel.tokenPos[tIdx];
-              result.matchEnd = sel.foldMap[sel.tokenPos[tIdx] + best.len - 1] + 1;
-            } else {
-              var sIdx = sel.foldedText.indexOf(q);
-              result.matchIndex = sel.foldMap[sIdx];
-              result.matchEnd = sel.foldMap[sIdx + q.length - 1] + 1;
+          if (!activeEd || !otherEd) {
+            /* a hand-built or partial entry: fall through with the union text */
+          } else {
+            var inActive =
+              result.tier === 3 ? activeEd.tokens.indexOf(best.tok) !== -1 : activeEd.foldedText.indexOf(q) !== -1;
+            var inOther =
+              result.tier === 3 ? otherEd.tokens.indexOf(best.tok) !== -1 : otherEd.foldedText.indexOf(q) !== -1;
+            if (inActive || inOther) {
+              var sel = inActive ? activeEd : otherEd;
+              if (result.tier === 3) {
+                var tIdx = sel.tokens.indexOf(best.tok);
+                result.matchIndex = sel.tokenPos[tIdx];
+                result.matchEnd = sel.foldMap[sel.tokenPos[tIdx] + best.len - 1] + 1;
+              } else {
+                var sIdx = sel.foldedText.indexOf(q);
+                result.matchIndex = sel.foldMap[sIdx];
+                result.matchEnd = sel.foldMap[sIdx + q.length - 1] + 1;
+              }
+              result.text = sel.text;
+              result.textCase = sel.textCase;
+              if (!inActive) result.crossVersion = otherId;
             }
-            result.text = sel.text;
-            result.textCase = sel.textCase;
-            if (!inActive) result.crossVersion = otherId;
           }
         }
         buckets[result.tier].push(result);

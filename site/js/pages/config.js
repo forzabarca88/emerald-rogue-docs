@@ -275,10 +275,10 @@
 
     function rangeCard(record) {
       var version = ROGUE.version;
-      var options = Array.isArray(record.options)
-        ? record.options
-        : Array.isArray(record.optionsByVersion && record.optionsByVersion[version])
-          ? record.optionsByVersion[version]
+      var options = Array.isArray(record.optionsByVersion && record.optionsByVersion[version])
+        ? record.optionsByVersion[version]
+        : Array.isArray(record.options)
+          ? record.options
           : [];
       var values = Array.isArray(record.optionValues) ? record.optionValues : null;
 

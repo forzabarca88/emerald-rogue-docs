@@ -251,7 +251,7 @@
       var valueText, width;
       if (typeof bar.v === 'number') {
         valueText = kind === 'weight' ? String(bar.v) : bar.v + '%';
-        width = kind === 'weight' ? (bar.v / 200) * 100 : Math.max(0, Math.min(100, bar.v));
+        width = kind === 'weight' ? Math.min(100, (bar.v / 200) * 100) : Math.max(0, Math.min(100, bar.v));
       } else {
         valueText = bar.t || '';
         width = kind === 'fixed' ? 100 : 0;
@@ -334,175 +334,180 @@
       );
     }
 
-    var html = '<h1>' + ROGUE.esc((pages.gameplay || {}).title || 'Gameplay') + '</h1>';
+    function render() {
+          var html = '<h1>' + ROGUE.esc((pages.gameplay || {}).title || 'Gameplay') + '</h1>';
 
-    /* Phase strip: in-page navigation through the loop. */
-    var phases = [
-      { id: 'gp-hub', label: 'Hub' },
-      { id: 'gp-run', label: 'Run' },
-      { id: 'gp-post-run', label: 'Post-run' },
-      { id: 'gp-return', label: 'Back to the hub' }
-    ];
-    html += '<nav class="loop" aria-label="Gameplay loop phases">';
-    html += phases
-      .map(function (ph, i) {
-        return (
-          (i ? '<span class="loop__arrow" aria-hidden="true">→</span>' : '') +
-          '<a class="chip loop__phase" href="#' + ROGUE.esc(ph.id) + '">' +
-          ROGUE.esc(ph.label) + '</a>'
-        );
-      })
-      .join('');
-    html += '</nav>';
+          /* Phase strip: in-page navigation through the loop. */
+          var phases = [
+            { id: 'gp-hub', label: 'Hub' },
+            { id: 'gp-run', label: 'Run' },
+            { id: 'gp-post-run', label: 'Post-run' },
+            { id: 'gp-return', label: 'Back to the hub' }
+          ];
+          html += '<nav class="loop" aria-label="Gameplay loop phases">';
+          html += phases
+            .map(function (ph, i) {
+              return (
+                (i ? '<span class="loop__arrow" aria-hidden="true">→</span>' : '') +
+                '<a class="chip loop__phase" href="#' + ROGUE.esc(ph.id) + '">' +
+                ROGUE.esc(ph.label) + '</a>'
+              );
+            })
+            .join('');
+          html += '</nav>';
 
-    /* The section strip (issue #98): one chip per section: below the
-     * decorative .loop phase strip, which stays above it. */
-    html +=
-      ROGUE.sectionNav(
-        [
-          { id: 'gp-hub', label: 'Hub' },
-          { id: 'gp-run', label: 'Run' },
-          { id: 'gp-placement', label: 'Placement' },
-          { id: 'gp-rooms', label: 'Room types' },
-          { id: 'gp-boss', label: 'Boss ladder' },
-          { id: 'gp-post-run', label: 'Post-run' },
-          { id: 'gp-return', label: 'Back to the hub' }
-        ],
-        'Gameplay sections'
-      );
+          /* The section strip (issue #98): one chip per section: below the
+           * decorative .loop phase strip, which stays above it. */
+          html +=
+            ROGUE.sectionNav(
+              [
+                { id: 'gp-hub', label: 'Hub' },
+                { id: 'gp-run', label: 'Run' },
+                { id: 'gp-placement', label: 'Placement' },
+                { id: 'gp-rooms', label: 'Room types' },
+                { id: 'gp-boss', label: 'Boss ladder' },
+                { id: 'gp-post-run', label: 'Post-run' },
+                { id: 'gp-return', label: 'Back to the hub' }
+              ],
+              'Gameplay sections'
+            );
 
-    /* Phase 1: the hub. */
-    var hubIntro = ROGUE.proseById(hub, 'what-the-hub-is');
-    if (hubIntro) {
-      html += ROGUE.section('gp-hub', 'The hub', hubIntro.heading, null, ROGUE.paragraphs(hubIntro.text) + guideLink('hub', hubLabel));
+          /* Phase 1: the hub. */
+          var hubIntro = ROGUE.proseById(hub, 'what-the-hub-is');
+          if (hubIntro) {
+            html += ROGUE.section('gp-hub', 'The hub', hubIntro.heading, null, ROGUE.paragraphs(hubIntro.text) + guideLink('hub', hubLabel));
+          }
+
+          /* Phase 2: the run: the how-the-path-works prose (how a run is
+             actually played) + the example path board (issue #119): ONE
+             Classic segment (badge 1 → Gym 2) as a static inline SVG: the
+             sand, the lane wiring, the room nodes with their inline mono
+             labels, and the boss. */
+          var pathProse = ROGUE.proseById(adventure, 'how-the-path-works');
+          if (pathProse) {
+            html +=
+              ROGUE.section(
+                'gp-run',
+                'The run',
+                pathProse.heading,
+                null,
+                ROGUE.paragraphs(pathProse.text) +
+                  '<div class="path-diagram">' +
+                  boardSvg() +
+                  '<p class="path-diagram__caption">One Classic segment: the board after your first badge, heading for Gym 2. Every badge re-rolls a fresh one.</p>' +
+                  '<p class="path-diagram__note">A lane with no marker is just empty sand; the path still runs through it. Only the boss is mandatory.</p>' +
+                  '</div>'
+              );
+          }
+
+          /* The run: every room type on a generated path (shared by the
+             placement diagram and the room-type cards). */
+          var rooms = records(adventure, 'room-type');
+
+          /* The run: how rooms are placed (issue #31): a bar row per room
+             type, above the room cards. The bar grid is decorative
+             (aria-hidden): the visible caption and the room cards below
+             carry the meaning. */
+          var placementRecs = rooms.filter(function (r) {
+            return r && r.placement && Array.isArray(r.placement.bars);
+          });
+          if (placementRecs.length) {
+            html +=
+              ROGUE.section(
+                'gp-placement',
+                'The run: placement',
+                'How rooms are placed',
+                "Routes fill every column by default; special rooms earn their spot via a one-time path roll, a competing placement weight, or a tiered badge chance. Bar length shows each room's value on its own scale: weights run 0 to 200 and rank rooms against each other when a slot is drawn (a relative priority, not a probability, so 200 is simply the highest weight around), while percentages run 0 to 100 and are the chance that room's roll succeeds (100% means the roll always lands, never that the slot is guaranteed). The mono labels carry the exact figures.",
+                '<div class="placement">' +
+                  '<div class="placement__grid" aria-hidden="true">' +
+                  placementRecs.map(placementRow).join('') +
+                  '</div>' +
+                  '<p class="placement__caption">At a glance only: the room cards below carry the full rules and citations.</p>' +
+                  '</div>'
+              );
+          }
+
+          /* The run: every room type on a generated path (the full cards,
+             the reading-the-rooms note, the fast-path den callout). */
+          var roomsNote = ROGUE.proseById(adventure, 'reading-the-rooms');
+          html +=
+            ROGUE.section(
+              'gp-rooms',
+              'The run: room types',
+              'Room types',
+              adventure.meta && adventure.meta.description,
+              '<div class="grid">' + rooms.map(roomCard).join('') + '</div>' +
+                (roomsNote
+                  ? '<h3 class="rooms__note">' + ROGUE.esc(roomsNote.heading) + '</h3>' +
+                    ROGUE.paragraphs(roomsNote.text)
+                  : '') +
+                '<div class="path-diagram rooms__den">' +
+                denSegment +
+                '<p class="path-diagram__caption">Fast Path, hidden-route step: every leftover route in the segment becomes a wild den. That whole segment is den-hopping.</p>' +
+                '</div>'
+            );
+
+          /* The run: the boss ladder. */
+          var ladderProse = ROGUE.proseById(adventure, 'boss-ladder');
+          var bosses = records(adventure, 'boss');
+          if (ladderProse || bosses.length) {
+            var ladder = '<ol class="ladder">';
+            ladder += bosses
+              .map(function (b, i) {
+                var idx = i + 1 < 10 ? '0' + (i + 1) : String(i + 1);
+                return (
+                  '<li class="ladder__item" id="' + ROGUE.esc(ROGUE.recId('adventure', b.id)) + '">' +
+                  '<span class="ladder__index" aria-hidden="true">' + idx + '</span>' +
+                  '<div class="ladder__main">' +
+                  '<div class="ladder__head">' +
+                  '<h3 class="ladder__name">' + ROGUE.esc(b.name) + '</h3>' +
+                  ROGUE.badge(b) +
+                  '</div>' +
+                  '<p class="ladder__desc">' + ROGUE.esc(b.description) + '</p>' +
+                  '<p class="card__source">' + ROGUE.citeHtml(b.source) + '</p>' +
+                  '</div></li>'
+                );
+              })
+              .join('');
+            ladder += '</ol>';
+            html += ROGUE.section(
+              'gp-boss',
+              'The run: boss ladder',
+              ladderProse ? ladderProse.heading : 'The boss ladder',
+              null,
+              (ladderProse ? ROGUE.paragraphs(ladderProse.text) : '') + ladder
+            );
+          }
+
+          /* Phase 3: post-run: the Safari hand-off. */
+          var entryProse = ROGUE.proseById(safari, 'entry-criteria');
+          if (entryProse) {
+            html += ROGUE.section(
+              'gp-post-run',
+              'Post-run',
+              entryProse.heading,
+              null,
+              ROGUE.paragraphs(entryProse.text) + guideLink('safari', safariLabel)
+            );
+          }
+
+          /* Phase 4: back to the hub. */
+          var hubLoop = ROGUE.proseById(hub, 'hub-in-the-loop');
+          if (hubLoop) {
+            html += ROGUE.section(
+              'gp-return',
+              'Back to the hub',
+              hubLoop.heading,
+              null,
+              ROGUE.paragraphs(hubLoop.text) + guideLink('hub', hubLabel)
+            );
+          }
+
+          var main = document.querySelector('main');
+          if (main) main.innerHTML = html;
     }
 
-    /* Phase 2: the run: the how-the-path-works prose (how a run is
-       actually played) + the example path board (issue #119): ONE
-       Classic segment (badge 1 → Gym 2) as a static inline SVG: the
-       sand, the lane wiring, the room nodes with their inline mono
-       labels, and the boss. */
-    var pathProse = ROGUE.proseById(adventure, 'how-the-path-works');
-    if (pathProse) {
-      html +=
-        ROGUE.section(
-          'gp-run',
-          'The run',
-          pathProse.heading,
-          null,
-          ROGUE.paragraphs(pathProse.text) +
-            '<div class="path-diagram">' +
-            boardSvg() +
-            '<p class="path-diagram__caption">One Classic segment: the board after your first badge, heading for Gym 2. Every badge re-rolls a fresh one.</p>' +
-            '<p class="path-diagram__note">A lane with no marker is just empty sand; the path still runs through it. Only the boss is mandatory.</p>' +
-            '</div>'
-        );
-    }
-
-    /* The run: every room type on a generated path (shared by the
-       placement diagram and the room-type cards). */
-    var rooms = records(adventure, 'room-type');
-
-    /* The run: how rooms are placed (issue #31): a bar row per room
-       type, above the room cards. The bar grid is decorative
-       (aria-hidden): the visible caption and the room cards below
-       carry the meaning. */
-    var placementRecs = rooms.filter(function (r) {
-      return r && r.placement && Array.isArray(r.placement.bars);
-    });
-    if (placementRecs.length) {
-      html +=
-        ROGUE.section(
-          'gp-placement',
-          'The run: placement',
-          'How rooms are placed',
-          "Routes fill every column by default; special rooms earn their spot via a one-time path roll, a competing placement weight, or a tiered badge chance. Bar length shows each room's value on its own scale: weights run 0 to 200 and rank rooms against each other when a slot is drawn (a relative priority, not a probability, so 200 is simply the highest weight around), while percentages run 0 to 100 and are the chance that room's roll succeeds (100% means the roll always lands, never that the slot is guaranteed). The mono labels carry the exact figures.",
-          '<div class="placement">' +
-            '<div class="placement__grid" aria-hidden="true">' +
-            placementRecs.map(placementRow).join('') +
-            '</div>' +
-            '<p class="placement__caption">At a glance only: the room cards below carry the full rules and citations.</p>' +
-            '</div>'
-        );
-    }
-
-    /* The run: every room type on a generated path (the full cards,
-       the reading-the-rooms note, the fast-path den callout). */
-    var roomsNote = ROGUE.proseById(adventure, 'reading-the-rooms');
-    html +=
-      ROGUE.section(
-        'gp-rooms',
-        'The run: room types',
-        'Room types',
-        adventure.meta && adventure.meta.description,
-        '<div class="grid">' + rooms.map(roomCard).join('') + '</div>' +
-          (roomsNote
-            ? '<h3 class="rooms__note">' + ROGUE.esc(roomsNote.heading) + '</h3>' +
-              ROGUE.paragraphs(roomsNote.text)
-            : '') +
-          '<div class="path-diagram rooms__den">' +
-          denSegment +
-          '<p class="path-diagram__caption">Fast Path, hidden-route step: every leftover route in the segment becomes a wild den. That whole segment is den-hopping.</p>' +
-          '</div>'
-      );
-
-    /* The run: the boss ladder. */
-    var ladderProse = ROGUE.proseById(adventure, 'boss-ladder');
-    var bosses = records(adventure, 'boss');
-    if (ladderProse || bosses.length) {
-      var ladder = '<ol class="ladder">';
-      ladder += bosses
-        .map(function (b, i) {
-          var idx = i + 1 < 10 ? '0' + (i + 1) : String(i + 1);
-          return (
-            '<li class="ladder__item" id="' + ROGUE.esc(ROGUE.recId('adventure', b.id)) + '">' +
-            '<span class="ladder__index" aria-hidden="true">' + idx + '</span>' +
-            '<div class="ladder__main">' +
-            '<div class="ladder__head">' +
-            '<h3 class="ladder__name">' + ROGUE.esc(b.name) + '</h3>' +
-            ROGUE.badge(b) +
-            '</div>' +
-            '<p class="ladder__desc">' + ROGUE.esc(b.description) + '</p>' +
-            '<p class="card__source">' + ROGUE.citeHtml(b.source) + '</p>' +
-            '</div></li>'
-          );
-        })
-        .join('');
-      ladder += '</ol>';
-      html += ROGUE.section(
-        'gp-boss',
-        'The run: boss ladder',
-        ladderProse ? ladderProse.heading : 'The boss ladder',
-        null,
-        (ladderProse ? ROGUE.paragraphs(ladderProse.text) : '') + ladder
-      );
-    }
-
-    /* Phase 3: post-run: the Safari hand-off. */
-    var entryProse = ROGUE.proseById(safari, 'entry-criteria');
-    if (entryProse) {
-      html += ROGUE.section(
-        'gp-post-run',
-        'Post-run',
-        entryProse.heading,
-        null,
-        ROGUE.paragraphs(entryProse.text) + guideLink('safari', safariLabel)
-      );
-    }
-
-    /* Phase 4: back to the hub. */
-    var hubLoop = ROGUE.proseById(hub, 'hub-in-the-loop');
-    if (hubLoop) {
-      html += ROGUE.section(
-        'gp-return',
-        'Back to the hub',
-        hubLoop.heading,
-        null,
-        ROGUE.paragraphs(hubLoop.text) + guideLink('hub', hubLabel)
-      );
-    }
-
-    var main = document.querySelector('main');
-    if (main) main.innerHTML = html;
+    render();
+    ROGUE.onChange(render);
   });
 })();

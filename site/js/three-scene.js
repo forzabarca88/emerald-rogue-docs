@@ -217,13 +217,14 @@
     if (dt > 0.1) dt = 0.1;
     state.lastNow = now;
     state.sceneTime += dt;
-    state.pose(state.sceneTime);
     try {
+      state.pose(state.sceneTime);
       state.renderer.render(state.scene, state.camera);
     } catch (e) {
-      /* a runtime render throw (a driver dropping the context mid-frame)
-       * is handled like a context loss: stop the loop, full teardown:
-       * no pageerror escapes on any failure path */
+      /* a runtime throw from pose() or renderer.render() (a driver
+       * dropping the context mid-frame) is handled like a context
+       * loss: stop the loop, full teardown: no pageerror escapes on
+       * any failure path */
       state.raf = 0;
       onContextLost(null);
       return;
@@ -251,8 +252,8 @@
 
   /** Exactly one static frame at t=0 (reduced motion, or a no-pose scene). */
   function renderStatic() {
-    if (state.pose) state.pose(0);
     try {
+      if (state.pose) state.pose(0);
       state.renderer.render(state.scene, state.camera);
     } catch (e) {
       /* the same contract as the loop's render: full teardown, no pageerror */

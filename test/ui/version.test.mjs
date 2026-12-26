@@ -936,6 +936,51 @@ test('safari.html: a version-identical page re-renders on toggle with stable con
   }
 });
 
+test('gameplay.html: clicking Vanilla re-renders the page through ROGUE.onChange (issue #231)', async (t) => {
+  if (skipIfNoPlaywright(t)) return;
+  const { page, errors, close } = await openPage({ path: 'gameplay.html' });
+  try {
+    assert.deepEqual(errors, [], `unexpected page errors: ${errors.join('; ')}`);
+    await assertToggle(page, 'ex', 'gameplay.html (default)');
+    // data/adventure.json: 17 room-type records and 17 placement rows in
+    // both builds — the content is version-identical, so a re-render is
+    // only observable as main.innerHTML being replaced: a marker element
+    // appended to <main> must vanish on each toggle.
+    const roomCards = () => page.evaluate(() => document.querySelectorAll('#gp-rooms .card').length);
+    assert.equal(await roomCards(), 17, 'gameplay.html (EX): 17 room-type cards (data/adventure.json)');
+
+    await page.evaluate(() => {
+      const marker = document.createElement('p');
+      marker.id = '__gameplay_marker';
+      document.querySelector('main').appendChild(marker);
+    });
+    await clickToggle(
+      page,
+      'vanilla',
+      () => !document.getElementById('__gameplay_marker') && document.querySelectorAll('#gp-rooms .card').length === 17,
+      'gameplay.html (EX→Vanilla)'
+    );
+    await assertToggle(page, 'vanilla', 'gameplay.html (after click)');
+    assert.equal(await roomCards(), 17, 'gameplay.html (Vanilla): the re-rendered page still shows 17 room-type cards');
+
+    await page.evaluate(() => {
+      const marker = document.createElement('p');
+      marker.id = '__gameplay_marker';
+      document.querySelector('main').appendChild(marker);
+    });
+    await clickToggle(
+      page,
+      'ex',
+      () => !document.getElementById('__gameplay_marker') && document.querySelectorAll('#gp-rooms .card').length === 17,
+      'gameplay.html (Vanilla→EX)'
+    );
+    await assertToggle(page, 'ex', 'gameplay.html (round-trip)');
+    assert.deepEqual(errors, [], `unexpected page errors: ${errors.join('; ')}`);
+  } finally {
+    await close();
+  }
+});
+
 test('index.html: the JS-built footer carries the documented game release line from data/site.json (issue #211)', async (t) => {
   if (skipIfNoPlaywright(t)) return;
   const { page, errors, close } = await openPage({ path: 'index.html' });

@@ -149,8 +149,8 @@
         })
         .join('');
       var poolBlock =
-        pool &&
-        '<div class="safari-entry-flow__pool" style="grid-column:3;grid-row:1/' + (entries.length + 1) + '">' +
+        pool
+          ? '<div class="safari-entry-flow__pool" style="grid-column:3;grid-row:1/' + (entries.length + 1) + '">' +
         '<h3 class="safari-entry-flow__name">The pool</h3>' +
         '<p class="safari-entry-flow__count">' +
         pool.total +
@@ -159,7 +159,8 @@
         ' regular, ' +
         pool.legCount +
         ' legendary</p>' +
-        '</div>';
+        '</div>'
+          : '';
       return (
         '<div class="safari-entry-flow"><div class="safari-entry-flow__grid">' +
         rows +

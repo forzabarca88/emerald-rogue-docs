@@ -402,6 +402,7 @@
         list.innerHTML = '';
         list.hidden = true;
       }
+      input.setAttribute('aria-expanded', list.hidden ? 'false' : 'true');
       setActive(0);
     }
 

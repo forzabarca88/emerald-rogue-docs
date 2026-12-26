@@ -363,11 +363,13 @@
      * the active version's cap, so a version toggle re-renders them.
      */
     function stackRow(record) {
-      var s = record.stack;
+      var s = record && record.stack;
+      if (!s || typeof s.per !== 'number' || !isFinite(s.per) || s.per <= 0) return '';
       var v = ROGUE.version;
       var caps = s.caps || { vanilla: s.cap, ex: s.cap };
       var cap = v === 'vanilla' ? caps.vanilla : caps.ex;
       var scale = s.caps ? caps.ex : cap;
+      if (typeof cap !== 'number' || !isFinite(cap) || typeof scale !== 'number' || !isFinite(scale)) return '';
       var n = Math.ceil(cap / s.per);
       var isCurse = record.category === 'curse';
       var bars = '';
@@ -423,14 +425,24 @@
         .filter(function (r) {
           return r && r.stack && (r.stack.cap !== undefined || r.stack.caps);
         })
-        .map(stackRow);
+        .map(stackRow)
+        .filter(Boolean);
       if (!rows.length) return '';
+      /* The Grace caps come from the Grace record(s) themselves (the
+         same `stack.caps` stackRow plots), never hardcoded here: a
+         data change to the caps must move the caption with them. */
+      var grace = recordsOf(files.charms).filter(function (r) {
+        return r && r.stack && r.stack.caps && typeof r.stack.caps.vanilla === 'number' && isFinite(r.stack.caps.vanilla) && typeof r.stack.caps.ex === 'number' && isFinite(r.stack.caps.ex);
+      })[0] || null;
+      var graceClause = grace
+        ? ' with both version caps: Vanilla ' + grace.stack.caps.vanilla + ' (emerald) and EX ' + grace.stack.caps.ex + ' (gold), the active version’s line solid.'
+        : ' with both version caps, the active version’s line solid.';
       return (
         '<div class="stacks">' +
         '<div class="stacks__grid" aria-hidden="true">' +
         rows.join('') +
         '</div>' +
-        '<p class="stacks__caption">Each column is one more item held. Columns stop at the cap, where holding more adds nothing. Chance rows plot the capped chance (cap line at 90%); the Grace rows plot the stacked bonus itself (a move’s secondary-effect odds × (100 + bonus) / 100) with both version caps: Vanilla 90 (emerald) and EX 150 (gold), the active version’s line solid.</p>' +
+        '<p class="stacks__caption">Each column is one more item held. Columns stop at the cap, where holding more adds nothing. Chance rows plot the capped chance (cap line at 90%); the Grace rows plot the stacked bonus itself (a move’s secondary-effect odds × (100 + bonus) / 100)' + graceClause + '</p>' +
         '</div>'
       );
     }
