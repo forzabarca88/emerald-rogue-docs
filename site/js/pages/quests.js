@@ -164,7 +164,7 @@
         var g = eff.display_group || 'default_quests';
         (byGroup[g] = byGroup[g] || []).push({ record: r, eff: eff });
       });
-      return groups.map(function (g) {
+      var declared = groups.map(function (g) {
         var items = byGroup[g.id] || [];
         if (g.sort_alphabetically) {
           items = items.slice().sort(function (a, b) {
@@ -173,6 +173,15 @@
         }
         return { id: g.id, title: ROGUE.groupTitle(g.id), items: items };
       });
+      /* Groups the data uses but display_groups does not declare are
+         appended after the declared ones (in first-appearance order),
+         never silently dropped. */
+      var declaredIds = {};
+      declared.forEach(function (g) { declaredIds[g.id] = true; });
+      var extra = Object.keys(byGroup)
+        .filter(function (id) { return !declaredIds[id]; })
+        .map(function (id) { return { id: id, title: ROGUE.groupTitle(id), items: byGroup[id] }; });
+      return declared.concat(extra);
     }
 
     /* One render pass builds the entire log (string building + a single

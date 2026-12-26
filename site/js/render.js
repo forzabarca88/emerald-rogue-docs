@@ -223,7 +223,7 @@
     if (vs.indexOf('vanilla') !== -1 && vs.indexOf('ex') !== -1) {
       label = labels.both || 'Both';
     } else {
-      label = labels[vs[0]] || '';
+      label = labels[vs[0]] || labels.both || 'Both';
     }
     return '<span class="badge ' + ROGUE.badgeClass(record) + '">' + ROGUE.esc(label) + '</span>';
   }

@@ -850,6 +850,10 @@
     function offenseValues(types) {
       var tc = activeTypeChart();
       if (!tc) return [];
+      var found = (Array.isArray(types) ? types : []).some(function (t) {
+        return tc.types.indexOf(t) !== -1;
+      });
+      if (!found) return [];
       return typeOptions().map(function (def) {
         var defI = tc.types.indexOf(def);
         var best = 0;
@@ -864,6 +868,10 @@
     function defenseValues(types) {
       var tc = activeTypeChart();
       if (!tc) return [];
+      var found = (Array.isArray(types) ? types : []).some(function (t) {
+        return tc.types.indexOf(t) !== -1;
+      });
+      if (!found) return [];
       return typeOptions().map(function (atk) {
         var atkI = tc.types.indexOf(atk);
         var product = 1;
@@ -3201,11 +3209,71 @@
     state.selection = hashSelection();
     render();
 
+    /** What the keyboard focus was on inside <main> before a hashchange
+     *  re-render, so focus can be restored afterwards: a prev/next nav
+     *  link (by direction), a grid tile (by entry key), or any other
+     *  in-main link (the selected panel). Null when focus was outside
+     *  <main> (header, body, ...), in which case render() must not steal
+     *  focus. */
+    function captureHashFocus() {
+      var active = document.activeElement;
+      var main = document.querySelector('main');
+      if (!active || !main || active === document.body || !main.contains(active)) return null;
+      if (active.classList && active.classList.contains('dex-nav__link--prev')) return { kind: 'nav', dir: 'prev' };
+      if (active.classList && active.classList.contains('dex-nav__link--next')) return { kind: 'nav', dir: 'next' };
+      var tile = active.classList && active.classList.contains('dex-tile') ? active : active.closest ? active.closest('.dex-tile') : null;
+      if (tile) {
+        var href = tile.getAttribute ? tile.getAttribute('href') || '' : '';
+        return { kind: 'tile', key: (tile.getAttribute && tile.getAttribute('data-dex-entry')) || href.replace(/^#rec-pokedex-/, '') };
+      }
+      /* any other in-main element (e.g. the detail's Back link): the
+         panel the reader was on, so the overview can refocus its tile */
+      return { kind: 'panel', key: state.selection };
+    }
+
+    /** Restore focus after a hashchange re-render replaced <main>: the
+     *  same-direction prev/next link when one survives in the new panel,
+     *  else the selected panel itself; back on the overview, the same
+     *  grid tile when it is still listed. */
+    function restoreHashFocus(target) {
+      if (!target) return;
+      var selected = selectedEntry();
+      if (!selected) {
+        if (target.key) {
+          var tiles = document.querySelectorAll('.dex-tile');
+          for (var i = 0; i < tiles.length; i++) {
+            if (tiles[i].getAttribute('data-dex-entry') === target.key) { tiles[i].focus(); return; }
+          }
+        }
+        return;
+      }
+      if (target.kind === 'nav') {
+        var link = document.querySelector('.dex-species .dex-nav__link--' + target.dir);
+        if (link) { link.focus(); return; }
+      }
+      var panel = document.getElementById(ROGUE.recId('pokedex', selected.key));
+      if (panel && panel.focus) {
+        /* programmatic-only focusability: set here, at restore time, so
+           the rendered article stays byte-identical to the frozen
+           pre-change capture (test/fixtures/pr7-base-detail) */
+        panel.tabIndex = -1;
+        panel.focus();
+      }
+    }
+
     /* A #rec-pokedex-<id> hash selects that species; any other hash:
      * including the empty one: returns to the overview. */
     window.addEventListener('hashchange', function () {
+      var focusTarget = captureHashFocus();
+      var prevSelection = state.selection;
       state.selection = hashSelection();
       render();
+      /* Fragment navigation to an already-present (hidden) target, e.g.
+         the Back link's #dex-overview, moves focus to <body> before
+         hashchange fires, so captureHashFocus() saw nothing: fall back
+         to the panel the reader was on. */
+      if (!focusTarget && prevSelection) focusTarget = { kind: 'panel', key: prevSelection };
+      restoreHashFocus(focusTarget);
     });
 
     /* The header is two rows at every width (issue #90): its
@@ -3257,7 +3325,8 @@
       if (state.type !== 'all' && typeOptions().indexOf(state.type) === -1) state.type = 'all';
       /* the issue-#100 radar compare (PR 4b) resets by the same rule as the
        * filters: an EX-only record under Vanilla */
-      if (state.radarCompare && (!byId[state.radarCompare] || byId[state.radarCompare].versions.indexOf(ROGUE.version) === -1)) state.radarCompare = null;
+      var radarRec = state.radarCompare ? byId[state.radarCompare] : null;
+      if (state.radarCompare && (!radarRec || !Array.isArray(radarRec.versions) || radarRec.versions.indexOf(ROGUE.version) === -1)) state.radarCompare = null;
       /* the issue-#179 lens returns to its build's first type on a version
        * change (behaviour-matrix row 12: the toggle re-renders the whole
        * view); activeLensType() is the gate that makes the fallback total,
