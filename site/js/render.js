@@ -718,18 +718,40 @@
    * carries per-version `differences`. The note text defaults to the other
    * side's `differences` string; pass a second argument to supply
    * pre-formatted text (e.g. structured per-version fields).
+   *
+   * VERSION-EXCLUSIVE fallback: a record that ships in only one build
+   * (e.g. an EX-only item) with a single-sided `differences` keyed by its
+   * own build has no other side to differ from, and `ROGUE.filter` never
+   * renders it under the other build, so the other-side lookup would
+   * silently drop its only note. When the other side is absent and the
+   * record is version-exclusive for the active build, render the
+   * own-side string instead, labelled with the active build ("In EX").
+   * Shared records keep the other-side rule: a both-build record with
+   * only an `ex` side still shows no note under EX. Structured sides
+   * (non-strings) never take the fallback: callers that format them
+   * pass `text` explicitly.
    */
   ROGUE.diffNote = function (record, text) {
     var other = ROGUE.version === 'vanilla' ? 'ex' : 'vanilla';
+    var label = 'Differs in ' + ROGUE.versionLabel(other);
     if (text === undefined) {
       var diff = record && record.differences;
       if (!diff || typeof diff !== 'object') return '';
-      text = typeof diff[other] === 'string' ? diff[other].trim() : '';
+      if (typeof diff[other] === 'string') {
+        text = diff[other].trim();
+      } else {
+        var versions = record && Array.isArray(record.versions) ? record.versions : [];
+        var exclusive =
+          versions.length === 1 && versions[0] === ROGUE.version && typeof diff[ROGUE.version] === 'string';
+        if (!exclusive) return '';
+        text = diff[ROGUE.version].trim();
+        label = 'In ' + ROGUE.versionLabel(ROGUE.version);
+      }
     }
     if (!text) return '';
     return (
       '<p class="card__diff"><span class="field-label card__diff-label">' +
-      ROGUE.esc('Differs in ' + ROGUE.versionLabel(other)) +
+      ROGUE.esc(label) +
       '</span>' +
       ROGUE.esc(text) +
       '</p>'

@@ -86,8 +86,7 @@
       "description": "Ball effectiveness is increased by 200% per item held, the single biggest catch-rate booster, netted against any Catching Curses.",
       "stack": {
         "per": 200,
-        "unit": "%",
-        "uncapped": true
+        "unit": "%"
       },
       "source": "src/rogue_charms.c @vanilla L199-200 / @origin/expansion L199-200 (CalcValueInternal EFFECT_CATCH_RATE: count × 200); src/rogue_controller.c @vanilla L1140-1165 / @origin/expansion L1140-1165 (net charm/curse percentage applied to catch rate); data/scripts/Rogue/Strings/Rogue_Strings_Items.pory @vanilla L222-224 (player-facing description) (identical @origin/expansion)"
     },
@@ -262,8 +261,7 @@
       "description": "Ball effectiveness is decreased by 40% per item held, netted against any Catching Charms on a 100% base. Catches take noticeably more tries, and a net penalty of 100% or more blocks catching entirely.",
       "stack": {
         "per": 40,
-        "unit": "%",
-        "uncapped": true
+        "unit": "%"
       },
       "source": "src/rogue_charms.c @vanilla L199-200 / @origin/expansion L199-200 (CalcValueInternal EFFECT_CATCH_RATE curse side: count × 40); src/rogue_controller.c @vanilla L1142-1172 (netted on a 100% base: the smaller total is subtracted from the larger, and a net curse penalty of 100% or more zeroes the ball multiplier) / @origin/expansion L1142-1172; data/scripts/Rogue/Strings/Rogue_Strings_Items.pory @vanilla L226-228 (player-facing description) (identical @origin/expansion)"
     },

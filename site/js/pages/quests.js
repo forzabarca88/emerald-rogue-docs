@@ -1,8 +1,11 @@
 /*
  * pages/quests.js: the full quest log from data/quests.json.
  *
- * Renders the intro prose, then all nine display groups (stacked sections
- * with an in-page anchor-chip nav) as quest cards. Each card shows the
+ * Renders the intro prose, then every non-empty display group (stacked
+ * sections with an in-page anchor-chip nav) as quest cards. A declared
+ * group holding no quests in the active version (starter_challenges)
+ * renders neither a section nor a strip chip: grouped() drops it, so
+ * the nav and the sections always agree. Each card shows the
  * name, version badge (ROGUE.badge), description, flags, trigger,
  * requirements (where present) and rewards, with the game's {PKMN}/
  * {POKEBLOCK} placeholders resolved to "Pokémon"/"Pokéblock"
@@ -181,7 +184,11 @@
       var extra = Object.keys(byGroup)
         .filter(function (id) { return !declaredIds[id]; })
         .map(function (id) { return { id: id, title: ROGUE.groupTitle(id), items: byGroup[id] }; });
-      return declared.concat(extra);
+      /* Zero-count groups render nothing: no 0-count section and no
+         strip chip (the strip is built from this same list, so the
+         two stay consistent; a search-filtered group still hides
+         itself and its chip through bindSearch). */
+      return declared.concat(extra).filter(function (g) { return g.items.length > 0; });
     }
 
     /* One render pass builds the entire log (string building + a single
@@ -240,11 +247,9 @@
           '<div class="quest-group" id="quest-' + ROGUE.esc(g.id) + '" data-group="' + ROGUE.esc(g.id) + '">' +
           '<h3 class="quest-group__title">' + ROGUE.esc(g.title) +
           ' <span class="quest-group__count" data-count="' + ROGUE.esc(g.id) + '">' + g.items.length + '</span></h3>';
-        if (cards.length) {
-          html += '<div class="grid quest-group__grid">' + cards.join('') + '</div>';
-        } else {
-          html += '<p class="quest-group__empty">No quests in this group.</p>';
-        }
+        /* grouped() drops zero-count groups, so a rendered group
+           always has cards */
+        html += '<div class="grid quest-group__grid">' + cards.join('') + '</div>';
         html += '</div>';
       });
 

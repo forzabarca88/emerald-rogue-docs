@@ -235,8 +235,8 @@ const PAGES = [
     counts: {
       displayGroups: {
         sel: '.quest-group',
-        expected: 9,
-        why: 'data/quests.json display_groups has 9 groups; quests.js renders every group as a .quest-group even when empty (the empty one shows its "No quests" note)',
+        expected: 8,
+        why: 'data/quests.json display_groups has 9 groups, but starter_challenges holds no quests in either version, so quests.js grouped() renders only the 8 non-empty groups',
       },
       questCards: {
         sel: '.quest-card',
@@ -245,13 +245,13 @@ const PAGES = [
       },
       groupChips: {
         sel: '.section-nav a',
-        expected: 9,
-        why: 'quests.js renders one anchor chip per display group (9 in data/quests.json) in the shared .section-nav strip (issue #98)',
+        expected: 8,
+        why: 'quests.js renders one anchor chip per non-empty display group (8 of the 9 in data/quests.json; starter_challenges is dropped) in the shared .section-nav strip (issue #98)',
       },
       emptyGroups: {
         sel: '.quest-group__empty',
-        expected: 1,
-        why: `under version ${VERSION} exactly one display group (starter_challenges) holds no quests, so exactly one group renders its "No quests in this group." note`,
+        expected: 0,
+        why: 'quests.js grouped() drops zero-count groups, so no "No quests in this group." note renders under any version',
       },
       resultLine: {
         sel: '#quest-result',
@@ -419,8 +419,8 @@ const PAGES = [
       },
       matrixCells: {
         sel: '#routes-table .route-matrix__row--region [data-terrain]',
-        expected: 24,
-        why: 'data/routes.json: 4 regions × the 6 terrain columns from the type-taxonomy block’s structured terrains field ("Field, Forest, Cave, Mountain, WaterFront, Urban") → 24 count cells; the row totals (12/6/6/12) add up to all 36 routes (routes.js routeMatrix)',
+        expected: 28,
+        why: 'data/routes.json: 4 regions × the 7 terrain columns from the type-taxonomy block’s structured terrains field ("Field, Forest, Cave, Mountain, WaterFront, Urban, Island") → 28 count cells; the row totals (12/6/6/12) add up to all 36 routes (routes.js routeMatrix)',
       },
       matrixRows: {
         sel: '#routes-table .route-matrix__row',
