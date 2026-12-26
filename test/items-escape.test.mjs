@@ -36,6 +36,7 @@ function makeInput() {
 function renderItemsPage() {
   const main = { innerHTML: '', style: { setProperty() {} } };
   const input = makeInput();
+  const result = { textContent: '' };
   const win = {
     ROGUE_DATA_SITE: JSON.parse(readFileSync(path.join(root, 'data', 'site.json'), 'utf8')),
     ROGUE_DATA_ITEMS: JSON.parse(readFileSync(path.join(root, 'data', 'items.json'), 'utf8')),
@@ -52,7 +53,7 @@ function renderItemsPage() {
       addEventListener: () => {},
       querySelector: (sel) => (sel === 'main' ? main : null),
       querySelectorAll: () => [],
-      getElementById: (id) => (id === 'items-search' ? input : null),
+      getElementById: (id) => (id === 'items-search' ? input : id === 'items-result' ? result : null),
     },
     console,
   };
@@ -65,7 +66,7 @@ function renderItemsPage() {
   vm.runInContext(readFileSync(path.join(root, 'site', 'js', 'pages', 'items.js'), 'utf8'), sandbox, {
     filename: 'items.js',
   });
-  return { main, input, rogue: win.ROGUE };
+  return { main, input, result, rogue: win.ROGUE };
 }
 
 test('a poisoned search query is inert when a version toggle re-renders the items page', () => {
@@ -89,6 +90,36 @@ test('a poisoned search query is inert when a version toggle re-renders the item
   );
   assert.ok(!main.innerHTML.includes(PAYLOAD), 'raw payload found — unescaped interpolation:\n' + main.innerHTML);
   assert.ok(!/<img[\s>]/.test(main.innerHTML), 'raw <img> tag in re-rendered output:\n' + main.innerHTML);
+});
+
+test('live typing writes the RAW query to #items-result via textContent while the innerHTML path stays escaped', () => {
+  // ARRANGE — the page renders at EX with an empty query
+  const { main, input, result, rogue } = renderItemsPage();
+  assert.equal(rogue.version, 'ex');
+  assert.ok(main.innerHTML.includes('class="items-result"'), 'items page did not render:\n' + main.innerHTML);
+
+  // ACT — type a poisoned payload (the live-typing path: update() sets textContent)
+  input.value = PAYLOAD;
+  input.listeners.input[0]();
+
+  // ASSERT — textContent carries the query RAW (escaping it here would
+  // display literal &lt; etc.); the payload is inert as text, not entities
+  assert.equal(
+    result.textContent,
+    'No items match \u201C' + PAYLOAD + '\u201D.',
+    'update() must assign the raw query via textContent:\n' + result.textContent,
+  );
+  assert.ok(!result.textContent.includes(PAYLOAD_ESCAPED), 'double-escaped query in textContent:\n' + result.textContent);
+
+  // ACT — re-render through innerHTML (version toggle)
+  rogue.setVersion('vanilla');
+
+  // ASSERT — the innerHTML path carries the payload only as escaped entities
+  assert.ok(
+    main.innerHTML.includes('No items match \u201C' + PAYLOAD_ESCAPED + '\u201D.'),
+    'poisoned query must appear escaped in the innerHTML result line:\n' + main.innerHTML,
+  );
+  assert.ok(!main.innerHTML.includes(PAYLOAD), 'raw payload found in innerHTML render:\n' + main.innerHTML);
 });
 
 test('an ordinary search query survives a version toggle unchanged', () => {

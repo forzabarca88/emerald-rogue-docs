@@ -603,6 +603,35 @@ test('push and ship reject the main branch before any transport or git call', as
   assert.equal(gitCalls.length, 0);
 });
 
+test('push, ship and deleteBranch reject every spelling that resolves to main or HEAD', async () => {
+  // ARRANGE — recording transports that must stay untouched.
+  const { fetchImpl, calls } = fakeFetch(() => ({ body: { number: 1, head: { sha: '0123456789abcdef0123456789abcdef01234567' } } }));
+  const { run, calls: gitCalls } = fakeRun('');
+  const client = makeClient({ fetch: fetchImpl, run });
+
+  // ACT + ASSERT — force-push `+`, full-ref and remote-tracking spellings
+  // of main, plus HEAD, are rejected before any transport or git call.
+  for (const spelling of ['+main', 'refs/heads/main', 'HEAD', 'origin/main', '+refs/heads/main', 'refs/heads/origin/main']) {
+    await assert.rejects(client.push(spelling), (err) => err instanceof UsageError, `push(${JSON.stringify(spelling)}) must be rejected`);
+    await assert.rejects(
+      client.ship({ branch: spelling, title: 't', body: 'x' }),
+      (err) => err instanceof UsageError,
+      `ship(${JSON.stringify(spelling)}) must be rejected`,
+    );
+    await assert.rejects(client.deleteBranch(spelling), (err) => err instanceof UsageError, `deleteBranch(${JSON.stringify(spelling)}) must be rejected`);
+  }
+  await assert.rejects(client.deleteBranch('main'), (err) => err instanceof UsageError && /main/.test(err.message));
+  assert.equal(calls.length, 0);
+  assert.equal(gitCalls.length, 0);
+
+  // ARRANGE — a non-main spelling that merely shares the prefix form.
+  // ACT — delete it.
+  await client.deleteBranch('feature/main-like');
+  // ASSERT — it still reaches the refs endpoint.
+  assert.equal(calls.length, 1);
+  assert.ok(calls[0].url.endsWith('/git/refs/heads/feature%2Fmain-like'));
+});
+
 test('SHA validation requires exactly 40 lowercase hex characters where SHAs are consumed', async () => {
   // ARRANGE — recording transports that must stay untouched.
   const { fetchImpl, calls } = fakeFetch(() => ({ body: {} }));

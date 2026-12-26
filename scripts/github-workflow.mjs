@@ -99,7 +99,13 @@ const REPO_PART_RE = /^[A-Za-z0-9][A-Za-z0-9_.-]*$/;
  * once interpolated into argv), a leading or embedded `:` (not a legal
  * git ref character), any `..` segment, and a trailing `.lock` (git's
  * lock-file suffix). `forbidMain` additionally rejects `main` itself,
- * for the push/ship paths that must never target the default branch.
+ * for the push/ship/delete paths that must never target the default
+ * branch: the comparison normalises first (leading `+` force-push
+ * prefixes and `refs/heads/` ref prefixes are stripped, repeatedly),
+ * and also rejects the bare spellings `HEAD` and `origin/main`, so a
+ * spelling that git resolves to the default branch cannot slip past
+ * the `main` check. The branch itself is passed downstream verbatim;
+ * only the forbidMain comparison sees the normalised form.
  */
 export function assertValidBranch(branch, { forbidMain = false } = {}) {
   if (typeof branch !== 'string' || branch.length === 0) {
@@ -117,8 +123,22 @@ export function assertValidBranch(branch, { forbidMain = false } = {}) {
   if (/\.lock$/i.test(branch)) {
     throw new UsageError(`branch ${JSON.stringify(branch)} must not end with '.lock' (git's lock-file suffix).`);
   }
-  if (forbidMain && branch === 'main') {
-    throw new UsageError('branch must not be "main" for this operation.');
+  if (forbidMain) {
+    let normalised = branch;
+    let previous;
+    do {
+      previous = normalised;
+      if (normalised.startsWith('+')) normalised = normalised.slice(1);
+      if (normalised.startsWith('refs/heads/')) normalised = normalised.slice('refs/heads/'.length);
+    } while (normalised !== previous);
+    if (normalised === 'main') {
+      throw new UsageError('branch must not be "main" for this operation.');
+    }
+    if (normalised === 'HEAD' || normalised === 'origin/main') {
+      throw new UsageError(
+        `branch ${JSON.stringify(branch)} resolves to ${normalised === 'HEAD' ? '"HEAD"' : 'the default branch'} and must not be used for this operation.`,
+      );
+    }
   }
 }
 
@@ -496,7 +516,7 @@ class GithubWorkflowClient {
   }
 
   async deleteBranch(branch) {
-    assertValidBranch(branch);
+    assertValidBranch(branch, { forbidMain: true });
     await this.request({
       method: 'DELETE',
       path: `${this.repoPath('/git/refs/heads')}/${encodeURIComponent(branch)}`,

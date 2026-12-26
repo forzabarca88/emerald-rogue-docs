@@ -322,16 +322,15 @@
     /** The #items-result copy: N = the FULL filtered-stream total,
      *  never the visible slice (the contract's exact strings; the
      *  curly quotes are the house style: pokedex's empty states). */
+    /* RAW copy: the live-typing path assigns it via textContent (where
+     * escaping would display literal &lt; etc.), so callers that build
+     * innerHTML markup (browseBarHtml) must escape it themselves. */
     function resultCopy(stream) {
       var q = String(state.query).trim();
       if (q) {
-        /* Escaped: this string is assigned via innerHTML by renderAll
-         * (the version-change re-render); the live-typing path uses
-         * textContent, but both go through this one copy. */
-        var safeQ = ROGUE.esc(q);
         return stream.length
-          ? stream.length + ' items match \u201C' + safeQ + '\u201D'
-          : 'No items match \u201C' + safeQ + '\u201D.';
+          ? stream.length + ' items match \u201C' + q + '\u201D'
+          : 'No items match \u201C' + q + '\u201D.';
       }
       return stream.length + ' items';
     }
@@ -362,7 +361,7 @@
         '</nav>' +
         '</div>' +
         '<p class="items-result" id="items-result" role="status">' +
-        resultCopy(stream) +
+        ROGUE.esc(resultCopy(stream)) +
         '</p>' +
         '</div>'
       );

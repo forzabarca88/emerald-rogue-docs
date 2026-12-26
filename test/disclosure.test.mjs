@@ -4,13 +4,15 @@
  *
  *   This project was primarily implemented with generative AI. Please review all code/content accordingly before use.
  *
- * Checked on the three mandated surfaces:
+ * Checked on the four mandated surfaces:
  *   - README.md (the repo front page first-time visitors read),
  *   - data/site.json site.footer.text (the single source of truth site/js/nav.js
  *     renders into every page footer when JS is on),
  *   - the static no-JS footer of all 12 site/*.html shells (the shells mirror
  *     what nav.js injects from site.json, so the static markup must carry the
- *     same sentence for no-JS visitors).
+ *     same sentence for no-JS visitors),
+ *   - the root SECURITY.md (the public vulnerability-disclosure channel
+ *     end-users and reporters read directly).
  *
  * Plain file reads, no mocks, no server, no deps (node:test).
  */
@@ -46,6 +48,14 @@ test('README.md carries the mandated AI disclosure sentence verbatim', () => {
   assert.ok(
     readme.includes(DISCLOSURE),
     'README.md must contain the verbatim AI disclosure sentence mandated by AGENTS.md'
+  );
+});
+
+test('root SECURITY.md carries the mandated AI disclosure sentence verbatim', () => {
+  const security = readFileSync(path.join(ROOT, 'SECURITY.md'), 'utf8');
+  assert.ok(
+    security.includes(DISCLOSURE),
+    'SECURITY.md must contain the verbatim AI disclosure sentence mandated by AGENTS.md'
   );
 });
 

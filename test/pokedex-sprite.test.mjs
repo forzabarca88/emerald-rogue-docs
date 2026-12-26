@@ -85,14 +85,35 @@ test('a record id with a traversal segment never reaches a tile sprite src', () 
   // ACT
   const { grid } = renderPokedexPage(pokedex);
 
-  // ASSERT — both tiles render (2 entries) but no src escapes the asset directory
+  // ASSERT — both tiles render (2 entries), but with no valid sprite stem
+  // the <img> is omitted entirely: never a traversal src, never src=""
   assert.equal((grid.innerHTML.match(/<a class="dex-tile/g) || []).length, 2, 'expected base + form tiles:\n' + grid.innerHTML);
-  const srcs = [...grid.innerHTML.matchAll(/<img[^>]* src="([^"]*)"/g)].map((m) => m[1]);
-  assert.equal(srcs.length, 2, 'expected one sprite per tile:\n' + grid.innerHTML);
-  for (const src of srcs) {
-    assert.ok(!src.includes('..'), 'traversal reached a sprite src: ' + src);
-    assert.ok(src === '' || /^\.\/assets\/pokemon\/[A-Za-z0-9_-]+\.png$/.test(src), 'unsafe sprite src: ' + src);
-  }
+  assert.ok(!grid.innerHTML.includes('<img'), 'invalid sprite stem must omit the <img> tag:\n' + grid.innerHTML);
+  assert.ok(!grid.innerHTML.includes('src=""'), 'empty src emitted:\n' + grid.innerHTML);
+  assert.ok(!grid.innerHTML.includes('src="../') && !grid.innerHTML.includes('src="../../'), 'traversal reached a sprite src:\n' + grid.innerHTML);
+});
+
+test('a poisoned record id emits no <img src=""> for its tile', () => {
+  // ARRANGE — a traversal-carrying record id, no forms
+  const pokedex = basePokedex({
+    id: '../secret',
+    name: 'Testmon',
+    dexNum: 1,
+    versions: ['vanilla', 'ex'],
+    types: ['Normal'],
+    region: 'Hoenn',
+    description: 'A synthetic test species.',
+    forms: [],
+  });
+
+  // ACT
+  const { grid } = renderPokedexPage(pokedex);
+
+  // ASSERT — the tile still renders, but with the sprite tag omitted
+  assert.equal((grid.innerHTML.match(/<a class="dex-tile/g) || []).length, 1, 'expected one tile:\n' + grid.innerHTML);
+  assert.ok(!grid.innerHTML.includes('<img src=""'), 'empty-src <img> emitted for a poisoned id:\n' + grid.innerHTML);
+  assert.ok(!grid.innerHTML.includes('src=""'), 'empty src emitted:\n' + grid.innerHTML);
+  assert.ok(!grid.innerHTML.includes('src="../') && !grid.innerHTML.includes('src="../../'), 'traversal reached a sprite src:\n' + grid.innerHTML);
 });
 
 test('a bad form sprite falls back to the base record sprite', () => {

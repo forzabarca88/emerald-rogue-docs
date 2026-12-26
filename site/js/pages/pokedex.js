@@ -501,6 +501,16 @@
       return spriteSrc(record);
     }
 
+    /* An <img> for a sprite src, or '' when the src is empty (an
+     * invalid record id / form sprite): an empty src reloads the
+     * page itself, so innerHTML sinks must omit the tag entirely
+     * rather than emit <img src="">. Escaping stays here, so callers
+     * pass the raw src. */
+    function spriteImg(src, className, extraAttrs) {
+      if (typeof src !== 'string' || !src) return '';
+      return '<img class="' + className + '" src="' + ROGUE.esc(src) + '"' + (extraAttrs ? ' ' + extraAttrs : '') + '>';
+    }
+
     /** Unique non-empty region values, in data order (routes.js pattern). */
     function uniqueRegions() {
       var out = [];
@@ -1320,7 +1330,7 @@
         return (
           '<a class="dex-tile dex-tile--form" href="' + href + '" data-dex-entry="' + ROGUE.esc(entry.key) + '" aria-label="' +
           ROGUE.esc(entry.name) + ' (#' + entry.dexNum + ')">' +
-          '<img class="dex-tile__sprite" src="' + ROGUE.esc(entry.spriteSrc) + '" alt="" loading="lazy" width="128" height="128">' +
+          spriteImg(entry.spriteSrc, 'dex-tile__sprite', 'alt="" loading="lazy" width="128" height="128"') +
           '<span class="dex-tile__ph" aria-hidden="true">#' + entry.dexNum + '</span>' +
           '<span class="dex-tile__num">#' + entry.dexNum + '</span>' +
           '<span class="dex-tile__form">' + ROGUE.esc(entry.name) + '</span>' +
@@ -1332,7 +1342,7 @@
       var name = ROGUE.esc(entry.name);
       return (
         '<a class="dex-tile" href="' + href + '" data-dex-entry="' + ROGUE.esc(entry.key) + '" aria-label="' + name + '">' +
-        '<img class="dex-tile__sprite" src="' + ROGUE.esc(entry.spriteSrc) + '" alt="" loading="lazy" width="128" height="128">' +
+        spriteImg(entry.spriteSrc, 'dex-tile__sprite', 'alt="" loading="lazy" width="128" height="128"') +
         '<span class="dex-tile__ph" aria-hidden="true">#' + entry.dexNum + '</span>' +
         '<span class="dex-tile__num">#' + entry.dexNum + '</span>' +
         '</a>'
@@ -1987,6 +1997,7 @@
       disposeViewer(); /* re-init on every detail render (entry change, version re-render) */
       if (!window.ROGUE3D) return;
       var src = entry.spriteSrc;
+      if (!src) return; /* an invalid id has no sprite: never assign image.src = '' */
       var start = function () {
         /* a later render may have superseded this one (a fast deep link or
          * toggle): mount only if this entry is still the selection */
@@ -2338,7 +2349,7 @@
      */
     function formHtml(f, record) {
       var name = f && typeof f.name === 'string' ? f.name : '';
-      var sprite = ROGUE.esc(formSpriteSrc(f, record));
+      var sprite = formSpriteSrc(f, record);
       var types = [];
       (Array.isArray(f && f.types) ? f.types : []).forEach(function (t) {
         if (typeof t === 'string' && types.indexOf(t) === -1) types.push(t);
@@ -2355,7 +2366,7 @@
       if (!types.length && !stats && !abilities.length && !height && !weight && !description) {
         return (
           '<div class="dex-form dex-form--plain">' +
-          '<img class="dex-form__sprite" src="' + sprite + '" width="128" height="128" alt="">' +
+          spriteImg(sprite, 'dex-form__sprite', 'width="128" height="128" alt=""') +
           '<h3 class="dex-form__name">' +
           ROGUE.esc(name) +
           '</h3>' +
@@ -2365,7 +2376,7 @@
 
       var html =
         '<div class="dex-form">' +
-        '<img class="dex-form__sprite" src="' + sprite + '" width="128" height="128" alt="">' +
+        spriteImg(sprite, 'dex-form__sprite', 'width="128" height="128" alt=""') +
         '<h3 class="dex-form__name">' +
         ROGUE.esc(name) +
         '</h3>';
@@ -2545,7 +2556,7 @@
          * texture-failure fallback layer; the box geometry is unchanged,
          * so the canvas (when present) occupies the exact same box */
         '<div class="dex-viewer">' +
-        '<img class="dex-species__sprite" src="' + ROGUE.esc(entry.spriteSrc) + '" alt="' + ROGUE.esc(name) + '" width="128" height="128">' +
+        spriteImg(entry.spriteSrc, 'dex-species__sprite', 'alt="' + ROGUE.esc(name) + '" width="128" height="128"') +
         '</div>' +
         '<div class="dex-species__id">' +
         '<h2>' + ROGUE.esc(name) + '</h2>' +
