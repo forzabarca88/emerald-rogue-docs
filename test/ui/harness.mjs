@@ -160,13 +160,25 @@ let baseUrl = null;
 /**
  * Serves dist/ over the shared static server on an ephemeral port (port 0;
  * the bound port is read back from the server). Always builds first (see
- * buildSite). The `{ build }` option is a dependency-injection seam for
- * test/ui/harness-build.test.mjs; production callers use the real build.
+ * buildSite). The `{ build, cwd, distDir, spawnSyncImpl }` options are
+ * dependency-injection seams for test/ui/harness-build.test.mjs: `distDir`
+ * selects the directory served (and, for the default build, the one
+ * buildSite checks), while `cwd`/`spawnSyncImpl` are forwarded to
+ * buildSite when no custom `build` is supplied. A custom `build` receives
+ * those seams as a single options object (zero-arg spies ignore it).
+ * Production callers use the defaults (the repo root and its dist/).
  * Returns { url, close }; `url` is the base openPage() navigates against.
  */
-export async function startServer({ build = buildSite } = {}) {
-  build();
-  const server = createStaticServer(distDir);
+export async function startServer({
+  build,
+  cwd = root,
+  distDir: targetDistDir = distDir,
+  spawnSyncImpl = spawnSync,
+} = {}) {
+  const runBuild =
+    build ?? (() => buildSite({ cwd, distDir: targetDistDir, spawnSyncImpl }));
+  runBuild({ cwd, distDir: targetDistDir, spawnSyncImpl });
+  const server = createStaticServer(targetDistDir);
   await new Promise((resolve) => server.listen(0, '127.0.0.1', resolve));
   baseUrl = `http://127.0.0.1:${server.address().port}`;
   return { url: baseUrl, close: () => new Promise((resolve) => server.close(resolve)) };

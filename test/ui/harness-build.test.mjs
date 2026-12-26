@@ -3,18 +3,17 @@
  * startServer() must rebuild unconditionally — a dist/index.html left
  * over from an earlier build must never be served when site/ or data/
  * has since changed. The proof uses the dependency-injection seams
- * (buildSite's spawnSyncImpl, startServer's build) so the assertions
- * target the invocation, not a race against the real build.
+ * (buildSite's spawnSyncImpl, startServer's build/cwd/distDir/
+ * spawnSyncImpl) so the assertions target the invocation, not a race
+ * against the real build, and so neither test depends on a pre-existing
+ * dist/ in the checkout.
  */
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { existsSync, mkdirSync, mkdtempSync, rmSync, writeFileSync } from 'node:fs';
 import os from 'node:os';
 import path from 'node:path';
-import { fileURLToPath } from 'node:url';
 import { buildSite, startServer } from './harness.mjs';
-
-const root = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..', '..');
 
 test('buildSite invokes the build even when dist/index.html already exists', () => {
   // ARRANGE — a temp dist/ that already looks built, and a fake builder
@@ -42,25 +41,38 @@ test('buildSite invokes the build even when dist/index.html already exists', () 
 });
 
 test('startServer invokes the build even when dist/index.html exists, then serves', async () => {
-  // ARRANGE — the real dist/ exists (the repo ships a built one in
-  // this environment, and any prior suite build leaves one too)
-  assert.ok(existsSync(path.join(root, 'dist', 'index.html')), 'fixture: dist/index.html exists before startServer()');
-  let calls = 0;
-
-  // ACT — a spy build (the real one is not needed: the assertion is the
-  // unconditional invocation; the server below serves the existing dist/)
-  const server = await startServer({
-    build: () => {
-      calls += 1;
-    },
-  });
+  // ARRANGE — a fresh temp dist/ that already looks built, so the test
+  // is hermetic: it never reads the repo's (gitignored) dist/. A spy
+  // build records the invocation and creates nothing, so anything
+  // served must come from this pre-created file.
+  const tmp = mkdtempSync(path.join(os.tmpdir(), 'emerald-rogue-startserver-'));
+  let server;
   try {
-    // ASSERT
+    const targetDist = path.join(tmp, 'dist');
+    mkdirSync(targetDist, { recursive: true });
+    const preExisting = '<!doctype html>\n<html><body>pre-existing</body></html>\n';
+    writeFileSync(path.join(targetDist, 'index.html'), preExisting);
+    assert.ok(existsSync(path.join(targetDist, 'index.html')), 'fixture: temp dist/index.html exists before startServer()');
+    let calls = 0;
+
+    // ACT — point startServer at the temp dist via its DI seams
+    server = await startServer({
+      cwd: tmp,
+      distDir: targetDist,
+      spawnSyncImpl: () => ({ status: 0, stdout: '', stderr: '' }),
+      build: () => {
+        calls += 1;
+      },
+    });
+
+    // ASSERT (a) the spy ran despite the pre-existing index.html,
+    // and (b) the server still starts and serves that file.
     assert.equal(calls, 1, 'startServer must build unconditionally, even with a dist/ already in place');
     const res = await fetch(`${server.url}/index.html`);
     assert.equal(res.status, 200, 'startServer serves dist/index.html after building');
-    assert.ok((await res.text()).trimEnd().endsWith('</html>'), 'the served index.html is a complete document');
+    assert.equal(await res.text(), preExisting, 'the served index.html is the pre-existing temp file (the spy built nothing)');
   } finally {
-    await server.close();
+    if (server) await server.close();
+    rmSync(tmp, { recursive: true, force: true });
   }
 });
