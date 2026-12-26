@@ -417,6 +417,22 @@ test('sticky bar: while the grid scrolls, the .dex-browse bar stays pinned below
       null,
       { timeout: SETTLE_TIMEOUT_MS }
     );
+    // The scroll is smooth (no reduced-motion emulation), so grid-top < 0
+    // can arrive before the sticky bar has finished settling at the
+    // header's bottom — wait for the pinned end state itself.
+    await page.waitForFunction(
+      () => {
+        const bar = document.querySelector('#dex-overview .dex-browse');
+        const header = document.getElementById('site-header');
+        const grid = document.getElementById('dex-grid');
+        return (
+          bar && header && grid && grid.getBoundingClientRect().top < 0 &&
+          Math.abs(bar.getBoundingClientRect().top - header.getBoundingClientRect().bottom) <= 2
+        );
+      },
+      null,
+      { timeout: SETTLE_TIMEOUT_MS }
+    );
 
     // ASSERT — end results: the bar is pinned at the header's bottom and
     // the grid has scrolled above the viewport top (under the bar)

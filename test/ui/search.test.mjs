@@ -45,9 +45,14 @@
  * index (the same ROGUE.buildSearchIndex/ROGUE.searchQuery the browser runs,
  * verified against data/*.json at test-authoring time — see the "Derived
  * literals" block). The index is built per page: the pokedex file is a
- * LAZY chunk, so the twelve pages without it index the 1271 entries and
- * pokedex.html alone indexes the full 2301 (the extra 1030 = the 1025
- * species records + the 5 pokedex prose blocks). T5 (issue #172) added the
+ * LAZY chunk, so the eleven pages without it index the non-dex index and
+ * pokedex.html alone indexes the full index (the extra 1030 = the 1025
+ * species records + the 5 pokedex prose blocks). The index sizes and the
+ * query totals quoted in this header are DERIVED at load by building
+ * both indexes with the real ROGUE.buildSearchIndex (see
+ * NONDEX_INDEX_COUNT / FULL_INDEX_COUNT / MEGA_VANILLA_TOTAL below) and
+ * pinned by load-time assertions, so a data change that moves them
+ * fails loudly instead of leaving this header stale. T5 (issue #172) added the
  * items page to every index: 686 entries — the 672 item records
  * (ROGUE.itemsSearchText — the byte-identical string the cards' data-search
  * carries) + the 14 items prose blocks.
@@ -65,7 +70,7 @@
  *                       ./mechanics#rec-campaigns-campaign-bst-cup.
  *                       Under "mega": 108 index entries in EX (30 rows + 78
  *                       more — post-items; row 0 is now the mega-ring card,
- *                       the tier-0 title match), 6 under Vanilla.
+ *                       the tier-0 title match), 7 under Vanilla.
  *   "kingambit" /     — Iron Kaizo's per-edition rewards (data/quests.json
  *   "togepi" /        IRON_KAIZO: the Vanilla reward is Shiny Togepi, the EX
  *   "charizard"       reward Shiny Kingambit; CHARMANDER_MASTERY's
@@ -112,7 +117,7 @@
  *   "national gen3"   — the Vanilla-side description of "The Final Run."
  *                       (data/quests.json differences.vanilla: "…National
  *                       Gen3…"; the EX description says Gen9). The only entry
- *                       in the whole 1260-entry index (the pages without the
+ *                       in the whole non-dex index (the pages without the
  *                       lazy pokedex chunk) containing "gen3" → exactly 1 row
  *                       under BOTH versions; its snippet highlights the BODY
  *                       match "National Gen3" in its original casing.
@@ -189,7 +194,7 @@
  */
 import { test, before, after } from 'node:test';
 import assert from 'node:assert/strict';
-import { readFileSync } from 'node:fs';
+import { readFileSync, readdirSync } from 'node:fs';
 import path from 'node:path';
 import vm from 'node:vm';
 import { fileURLToPath } from 'node:url';
@@ -230,6 +235,41 @@ const DEX_TB_RECORDS = DEX_EX_RECORDS.filter((r) => DEX_HAYSTACK[r.id].includes(
 const DEX_TB_ENTRIES = DEX_TB_RECORDS.reduce((n, r) => n + 1 + DEX_FUNC_FORMS(r), 0);
 const DEX_PK_RECORDS = DEX_EX_RECORDS.filter((r) => DEX_HAYSTACK[r.id].includes('pikachu'));
 const DEX_PK_ENTRIES = DEX_PK_RECORDS.reduce((n, r) => n + 1 + DEX_FUNC_FORMS(r), 0);
+
+/* The index sizes and query totals quoted in the header above, built
+ * with the real index (the same no-mock vm setup as test/search.test.mjs)
+ * over every data/*.json on disk — non-dex (no pokedex chunk, the eleven
+ * pages without it) and full (pokedex.html). Pinned at load so the
+ * header can never drift from the data again. */
+const INDEX_FILES = readdirSync(path.join(root, 'data'))
+  .filter((f) => f.endsWith('.json') && f !== 'site.json')
+  .map((f) => f.slice(0, -'.json'.length))
+  .sort();
+function buildIndex(includePokedex) {
+  const indexWindow = { ROGUE_DATA_SITE: site };
+  for (const f of INDEX_FILES) {
+    if (f === 'pokedex' && !includePokedex) continue;
+    indexWindow['ROGUE_DATA_' + f.toUpperCase()] = JSON.parse(readFileSync(path.join(root, 'data', f + '.json'), 'utf8'));
+  }
+  const indexSandbox = { window: indexWindow };
+  vm.createContext(indexSandbox);
+  for (const mod of ['data', 'render', 'search-index']) {
+    vm.runInContext(readFileSync(path.join(root, 'site', 'js', mod + '.js'), 'utf8'), indexSandbox, { filename: mod + '.js' });
+  }
+  return indexSandbox.window.ROGUE;
+}
+const nondexRogue = buildIndex(false);
+const NONDEX_INDEX = nondexRogue.buildSearchIndex();
+const FULL_INDEX = buildIndex(true).buildSearchIndex();
+const NONDEX_INDEX_COUNT = NONDEX_INDEX.length;
+const FULL_INDEX_COUNT = FULL_INDEX.length;
+assert.equal(NONDEX_INDEX_COUNT, 1276, 'data drift: the non-dex index size quoted in the header changed — re-derive it');
+assert.equal(FULL_INDEX_COUNT, 2306, 'data drift: the full index size quoted in the header changed — re-derive it');
+assert.equal(FULL_INDEX_COUNT - NONDEX_INDEX_COUNT, 1030, 'the pokedex chunk adds exactly the 1025 species records + 5 prose blocks');
+const MEGA_VANILLA_TOTAL = nondexRogue.searchQuery(NONDEX_INDEX, 'mega', 'vanilla').total;
+assert.equal(MEGA_VANILLA_TOTAL, 7, 'data drift: "mega" under Vanilla in the non-dex index changed — re-derive the header');
+const MEGA_EVOLUTION_EX_TOTAL = nondexRogue.searchQuery(NONDEX_INDEX, 'mega evolution', 'ex').total;
+assert.equal(MEGA_EVOLUTION_EX_TOTAL, 98, 'data drift: "mega evolution" under EX in the non-dex index changed — re-derive the header');
 
 let server;
 before(async () => {
@@ -510,7 +550,7 @@ test('index.html: typing filters live — the count line and rows track the quer
     await typeQuery(page, 'mega evolution');
     await waitForCount(page, COUNT_OVERFLOW(MAX_RESULTS, 68, 'mega evolution'), 'index.html (EX, "mega evolution")');
     f = await page.evaluate(paletteFacts);
-    assert.equal(f.rows.length, MAX_RESULTS, 'data-derived: 98 index entries match "mega evolution" under EX — 30 shown + 68 more (searchQuery over the 1260-entry index)');
+    assert.equal(f.rows.length, MAX_RESULTS, `data-derived: ${MEGA_EVOLUTION_EX_TOTAL} index entries match "mega evolution" under EX — 30 shown + 68 more (searchQuery over the ${NONDEX_INDEX_COUNT}-entry index)`);
     const row0 = f.rows[0];
     assert.equal(row0.id, 'search-result-0', 'row ids are #search-result-<i>');
     assert.equal(row0.name, EX_ONLY_QUEST, 'the tier-0 title match ranks first: the EX-only quest "Mega Evolution" (data/quests.json)');

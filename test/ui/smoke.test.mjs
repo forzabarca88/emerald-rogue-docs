@@ -123,6 +123,31 @@ if (AI_RECORDS.length === 0 || AI_STEPS === 0 || AI_FACTOR_RECORDS.length === 0)
   );
 }
 
+// The remaining page-size / record / category counts are derived from
+// the data files at load (issue #314) instead of hand-typed literals:
+// the pokedex region buttons (the "All" button + one per distinct
+// region among the version-scoped records), the charms/curses duo
+// columns (version-scoped charms.json records by category), and the
+// mechanics card total (version-scoped records across every file the
+// mechanics grid renders from, plus the Battle AI records above).
+const DEX_REGIONS = [...new Set(versionRecords.length ? versionRecords.map((r) => r.region).filter(Boolean) : [])];
+const DEX_REGION_BUTTONS = 1 + DEX_REGIONS.length;
+const charmsData = JSON.parse(readFileSync(path.join(root, 'data', 'charms.json'), 'utf8'));
+const versionScoped = (records) => (Array.isArray(records) ? records : []).filter(
+  (r) => Array.isArray(r.versions) && r.versions.includes(VERSION)
+);
+const CHARM_CARDS = versionScoped(charmsData.records).filter((r) => r.category === 'charm').length;
+const CURSE_CARDS = versionScoped(charmsData.records).filter((r) => r.category === 'curse').length;
+const MECH_CARD_FILES = ['charms', 'followmons', 'gameshow', 'timeofday', 'unique-mons', 'campaigns'];
+const MECH_NON_AI_CARDS = MECH_CARD_FILES.reduce(
+  (n, f) => n + versionScoped(JSON.parse(readFileSync(path.join(root, 'data', f + '.json'), 'utf8')).records).length,
+  0
+);
+const MECH_CARDS = MECH_NON_AI_CARDS + AI_RECORDS.length;
+if (DEX_REGION_BUTTONS <= 1 || CHARM_CARDS === 0 || CURSE_CARDS === 0 || MECH_CARDS === 0) {
+  throw new Error('data drift: the derived pokedex-region / charms / mechanics counts are degenerate');
+}
+
 // The renderer's delta-badge formatting contract (mechanics.js aiFactorRows,
 // ADR-0023): +N for positive deltas, the U+2212 minus sign + N for negative
 // ones, "0" for a zero delta, and the fixed text "No fixed delta" when
@@ -455,8 +480,8 @@ const PAGES = [
     counts: {
       dexTiles: {
         sel: '.dex-tile',
-        expected: 24,
-        why: `data/site.json dex.pageSize = 24 (the site's tile page — the in-game Overview draws 28) → pokedex.js renders exactly pageSize .dex-tile entries on page 1 of the default ${VERSION} version (issue #174: one tile per entry — base entries + functional-form entries)`,
+        expected: site.dex.pageSize,
+        why: `data/site.json dex.pageSize = ${site.dex.pageSize} (the site's tile page — the in-game Overview draws 28) → pokedex.js renders exactly pageSize .dex-tile entries on page 1 of the default ${VERSION} version (issue #174: one tile per entry — base entries + functional-form entries)`,
       },
       dexCount: {
         sel: '#dex-count',
@@ -465,8 +490,8 @@ const PAGES = [
       },
       regionButtons: {
         sel: '.dex-filter__btn',
-        expected: 10,
-        why: 'data/pokedex.json records span 9 distinct regions (Kanto, Johto, Hoenn, Sinnoh, Unova, Kalos, Alola, Galar, Paldea) → the “All” button + one .dex-filter__btn per region: 1 + 9 = 10 (pokedex.js, derived like routes.js)',
+        expected: DEX_REGION_BUTTONS,
+        why: `data/pokedex.json: the version-${JSON.stringify(VERSION)} records span ${DEX_REGIONS.length} distinct regions (${DEX_REGIONS.join(', ')}) → the “All” button + one .dex-filter__btn per region: 1 + ${DEX_REGIONS.length} = ${DEX_REGION_BUTTONS} (pokedex.js, derived like routes.js)`,
       },
       dexSpecies: {
         sel: '.dex-species',
@@ -497,18 +522,18 @@ const PAGES = [
     counts: {
       charmCards: {
         sel: '.mech-duo__col:nth-child(1) article.card',
-        expected: 17,
-        why: `data/charms.json has 17 charm records, all in both versions → 17 cards in the Charms column under version ${VERSION} (mechanics.js duoColumn)`,
+        expected: CHARM_CARDS,
+        why: `data/charms.json: ${CHARM_CARDS} version-${JSON.stringify(VERSION)} records with category "charm" → ${CHARM_CARDS} cards in the Charms column (mechanics.js duoColumn)`,
       },
       curseCards: {
         sel: '.mech-duo__col:nth-child(2) article.card',
-        expected: 26,
-        why: `data/charms.json has 26 curse records, all in both versions → 26 cards in the Curses column under version ${VERSION} (mechanics.js duoColumn)`,
+        expected: CURSE_CARDS,
+        why: `data/charms.json: ${CURSE_CARDS} version-${JSON.stringify(VERSION)} records with category "curse" → ${CURSE_CARDS} cards in the Curses column (mechanics.js duoColumn)`,
       },
       mechCards: {
         sel: '.mech-card',
-        expected: 98 + AI_RECORDS.length,
-        why: `every record card on the page under version ${VERSION}: 43 charms.json + 13 followmons.json + 10 gameshow.json + 8 timeofday.json (includes the 1 EX-only seasonal-species record) + 14 unique-mons.json + 10 campaigns.json = 98, plus ${AI_RECORDS.length} Battle AI records from data/ai.json (${AI_RECORDS.length} of the ${ai.records.length} records carry version ${VERSION}) (mechanics.js grid, issue #221)`,
+        expected: MECH_CARDS,
+        why: `every record card on the page under version ${VERSION}: ${MECH_NON_AI_CARDS} version-scoped records across ${MECH_CARD_FILES.join(', ')} plus ${AI_RECORDS.length} Battle AI records from data/ai.json (${AI_RECORDS.length} of the ${ai.records.length} records carry version ${VERSION}) = ${MECH_CARDS} (mechanics.js grid, issue #221)`,
       },
       aiSection: {
         sel: '#mech-ai',

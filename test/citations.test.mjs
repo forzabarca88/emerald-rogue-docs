@@ -2,11 +2,14 @@
  * Tests for the dev-only citation verifier (node --test, no mocks, no deps).
  *
  * Both tests spawn scripts/verify/citations.mjs as a child process (the tool
- * is not imported). They skip — keeping CI green — when the vendored game
- * repo is absent (references/ is gitignored and CI has none); the --changed
- * test additionally skips when the repo has moved off the recorded baseline
- * (scripts/verify/baseline.json), since its "0 changed" assertion only holds
- * while the repo sits exactly on the baseline.
+ * is not imported). They self-skip when the vendored game repo is absent
+ * (references/ is gitignored) — the `verify` job of
+ * .github/workflows/pages.yml clones it at both baseline SHAs and runs
+ * this file there, so the skip is a local-only convenience, not the CI
+ * coverage. The --changed test additionally skips when the repo has moved
+ * off the recorded baseline (scripts/verify/baseline.json), since its
+ * "0 changed" assertion only holds while the repo sits exactly on the
+ * baseline.
  */
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
@@ -20,9 +23,9 @@ const repoDir = path.join(root, 'references', 'pokeemerald-rogue');
 const script = path.join(root, 'scripts', 'verify', 'citations.mjs');
 
 test('verify mode passes on the current game repo', (t) => {
-  // ARRANGE — the vendored game repo is required (absent in CI)
+  // ARRANGE — the vendored game repo is required (the verify job clones it)
   if (!existsSync(repoDir)) {
-    t.skip('references/pokeemerald-rogue not vendored (CI has no game repo)');
+    t.skip('references/pokeemerald-rogue not vendored (local convenience only — the verify job clones it and runs this suite)');
     return;
   }
 
@@ -37,7 +40,7 @@ test('verify mode passes on the current game repo', (t) => {
 test('--changed against the identical baseline reports 0 changed cited files', (t) => {
   // ARRANGE — the repo must be present AND still sit on the recorded baseline
   if (!existsSync(repoDir)) {
-    t.skip('references/pokeemerald-rogue not vendored (CI has no game repo)');
+    t.skip('references/pokeemerald-rogue not vendored (local convenience only — the verify job clones it and runs this suite)');
     return;
   }
   const baseline = JSON.parse(readFileSync(path.join(root, 'scripts', 'verify', 'baseline.json'), 'utf8'));

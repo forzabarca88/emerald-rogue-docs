@@ -64,7 +64,7 @@
  *     the build (naming data/site.json and the violated releases contract)
  *     instead of publishing a release the data does not back.
  */
-import { test, after } from 'node:test';
+import { test, before, after } from 'node:test';
 import assert from 'node:assert/strict';
 import { spawn, spawnSync } from 'node:child_process';
 import vm from 'node:vm';
@@ -82,21 +82,29 @@ after(async () => {
   if (server) await new Promise((resolve) => server.close(resolve));
 });
 
-test('build exits 0 and bundles every data file', () => {
-  // ARRANGE
+/* Build dist/ ONCE, up front: every dist/-dependent test below reads the
+ * build output, so a filtered run (e.g. --test-name-pattern on a served-
+ * page test) must pass on a clean checkout with no prior build. The
+ * build's exit status is asserted here, not in the first test, so a
+ * broken build fails the whole file by name. */
+before(() => {
+  const result = spawnSync(process.execPath, ['scripts/build.mjs'], {
+    cwd: root,
+    encoding: 'utf8',
+  });
+  assert.equal(result.status, 0, `build exited non-zero:\n${result.stdout}\n${result.stderr}`);
+  assert.ok(existsSync(path.join(distDir, 'index.html')), 'dist/index.html is missing after build');
+});
+
+test('the built bundle includes every data file', () => {
+  // ARRANGE — dist/ is produced by the before() build above
   const dataFiles = readdirSync(path.join(root, 'data'))
     .filter((f) => f.endsWith('.json'))
     .sort();
   assert.ok(dataFiles.length >= 1, 'expected at least one data file in data/');
 
-  // ACT
-  const result = spawnSync(process.execPath, ['scripts/build.mjs'], {
-    cwd: root,
-    encoding: 'utf8',
-  });
-
-  // ASSERT
-  assert.equal(result.status, 0, `build exited non-zero:\n${result.stdout}\n${result.stderr}`);
+  // ACT + ASSERT — every data file's global lands in bundle.js (or its
+  // own lazy chunk), as the before() build emitted it
   assert.ok(existsSync(path.join(distDir, 'index.html')), 'dist/index.html is missing after build');
   const bundle = readFileSync(path.join(distDir, 'data', 'bundle.js'), 'utf8');
   for (const file of dataFiles) {
@@ -115,7 +123,7 @@ test('build exits 0 and bundles every data file', () => {
 });
 
 test('concurrent builds never expose a missing or half-written dist/', async () => {
-  // ARRANGE — the build test above leaves dist/ in place; this mirrors the
+  // ARRANGE — the before() build leaves dist/ in place; this mirrors the
   // CI condition where the e2e serve tests and the ui suites' builds hit
   // dist/ at the same time a fresh build is swapping it in. Snapshot the
   // dist.tmp-* dirs that already exist: the residue assertion below only
@@ -190,8 +198,17 @@ test('concurrent builds never expose a missing or half-written dist/', async () 
     assert.ok(existsSync(indexFile), 'dist/index.html must exist after the concurrent builds');
     // the publish leaves no temp residue behind — scoped to the dirs this
     // test's own builds created (pre-existing ones were snapshotted above;
-    // issue #125)
-    const residue = readdirSync(root).filter((f) => f.startsWith('dist.tmp-') && !preExistingTmp.has(f));
+    // issue #125). Other test files build unconditionally through the
+    // harness (issue #304), so a dist.tmp-* created by a build that
+    // started after the snapshot may still be in flight here: poll
+    // (bounded) until the residue drains instead of asserting against
+    // a build that has not finished publishing yet.
+    let residue = readdirSync(root).filter((f) => f.startsWith('dist.tmp-') && !preExistingTmp.has(f));
+    const residueDeadline = Date.now() + 30_000;
+    while (residue.length > 0 && Date.now() < residueDeadline) {
+      await new Promise((resolve) => setTimeout(resolve, 100));
+      residue = readdirSync(root).filter((f) => f.startsWith('dist.tmp-') && !preExistingTmp.has(f));
+    }
     assert.deepEqual(residue, [], `build residue left in the repo root: ${residue.join(', ')}`);
   } finally {
     await new Promise((resolve) => server.close(resolve));
@@ -199,7 +216,7 @@ test('concurrent builds never expose a missing or half-written dist/', async () 
 });
 
 test('bundle.js is valid JavaScript and defines every ROGUE_DATA_ global', () => {
-  // ARRANGE — dist/ is produced by the build test above; the data files are
+  // ARRANGE — dist/ is produced by the before() build; the data files are
   // derived from disk and split by meta.lazy (the lazy set may be empty —
   // the assertions hold either way)
   const files = readdirSync(path.join(root, 'data'))
@@ -991,7 +1008,7 @@ test('every served page carries exactly one rel=canonical at the clean URL, in b
 });
 
 test('built dist does not publish the internal design contract site/css/DESIGN.md', async () => {
-  // ARRANGE — the build test above produced dist/; DESIGN.md stays in the
+  // ARRANGE — the before() build produced dist/; DESIGN.md stays in the
   // repo (referenced by AGENTS.md and the CSS sheets) but must not be copied
   assert.ok(existsSync(path.join(root, 'site', 'css', 'DESIGN.md')), 'site/css/DESIGN.md must remain in the repo');
   server = createStaticServer(distDir);

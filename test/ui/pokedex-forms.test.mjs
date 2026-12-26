@@ -58,18 +58,14 @@ import { readFileSync } from 'node:fs';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { startServer, openPage, closeAll, resolvePlaywright, skipIfNoPlaywright } from './harness.mjs';
-import { loadRogue } from '../helpers/rogue-sandbox.mjs';
+import { buildEntries } from '../helpers/pokedex-oracles.mjs';
+import { formIsFunctional } from '../../scripts/extract/form-functionality.mjs';
 
 const root = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..', '..');
 
-/* THE ONE key rule (issue #179 / PR 7 D1), derived from the site's OWN source
- * rather than mirrored — the "never a mirrored slug" rule (the slug is
- * loaded, never re-implemented): the shared helper
- * vm-loads the real `ROGUE.formKey` out of site/js/render.js and supplies D1's
- * one-line `entryKey` rule (a base entry's key IS its record id; a form's is
- * formKey of its display name). The slug normalisation itself has no copy in
- * this file. */
-const { entryKey } = loadRogue();
+/* The entry key rule (issue #179 / PR 7 D1) lives in the shared oracle
+ * test/helpers/pokedex-oracles.mjs, which vm-loads the real `ROGUE.formKey`
+ * out of site/js/render.js — the slug is loaded, never re-implemented. */
 
 const site = JSON.parse(readFileSync(path.join(root, 'data', 'site.json'), 'utf8'));
 const PAGE_SIZE = Number(site && site.dex ? site.dex.pageSize : NaN);
@@ -78,30 +74,10 @@ const dex = JSON.parse(readFileSync(path.join(root, 'data', 'pokedex.json'), 'ut
 const records = Array.isArray(dex.records) ? dex.records : [];
 if (records.length === 0) throw new Error('data/pokedex.json: no records');
 
-/* --- the extractor's `functional` rule, mirrored exactly ------------------
- * A form is functional iff it differs from its record's TOP-LEVEL
- * (Expansion) values in any of types / stats / abilities; the field is
- * written ONLY when true. (scripts/extract/pokedex.mjs
- * formIsFunctional — this mirror is the drift guard's re-derivation.) */
-const FUNCTIONAL_STAT_KEYS = ['hp', 'atk', 'def', 'spa', 'spd', 'spe', 'total'];
-function collapseAbilities(abilities) {
-  const kept = [];
-  let prev = null; // the raw previous slot (ABILITY_NONE initially)
-  for (const a of abilities ?? []) {
-    if (a && a !== prev) kept.push(a);
-    prev = a;
-  }
-  return kept;
-}
-function formIsFunctional(form, rec) {
-  if (JSON.stringify(form.types) !== JSON.stringify(rec.types)) return true;
-  if (form.stats === undefined) return true;
-  for (const key of FUNCTIONAL_STAT_KEYS) {
-    if (form.stats[key] !== rec.stats[key]) return true;
-  }
-  if (form.abilities === undefined) return true;
-  return JSON.stringify(collapseAbilities(form.abilities)) !== JSON.stringify(collapseAbilities(rec.abilities));
-}
+/* The extractor's `functional` rule is the shared module
+ * scripts/extract/form-functionality.mjs (imported above) — the same
+ * function pokedex.mjs writes the flag with, so this drift guard
+ * re-derives the flag from the rule itself, not from a re-typed copy. */
 
 /* Drift guard #1 — the data's `functional` field agrees with the rule
  * for EVERY form (it is written only when true, so it is either
@@ -122,40 +98,14 @@ for (const rec of records) {
 }
 assert.ok(formCount > 0 && functionalCount > 0, 'data/pokedex.json: no forms for the drift guard');
 
-/* --- the entry-list mirror (site/js/pages/pokedex.js buildEntries) --------
- * Records in dex order, the base entry first, then its functional forms
- * in `forms`-array order. Fields resolve through the page's per-field
- * dexVariant rule: under Vanilla the diff-only `vanilla` overlay's value
- * wins when present (shared records' overlay is `forms: []` — that is
- * what keeps Vanilla at its 386 base entries), else the record's.
- * EX reads the top-level fields directly. */
+/* The entry list is the shared oracle in test/helpers/pokedex-oracles.mjs
+ * (the page's buildEntries + dexVariant/entryField rules, one copy for
+ * every Pokédex suite). Under Vanilla the diff-only `vanilla` overlay's
+ * value wins when present (shared records' overlay is `forms: []` — that
+ * is what keeps Vanilla at its 386 base entries). */
 const recordsOf = (version) => records.filter((r) => Array.isArray(r.versions) && r.versions.includes(version));
-const fieldOf = (rec, version, field) =>
-  version === 'vanilla' && rec.vanilla && rec.vanilla[field] !== undefined ? rec.vanilla[field] : rec[field];
-function entriesOf(version) {
-  const out = [];
-  for (const rec of recordsOf(version)) {
-    const baseTypes = Array.isArray(fieldOf(rec, version, 'types')) ? fieldOf(rec, version, 'types') : [];
-    const baseStats = fieldOf(rec, version, 'stats');
-    const forms = Array.isArray(fieldOf(rec, version, 'forms')) ? fieldOf(rec, version, 'forms') : [];
-    out.push({ key: rec.id, record: rec, form: null, name: rec.name, dexNum: rec.dexNum, types: baseTypes, stats: baseStats });
-    forms.forEach((f) => {
-      if (f.functional !== true) return;
-      out.push({
-        key: entryKey(rec, f),
-        record: rec,
-        form: f,
-        name: typeof f.name === 'string' ? f.name : '',
-        dexNum: rec.dexNum,
-        types: Array.isArray(f.types) ? f.types : baseTypes,
-        stats: f.stats && typeof f.stats === 'object' ? f.stats : baseStats,
-      });
-    });
-  }
-  return out;
-}
-const exEntries = entriesOf('ex');
-const vanEntries = entriesOf('vanilla');
+const exEntries = buildEntries(records, 'ex');
+const vanEntries = buildEntries(records, 'vanilla');
 
 /* The page's count line (pokedex.js updateBrowse) — it counts ENTRIES. */
 const countLine = (n) => n + ' entries \u00B7 page 1 of ' + Math.max(1, Math.ceil(n / PAGE_SIZE));

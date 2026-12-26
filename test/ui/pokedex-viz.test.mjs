@@ -27,8 +27,8 @@
  *
  * Every expectation is derived from data/pokedex.json at load — never
  * hardcoded from memory: the records' version-scoped stats and the page's
- * radar geometry re-implemented (same constants) and caption format
- * re-implemented. The fixture guards fail loudly on a degenerate choice (a
+ * radar geometry and caption format come from the shared oracles in
+ * test/helpers/pokedex-oracles.mjs. The fixture guards fail loudly on a degenerate choice (a
  * compare species present in BOTH builds for the survival case, an EX-ONLY
  * one for the re-render-reset case, a detail species whose radar polygon
  * genuinely differs between the builds).
@@ -52,6 +52,7 @@ import { readFileSync } from 'node:fs';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { startServer, openPage, closeAll, resolvePlaywright, skipIfNoPlaywright } from './harness.mjs';
+import { RADAR_AXES, RADAR_CAPTION_DEFAULT, RADAR_LABELS, radarCaptionOf, radarPolyPoints, statsOf } from '../helpers/pokedex-oracles.mjs';
 
 const root = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..', '..');
 
@@ -64,31 +65,10 @@ for (const r of records) byId[r.id] = r;
 const recordsOf = (version) => records.filter((r) => Array.isArray(r.versions) && r.versions.includes(version));
 const exRecords = recordsOf('ex');
 
-/* The version-scoped stats (the page's dexVariant overlay rule). */
-const variantOf = (r, version, field) =>
-  version === 'vanilla' && r.vanilla && typeof r.vanilla === 'object' && r.vanilla[field] !== undefined ? r.vanilla[field] : r[field];
-const statsOf = (r, version) => variantOf(r, version, 'stats') || {};
-
-/* The radar geometry (the page's RADAR_GEOM/RADAR_AXES — mirrored). */
-const RADAR = { cx: 150, cy: 150, r: 96, max: 255 };
-const RADAR_AXES = ['hp', 'atk', 'def', 'spa', 'spd', 'spe'];
-const RADAR_LABELS = { hp: 'HP', atk: 'ATK', def: 'DEF', spa: 'SP.A', spd: 'SP.D', spe: 'SPE' };
-function radarPolyPointsOf(stats) {
-  return RADAR_AXES.map((k, i) => {
-    let v = Number(stats ? stats[k] : 0);
-    if (!Number.isFinite(v) || v < 0) v = 0;
-    if (v > RADAR.max) v = RADAR.max;
-    const a = ((-90 + i * 60) * Math.PI) / 180;
-    const r = (v / RADAR.max) * RADAR.r;
-    return (RADAR.cx + r * Math.cos(a)).toFixed(1) + ',' + (RADAR.cy + r * Math.sin(a)).toFixed(1);
-  }).join(' ');
-}
-const radarCaptionOf = (record, version, axis) => {
-  const v = Number(statsOf(record, version)[axis]);
-  const n = Number.isFinite(v) && v >= 0 ? v : 0;
-  return RADAR_LABELS[axis] + ': ' + n;
-};
-const RADAR_CAPTION_DEFAULT = 'Hover or tap an axis for its value.';
+/* The version-scoped stats and the radar geometry (the page's
+ * dexVariant / RADAR_GEOM / RADAR_AXES rules) are the shared oracles in
+ * test/helpers/pokedex-oracles.mjs — one copy for every Pokédex suite. */
+const radarPolyPointsOf = radarPolyPoints;
 
 /* --- fixtures (each guard fails loudly on a degenerate choice) ------------ */
 
@@ -160,8 +140,8 @@ test('radar (EX detail): the derived polygon, the rings/axes/sectors, and the co
     assert.equal(facts.viewBox, '0 0 300 300', 'the radar viewBox (the page geometry)');
     assert.equal(facts.rings, 4, 'the 4 ring guides (25/50/75/100% of 255)');
     assert.equal(facts.axes, 6, 'the 6 axis lines');
-    assert.deepEqual(facts.labels, RADAR_AXES.map((k) => RADAR_LABELS[k]), 'the 6 mono axis labels');
-    assert.deepEqual(facts.sectors, RADAR_AXES, 'the 6 hit sectors (data-axis, in axis order)');
+    assert.deepEqual(facts.labels, RADAR_AXES.map(([, label]) => label), 'the 6 mono axis labels');
+    assert.deepEqual(facts.sectors, RADAR_AXES.map(([key]) => key), 'the 6 hit sectors (data-axis, in axis order)');
     assert.equal(facts.mainPoints, EX_POINTS, 'the main polygon is the derived EX-stat points (version-scoped)');
     assert.equal(facts.comparePoly, false, 'no compare polygon until one is picked');
     assert.deepEqual(facts.legend, [DETAIL.name], 'the legend keys the selected species');

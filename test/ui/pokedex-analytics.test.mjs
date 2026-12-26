@@ -74,17 +74,13 @@ import { readFileSync } from 'node:fs';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { startServer, openPage, closeAll, resolvePlaywright, skipIfNoPlaywright } from './harness.mjs';
-import { loadRogue } from '../helpers/rogue-sandbox.mjs';
+import { buildEntries, dexVariant } from '../helpers/pokedex-oracles.mjs';
 const root = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..', '..');
 
-/* THE ONE key rule (issue #179 / PR 7 D1), derived from the site's OWN source
- * rather than mirrored — the "never a mirrored slug" rule (the slug is
- * loaded, never re-implemented): the shared helper
- * vm-loads the real `ROGUE.formKey` out of site/js/render.js and supplies D1's
- * one-line `entryKey` rule (a base entry's key IS its record id; a form's is
- * formKey of its display name). The slug normalisation itself has no copy in
- * this file. (`vm` is still imported below for the haystack sandbox.) */
-const { entryKey } = loadRogue();
+/* The entry key rule (issue #179 / PR 7 D1) lives in the shared oracle
+ * test/helpers/pokedex-oracles.mjs, which vm-loads the real `ROGUE.formKey`
+ * out of site/js/render.js — the slug is loaded, never re-implemented.
+ * (`vm` is still imported below for the haystack sandbox.) */
 
 /* --- derived literals (data/pokedex.json, data/site.json) ------------------ */
 
@@ -98,53 +94,16 @@ const siteCfg = JSON.parse(readFileSync(path.join(root, 'data', 'site.json'), 'u
 const PAGE_SIZE = siteCfg && siteCfg.dex ? Number(siteCfg.dex.pageSize) : NaN;
 if (!Number.isFinite(PAGE_SIZE) || PAGE_SIZE <= 0) throw new Error('data/site.json: missing a positive dex.pageSize');
 
-const recordsOf = (version) => records.filter((r) => Array.isArray(r.versions) && r.versions.includes(version));
-const exRecords = recordsOf('ex');
-const vanillaRecords = recordsOf('vanilla');
-
-/* The page's version-scoped field read (the dexVariant overlay rule). */
-const fieldOf = (r, version, field) =>
-  version === 'vanilla' && r.vanilla && typeof r.vanilla === 'object' && r.vanilla[field] !== undefined ? r.vanilla[field] : r[field];
-
 /* issue #174 — the page's listing is ENTRIES (pokedex.js buildEntries):
  * each version-scoped record yields its base entry first, then its
  * functional forms (the data's `functional: true` flag — the extractor's
  * pinned diff rule; the page reads it, never re-derives it) in
  * `forms`-array order. Vanilla's `forms: []` overlays → base entries
- * only (386, zero form entries). This mirror derives the same list the
- * page renders, so every fixture below is entry-based. */
-function entriesOf(version) {
-  const out = [];
-  for (const record of recordsOf(version)) {
-    const baseTypes = Array.isArray(fieldOf(record, version, 'types')) ? fieldOf(record, version, 'types') : [];
-    const baseStats = fieldOf(record, version, 'stats');
-    out.push({
-      key: record.id,
-      record,
-      form: null,
-      name: fieldOf(record, version, 'name'),
-      dexNum: record.dexNum,
-      types: baseTypes,
-      stats: baseStats,
-    });
-    const forms = Array.isArray(fieldOf(record, version, 'forms')) ? fieldOf(record, version, 'forms') : [];
-    forms.forEach((f) => {
-      if (!f || f.functional !== true) return;
-      out.push({
-        key: entryKey(record, f),
-        record,
-        form: f,
-        name: typeof f.name === 'string' ? f.name : '',
-        dexNum: record.dexNum,
-        types: Array.isArray(f.types) ? f.types : baseTypes,
-        stats: f.stats && typeof f.stats === 'object' ? f.stats : baseStats,
-      });
-    });
-  }
-  return out;
-}
-const exEntries = entriesOf('ex');
-const vanillaEntries = entriesOf('vanilla');
+ * only (386, zero form entries). The shared oracle in
+ * test/helpers/pokedex-oracles.mjs derives the same list the page
+ * renders, so every fixture below is entry-based. */
+const exEntries = buildEntries(records, 'ex');
+const vanillaEntries = buildEntries(records, 'vanilla');
 
 /* The page's count line for a filtered list at page 1 — it counts
  * ENTRIES (issue #174). */
@@ -194,8 +153,8 @@ assert.ok(!VAN_TYPE_OPTIONS.includes('Fairy'), 'the Vanilla build has no Fairy t
  * catch / exp read the base record (version-scoped for the latter two). */
 function sortValueOf(e, version, key) {
   if (key === 'dexnum') return typeof e.dexNum === 'number' ? e.dexNum : null;
-  if (key === 'catch') { const c = fieldOf(e.record, version, 'catchRate'); return typeof c === 'number' ? c : null; }
-  if (key === 'exp') { const x = fieldOf(e.record, version, 'baseExp'); return typeof x === 'number' ? x : null; }
+  if (key === 'catch') { const c = dexVariant(e.record, 'catchRate', version); return typeof c === 'number' ? c : null; }
+  if (key === 'exp') { const x = dexVariant(e.record, 'baseExp', version); return typeof x === 'number' ? x : null; }
   const s = e.stats;
   if (!s) return null;
   /* "bst" is the total stat (the record field is stats.total) */

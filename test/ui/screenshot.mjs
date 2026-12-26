@@ -54,8 +54,12 @@
  * applied as soon as the page opens): the entrance fades finish
  * instantly, and every 3D surface (the home-hero run path, the Pokedex
  * sprite) renders exactly ONE static frame at t=0 under the shared 3D
- * foundation's reduced-motion contract — the whole grid is therefore
- * deterministic (two runs capture the same pixels).
+ * foundation's reduced-motion contract. Together with the entrance,
+ * 3D and fonts.ready settles below, that makes the grid as
+ * deterministic as a browser capture can be — not a pixel-perfect
+ * guarantee: font rasterisation and GPU rendering can still differ
+ * between machines, which is why every capture logs its settle3D mode
+ * (canvas / fallback / none) so a fallback capture is visible.
  *
  * Before EVERY capture — plain and palette states alike — the tool settles
  * the entrance motion (DESIGN.md §7: the ≤480ms header/page fade, plus the
@@ -84,10 +88,13 @@
  * Exit contract:
  *   - Playwright absent → print the harness SKIP_MESSAGE verbatim and exit 0
  *     (a standalone script cannot t.skip(), so this mirrors the harness
- *     self-skip contract for npm-run invocation).
+ *     self-skip contract for npm-run invocation) — EXCEPT under CI with
+ *     PLAYWRIGHT_REQUIRED, where a missing install would silently no-op
+ *     the capture gate, so it exits 1 instead.
  *   - Any capture failure (page-load/readiness, entrance-settle timeout or
  *     screenshot error) or any collected console/page error (a non-empty
- *     `errors` array) → print every failure and exit 1.
+ *     `errors` array), or a captured count that is not exactly TOTAL →
+ *     print every failure and exit 1.
  *   - Otherwise → print a summary line (count + grid + output dir) and exit 0.
  * The process always exits cleanly: every context plus the shared browser
  * (closeAll()) and the static server are awaited closed before exit.
@@ -337,7 +344,9 @@ async function waitForEmptyQuerySettled(page, hint) {
 
 if (!resolvePlaywright()) {
   console.log(SKIP_MESSAGE);
-  process.exit(0);
+  // CI + PLAYWRIGHT_REQUIRED: a missing install must fail the gate,
+  // not silently no-op it (the harness skipIfNoPlaywright contract).
+  process.exit(process.env.CI && process.env.PLAYWRIGHT_REQUIRED ? 1 : 0);
 }
 
 let searchCounts;
@@ -351,6 +360,17 @@ try {
 const server = await startServer();
 const failures = [];
 let captured = 0;
+/** The settle3D outcome per capture (canvas / fallback / none) — tallied
+ *  so the summary reports how many captures actually got the 3D frame
+ *  versus the CSS fallback; a fallback is a documented end state, not a
+ *  failure, but it must be visible, not silently assumed. */
+const settle3DModes = { canvas: 0, fallback: 0, none: 0 };
+
+/** Await document.fonts.ready before a capture so a webfont swap cannot
+ *  reflow the page between the settle probes and the screenshot. */
+async function awaitFontsReady(page) {
+  await page.evaluate(() => (document.fonts ? document.fonts.ready : undefined));
+}
 
 /**
  * One search-palette capture: a fresh page load (the same rule as the plain
@@ -378,10 +398,12 @@ async function capturePaletteState({ pageName, version, width, suffix, query }) 
       await opened.page.keyboard.type(query);
       await waitForQuerySettled(opened.page, searchCounts[pageName][version]);
     }
-    await settle3D(opened.page, THREE_TARGETS[pageName]);
+    const mode = await settle3D(opened.page, THREE_TARGETS[pageName]);
+    settle3DModes[mode] += 1;
+    await awaitFontsReady(opened.page);
     await opened.page.screenshot({ path: path.join(outDir, file), fullPage: true });
     captured += 1;
-    console.log(`  captured ${file}`);
+    console.log(`  captured ${file} [3d: ${mode}]`);
   } catch (err) {
     failures.push(`${file}: ${suffix} state failed — ${brief(err)}`);
   } finally {
@@ -414,10 +436,12 @@ try {
           // the 3D canvas mounts async — settle its end state (one static
           // frame under the emulated reduce, or the CSS fallback) before
           // the fullPage screenshot
-          await settle3D(opened.page, THREE_TARGETS[page]);
+          const mode = await settle3D(opened.page, THREE_TARGETS[page]);
+          settle3DModes[mode] += 1;
+          await awaitFontsReady(opened.page);
           await opened.page.screenshot({ path: path.join(outDir, file), fullPage: true });
           captured += 1;
-          console.log(`  captured ${file}`);
+          console.log(`  captured ${file} [3d: ${mode}]`);
         } catch (err) {
           failures.push(`${file}: capture failed — ${brief(err)}`);
         } finally {
@@ -439,6 +463,10 @@ try {
   await server.close();
 }
 
+if (captured !== TOTAL) {
+  failures.push(`captured ${captured} of ${TOTAL} screenshots — the grid must be complete`);
+}
+
 if (failures.length > 0) {
   for (const failure of failures) console.error(`FAIL ${failure}`);
   console.error(
@@ -449,5 +477,8 @@ if (failures.length > 0) {
 
 console.log(
   `captured ${captured} screenshots (${PAGES.length} pages × ${VERSIONS.length} versions × ${WIDTHS.length} widths × 2 states: plain + search-palette with ${JSON.stringify(SEARCH_QUERY)}, plus the empty-query palette state on ${EMPTY_QUERY_PAGES.join(', ')}) → ${path.relative(root, outDir)}/`
+);
+console.log(
+  `settle3D modes: ${settle3DModes.canvas} canvas, ${settle3DModes.fallback} fallback, ${settle3DModes.none} none`
 );
 process.exit(0);
