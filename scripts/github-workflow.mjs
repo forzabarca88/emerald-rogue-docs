@@ -90,6 +90,72 @@ export class UsageError extends Error {
   }
 }
 
+const SHA_RE = /^[0-9a-f]{40}$/;
+const REPO_PART_RE = /^[A-Za-z0-9][A-Za-z0-9_.-]*$/;
+
+/**
+ * One branch validator for every entry point that consumes a branch
+ * name: reject empty/non-string values, a leading `-` (a git option
+ * once interpolated into argv), a leading or embedded `:` (not a legal
+ * git ref character), any `..` segment, and a trailing `.lock` (git's
+ * lock-file suffix). `forbidMain` additionally rejects `main` itself,
+ * for the push/ship/delete paths that must never target the default
+ * branch: the comparison normalises first (leading `+` force-push
+ * prefixes and `refs/heads/` ref prefixes are stripped, repeatedly),
+ * and also rejects the bare spellings `HEAD` and `origin/main`, so a
+ * spelling that git resolves to the default branch cannot slip past
+ * the `main` check. The branch itself is passed downstream verbatim;
+ * only the forbidMain comparison sees the normalised form.
+ */
+export function assertValidBranch(branch, { forbidMain = false } = {}) {
+  if (typeof branch !== 'string' || branch.length === 0) {
+    throw new UsageError('branch must be a non-empty string.');
+  }
+  if (branch.startsWith('-')) {
+    throw new UsageError(`branch ${JSON.stringify(branch)} must not start with '-' (it would be parsed as a git option).`);
+  }
+  if (branch.includes(':')) {
+    throw new UsageError(`branch ${JSON.stringify(branch)} must not contain ':' (not a legal git ref character).`);
+  }
+  if (branch.includes('..')) {
+    throw new UsageError(`branch ${JSON.stringify(branch)} must not contain '..'.`);
+  }
+  if (/\.lock$/i.test(branch)) {
+    throw new UsageError(`branch ${JSON.stringify(branch)} must not end with '.lock' (git's lock-file suffix).`);
+  }
+  if (forbidMain) {
+    let normalised = branch;
+    let previous;
+    do {
+      previous = normalised;
+      if (normalised.startsWith('+')) normalised = normalised.slice(1);
+      if (normalised.startsWith('refs/heads/')) normalised = normalised.slice('refs/heads/'.length);
+    } while (normalised !== previous);
+    if (normalised === 'main') {
+      throw new UsageError('branch must not be "main" for this operation.');
+    }
+    if (normalised === 'HEAD' || normalised === 'origin/main') {
+      throw new UsageError(
+        `branch ${JSON.stringify(branch)} resolves to ${normalised === 'HEAD' ? '"HEAD"' : 'the default branch'} and must not be used for this operation.`,
+      );
+    }
+  }
+}
+
+/** A consumed SHA must be exactly 40 lowercase hex characters. */
+export function assertValidSha(sha, label = 'SHA') {
+  if (typeof sha !== 'string' || !SHA_RE.test(sha)) {
+    throw new UsageError(`${label} must be a 40-character lowercase hex SHA, got ${JSON.stringify(sha)}.`);
+  }
+}
+
+/** An --owner / --repo value: a bare GitHub name, never a path or option. */
+export function assertValidRepoPart(value, label) {
+  if (typeof value !== 'string' || value.length === 0 || !REPO_PART_RE.test(value) || value.includes('..') || value.endsWith('.')) {
+    throw new UsageError(`${label} must be a GitHub owner/repo name (letters, digits, '-', '_' and '.'), got ${JSON.stringify(value)}.`);
+  }
+}
+
 /**
  * Replace every occurrence of the token in `text` with a redaction.
  * The `Bearer <token>` form is redacted first (so it reads
@@ -171,6 +237,8 @@ class GithubWorkflowClient {
     this.log = log;
     this.dryRun = dryRun;
     this.config = { ...DEFAULTS, ...config };
+    assertValidRepoPart(this.config.owner, '--owner');
+    assertValidRepoPart(this.config.repo, '--repo');
   }
 
   get token() {
@@ -280,9 +348,11 @@ class GithubWorkflowClient {
   }
 
   async createBranch(branch, sha) {
+    assertValidBranch(branch);
     if (sha !== undefined && typeof sha !== 'string') {
       throw new UsageError('--sha requires a value; pass --sha <sha> or omit it to resolve the SHA from the local ref.');
     }
+    if (sha !== undefined) assertValidSha(sha, '--sha');
     let commitSha = sha;
     if (commitSha === undefined) {
       // Dry-run `exec()` returns empty stdout by design, so synthesise
@@ -310,6 +380,8 @@ class GithubWorkflowClient {
       }
     }
     if (!commitSha) throw new UsageError(`Could not resolve a commit SHA for branch "${branch}".`);
+    // The dry-run placeholder is synthetic, not a consumed SHA.
+    if (commitSha !== '<resolved-local-sha>') assertValidSha(commitSha, '--sha');
     const result = await this.request({
       method: 'POST',
       path: this.repoPath('/git/refs'),
@@ -323,12 +395,15 @@ class GithubWorkflowClient {
   }
 
   async push(branch) {
+    assertValidBranch(branch, { forbidMain: true });
     await this.exec(['git', 'push', 'origin', branch]);
     this.logOutcome(`Would have pushed origin/${branch}.`, `Pushed origin/${branch}.`);
   }
 
   async openPr({ head, base = this.config.base, title, body = '', issue }) {
     if (!head || !title) throw new UsageError('openPr requires a head branch and a title.');
+    assertValidBranch(head);
+    assertValidBranch(base);
     const result = await this.request({
       method: 'POST',
       path: this.repoPath('/pulls'),
@@ -357,6 +432,7 @@ class GithubWorkflowClient {
    */
   async waitForCi({ headSha, maxAttempts = this.config.ciMaxAttempts, intervalMs = this.config.ciPollIntervalMs, onPoll } = {}) {
     if (!headSha) throw new UsageError('waitForCi requires a head SHA (--head-sha).');
+    assertValidSha(headSha, '--head-sha');
     if (this.dryRun) {
       this.log(
         `[dry-run] poll GET ${this.repoPath('/actions/runs')}?head_sha=${headSha}&event=pull_request up to ${maxAttempts} times, ${intervalMs}ms apart, until status=completed and conclusion=success`,
@@ -392,6 +468,9 @@ class GithubWorkflowClient {
    * `mergePullRequest` mutation (same merge-commit method).
    */
   async mergePr(number) {
+    if (!Number.isInteger(number) || number <= 0) {
+      throw new UsageError(`mergePr requires a positive integer PR number, got ${JSON.stringify(number)}.`);
+    }
     try {
       const result = await this.request({
         method: 'PUT',
@@ -437,6 +516,7 @@ class GithubWorkflowClient {
   }
 
   async deleteBranch(branch) {
+    assertValidBranch(branch, { forbidMain: true });
     await this.request({
       method: 'DELETE',
       path: `${this.repoPath('/git/refs/heads')}/${encodeURIComponent(branch)}`,
@@ -467,6 +547,9 @@ class GithubWorkflowClient {
     if (!branch || !title) {
       throw new UsageError('ship requires --branch and --title (and --body).');
     }
+    assertValidBranch(branch, { forbidMain: true });
+    assertValidBranch(base);
+    if (headSha !== undefined) assertValidSha(headSha, '--head-sha');
     await this.push(branch);
     const pr = await this.openPr({ head: branch, base, title, body, issue });
     const sha = headSha || pr?.head?.sha || (await this.currentHeadSha());

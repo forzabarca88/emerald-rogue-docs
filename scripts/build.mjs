@@ -355,8 +355,18 @@ function seoConfigFrom(siteData) {
     fail(`${ctx} "site.url" must be a non-empty string (the live site's base URL)`);
     return null;
   }
-  if (!/^https?:\/\//.test(url)) {
+  /* site.url flows unescaped into robots.txt's Sitemap: line, so a
+   * newline/control/whitespace character would inject robots
+   * directives: parse it as a URL and require http(s) + a hostname. */
+  let parsedUrl;
+  try {
+    parsedUrl = new URL(url);
+  } catch {
     fail(`${ctx} "site.url" (${JSON.stringify(url)}) must be an absolute http(s) URL`);
+    return null;
+  }
+  if ((parsedUrl.protocol !== 'http:' && parsedUrl.protocol !== 'https:') || !parsedUrl.hostname || /[\s\u0000-\u001F\u007F]/.test(url)) {
+    fail(`${ctx} "site.url" (${JSON.stringify(url)}) must be an absolute http(s) URL with a hostname and no whitespace or control characters`);
     return null;
   }
   const base = url.replace(/\/+$/, '');

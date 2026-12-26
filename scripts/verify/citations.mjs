@@ -56,7 +56,7 @@ import { createHash } from 'node:crypto';
 import { existsSync, readFileSync, readdirSync } from 'node:fs';
 import path from 'node:path';
 import process from 'node:process';
-import { fileURLToPath } from 'node:url';
+import { fileURLToPath, pathToFileURL } from 'node:url';
 
 const PROJECT_ROOT = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..', '..');
 const DATA_DIR = path.join(PROJECT_ROOT, 'data');
@@ -231,7 +231,18 @@ function classifyToken(token) {
  *   unattached: number
  * }}
  */
-function parseSource(source) {
+/**
+ * A citation file token must stay inside the game repo: relative paths
+ * only (no leading `/`), and no `..` path segment. The bare `/`
+ * continuation token is classified as a continuation before this runs,
+ * so it never reaches here.
+ */
+function isSafeCitationFile(token) {
+  if (token.startsWith('/')) return false;
+  return !token.split('/').includes('..');
+}
+
+export function parseSource(source) {
   const matches = [...source.matchAll(CITATION_RE)].map((m) => ({
     token: m[1],
     ref: m[2],
@@ -240,6 +251,7 @@ function parseSource(source) {
   }));
   const units = [];
   const claims = [];
+  const invalid = [];
   let unattached = 0;
   let lastValid = null; // { file, isGlob, ref }: the most recent valid citation
   matches.forEach((match, i) => {
@@ -273,10 +285,17 @@ function parseSource(source) {
       }
       return;
     }
+    if (!isSafeCitationFile(match.token)) {
+      // An absolute or `..`-carrying path must never reach the vanilla
+      // working-tree lookup: report it (verify mode fails on it) instead
+      // of treating it as a citable file.
+      invalid.push({ file: match.token, ref: match.ref });
+      return;
+    }
     units.push({ file: match.token, isGlob: kind === 'glob', ref: match.ref, lineRefs, continued: false });
     lastValid = { file: match.token, isGlob: kind === 'glob', ref: match.ref };
   });
-  return { units, claims, unattached };
+  return { units, claims, invalid, unattached };
 }
 
 // ---------------------------------------------------------------------------
@@ -360,10 +379,13 @@ class RepoFiles {
   /** Vanilla working-tree file info (read once per file). */
   vanillaInfo(file) {
     if (!this.vanillaCache.has(file)) {
-      const abs = path.join(this.repo, file);
+      const root = path.resolve(this.repo);
+      const abs = path.resolve(root, file);
+      // Containment at the read boundary (defence in depth behind the
+      // token rejection in parseSource): never read outside the repo.
       this.vanillaCache.set(
         file,
-        existsSync(abs)
+        abs.startsWith(root + path.sep) && existsSync(abs)
           ? { exists: true, bytes: readFileSync(abs) }
           : { exists: false, bytes: null },
       );
@@ -540,6 +562,9 @@ function verifyMode(repo) {
   const zeroCitation = [];
   for (const { record, parse } of parsed) {
     const recordFailures = [
+      ...parse.invalid.map((inv) =>
+        failLine(record, inv.file, inv.ref, 'citation path must be relative and must not contain ".." segments'),
+      ),
       ...parse.units.flatMap((unit) => checkUnit(record, unit, files)),
       ...parse.claims.flatMap((claim) => checkClaim(record, claim, files)),
     ];
@@ -758,4 +783,6 @@ function main() {
   else verifyMode(repo);
 }
 
-main();
+if (process.argv[1] && import.meta.url === pathToFileURL(process.argv[1]).href) {
+  main();
+}

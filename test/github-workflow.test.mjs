@@ -171,19 +171,20 @@ test('createBranch posts the ref payload, and dry-run without --sha prints a pla
     ref: 'refs/heads/new-branch',
     sha: 'abc123',
   });
+  const validSha = '0123456789abcdef0123456789abcdef01234567';
   const { fetchImpl, calls } = fakeFetch(() => ({
-    body: { ref: 'refs/heads/new-branch', object: { sha: 'abc123' } },
+    body: { ref: 'refs/heads/new-branch', object: { sha: validSha } },
   }));
   const { run, calls: gitCalls } = fakeRun('ignored\n');
   const client = makeClient({ fetch: fetchImpl, run });
   // ACT — create the branch at an explicit SHA.
-  const created = await client.createBranch('new-branch', 'abc123');
+  const created = await client.createBranch('new-branch', validSha);
   // ASSERT — one POST /git/refs with the payload, no git lookup needed.
-  assert.deepEqual(created.object, { sha: 'abc123' });
+  assert.deepEqual(created.object, { sha: validSha });
   assert.equal(calls.length, 1);
   assert.equal(calls[0].method, 'POST');
   assert.ok(calls[0].url.endsWith('/repos/forzabarca88/emerald-rogue-docs/git/refs'));
-  assert.deepEqual(calls[0].body, { ref: 'refs/heads/new-branch', sha: 'abc123' });
+  assert.deepEqual(calls[0].body, { ref: 'refs/heads/new-branch', sha: validSha });
   assert.equal(gitCalls.length, 0);
 
   // ARRANGE — a dry-run client whose transports must stay untouched.
@@ -367,7 +368,7 @@ test('CI predicate: only completed + success is green; waitForCi polls then thro
   const { fetchImpl } = fakeFetch(() => ({ body: sequence[Math.min(poll++, sequence.length - 1)] }));
   const client = makeClient({ fetch: fetchImpl });
   // ACT — wait for CI.
-  const result = await client.waitForCi({ headSha: 'abc123', maxAttempts: 5, intervalMs: 0 });
+  const result = await client.waitForCi({ headSha: '0123456789abcdef0123456789abcdef01234567', maxAttempts: 5, intervalMs: 0 });
   // ASSERT — green on the third poll, against the head_sha query.
   assert.equal(result.green, true);
   assert.equal(result.attempts, 3);
@@ -379,7 +380,7 @@ test('CI predicate: only completed + success is green; waitForCi polls then thro
   const cancelledClient = makeClient({ fetch: cancelled.fetchImpl });
   // ACT + ASSERT — waitForCi refuses to treat it as passable.
   await assert.rejects(
-    cancelledClient.waitForCi({ headSha: 'abc123', maxAttempts: 5, intervalMs: 0 }),
+    cancelledClient.waitForCi({ headSha: '0123456789abcdef0123456789abcdef01234567', maxAttempts: 5, intervalMs: 0 }),
     (err) => err instanceof CiFailedError && /cancelled/.test(err.message),
   );
 });
@@ -450,14 +451,14 @@ test('poll-cap escalation fails the ship before any merge is attempted', async (
   // ARRANGE — the PR opens, but CI never completes (always queued).
   const { fetchImpl, calls } = fakeFetch((call) => {
     if (call.method === 'POST' && call.url.endsWith('/pulls')) {
-      return { body: { number: 42, head: { sha: 'abc123' } } };
+      return { body: { number: 42, head: { sha: '0123456789abcdef0123456789abcdef01234567' } } };
     }
     if (call.method === 'GET' && call.url.includes('/actions/runs')) {
       return { body: { total_count: 1, workflow_runs: [{ id: 1, status: 'queued', conclusion: null }] } };
     }
     throw new Error(`unexpected call: ${call.method} ${call.url}`);
   });
-  const { run, calls: gitCalls } = fakeRun('abc123\n');
+  const { run, calls: gitCalls } = fakeRun('0123456789abcdef0123456789abcdef01234567\n');
   const client = makeClient({ fetch: fetchImpl, run });
   // ACT — ship with a two-poll cap.
   const attempt = client.ship({
@@ -557,4 +558,153 @@ test('--dry-run prints the planned API calls without executing them', async () =
   assert.ok(!dryRun.stdout.split('\n').some((line) => line.startsWith('Opened PR')));
   assert.match(help.stdout, /Usage: github-workflow/);
   assert.match(help.stdout, /sync-main/);
+});
+
+test('branch validation rejects option-like, colon, dot-dot, .lock and empty branches without touching transports', async () => {
+  // ARRANGE — recording transports that must stay untouched.
+  const { fetchImpl, calls } = fakeFetch(() => ({ body: {} }));
+  const { run, calls: gitCalls } = fakeRun('');
+  const client = makeClient({ fetch: fetchImpl, run });
+  const validSha = '0123456789abcdef0123456789abcdef01234567';
+
+  // ACT + ASSERT — every malformed branch is a usage error at each entry point.
+  for (const bad of ['-evil', ':evil', '..', 'a..b', 'foo.lock', '']) {
+    await assert.rejects(client.push(bad), (err) => err instanceof UsageError, `push(${JSON.stringify(bad)}) must be rejected`);
+    await assert.rejects(client.createBranch(bad, validSha), (err) => err instanceof UsageError, `createBranch(${JSON.stringify(bad)}) must be rejected`);
+    await assert.rejects(client.deleteBranch(bad), (err) => err instanceof UsageError, `deleteBranch(${JSON.stringify(bad)}) must be rejected`);
+  }
+  await assert.rejects(
+    client.openPr({ head: '-evil', title: 't', body: 'x' }),
+    (err) => err instanceof UsageError,
+  );
+  assert.equal(calls.length, 0);
+  assert.equal(gitCalls.length, 0);
+
+  // ARRANGE — a well-formed nested branch.
+  // ACT — push it.
+  await client.push('security/hardening-batch');
+  // ASSERT — the git argv carries the branch verbatim.
+  assert.deepEqual(gitCalls, [['git', 'push', 'origin', 'security/hardening-batch']]);
+});
+
+test('push and ship reject the main branch before any transport or git call', async () => {
+  // ARRANGE — recording transports that must stay untouched.
+  const { fetchImpl, calls } = fakeFetch(() => ({ body: { number: 1, head: { sha: '0123456789abcdef0123456789abcdef01234567' } } }));
+  const { run, calls: gitCalls } = fakeRun('');
+  const client = makeClient({ fetch: fetchImpl, run });
+
+  // ACT + ASSERT — main is rejected for push and for ship.
+  await assert.rejects(client.push('main'), (err) => err instanceof UsageError && /main/.test(err.message));
+  await assert.rejects(
+    client.ship({ branch: 'main', title: 't', body: 'x' }),
+    (err) => err instanceof UsageError && /main/.test(err.message),
+  );
+  assert.equal(calls.length, 0);
+  assert.equal(gitCalls.length, 0);
+});
+
+test('push, ship and deleteBranch reject every spelling that resolves to main or HEAD', async () => {
+  // ARRANGE — recording transports that must stay untouched.
+  const { fetchImpl, calls } = fakeFetch(() => ({ body: { number: 1, head: { sha: '0123456789abcdef0123456789abcdef01234567' } } }));
+  const { run, calls: gitCalls } = fakeRun('');
+  const client = makeClient({ fetch: fetchImpl, run });
+
+  // ACT + ASSERT — force-push `+`, full-ref and remote-tracking spellings
+  // of main, plus HEAD, are rejected before any transport or git call.
+  for (const spelling of ['+main', 'refs/heads/main', 'HEAD', 'origin/main', '+refs/heads/main', 'refs/heads/origin/main']) {
+    await assert.rejects(client.push(spelling), (err) => err instanceof UsageError, `push(${JSON.stringify(spelling)}) must be rejected`);
+    await assert.rejects(
+      client.ship({ branch: spelling, title: 't', body: 'x' }),
+      (err) => err instanceof UsageError,
+      `ship(${JSON.stringify(spelling)}) must be rejected`,
+    );
+    await assert.rejects(client.deleteBranch(spelling), (err) => err instanceof UsageError, `deleteBranch(${JSON.stringify(spelling)}) must be rejected`);
+  }
+  await assert.rejects(client.deleteBranch('main'), (err) => err instanceof UsageError && /main/.test(err.message));
+  assert.equal(calls.length, 0);
+  assert.equal(gitCalls.length, 0);
+
+  // ARRANGE — a non-main spelling that merely shares the prefix form.
+  // ACT — delete it.
+  await client.deleteBranch('feature/main-like');
+  // ASSERT — it still reaches the refs endpoint.
+  assert.equal(calls.length, 1);
+  assert.ok(calls[0].url.endsWith('/git/refs/heads/feature%2Fmain-like'));
+});
+
+test('SHA validation requires exactly 40 lowercase hex characters where SHAs are consumed', async () => {
+  // ARRANGE — recording transports that must stay untouched.
+  const { fetchImpl, calls } = fakeFetch(() => ({ body: {} }));
+  const { run, calls: gitCalls } = fakeRun('');
+  const client = makeClient({ fetch: fetchImpl, run });
+
+  // ACT + ASSERT — short, uppercase and over-long SHAs are usage errors.
+  for (const bad of ['abc123', '0123456789ABCDEF0123456789ABCDEF01234567', '0123456789abcdef0123456789abcdef012345678', '']) {
+    await assert.rejects(client.createBranch('ok-branch', bad), (err) => err instanceof UsageError, `createBranch sha ${JSON.stringify(bad)} must be rejected`);
+    await assert.rejects(client.waitForCi({ headSha: bad, maxAttempts: 1, intervalMs: 0 }), (err) => err instanceof UsageError, `waitForCi sha ${JSON.stringify(bad)} must be rejected`);
+  }
+  assert.equal(calls.length, 0);
+  assert.equal(gitCalls.length, 0);
+
+  // ARRANGE — a valid 40-hex head SHA on ship.
+  // ACT + ASSERT — a malformed explicit --head-sha is rejected before pushing.
+  await assert.rejects(
+    client.ship({ branch: 'ok-branch', title: 't', body: 'x', headSha: 'abc123' }),
+    (err) => err instanceof UsageError,
+  );
+  assert.equal(calls.length, 0);
+  assert.equal(gitCalls.length, 0);
+});
+
+test('mergePr requires a positive integer PR number', async () => {
+  // ARRANGE — a recording transport that must stay untouched.
+  const { fetchImpl, calls } = fakeFetch(() => ({ body: { merged: true } }));
+  const client = makeClient({ fetch: fetchImpl });
+
+  // ACT + ASSERT — zero, negative, fractional and string numbers are usage errors.
+  for (const bad of [0, -1, 1.5, '7', Number.NaN]) {
+    await assert.rejects(client.mergePr(bad), (err) => err instanceof UsageError, `mergePr(${String(bad)}) must be rejected`);
+  }
+  assert.equal(calls.length, 0);
+
+  // ARRANGE — a real PR number.
+  // ACT — merge it.
+  const result = await client.mergePr(7);
+  // ASSERT — it reaches the REST endpoint.
+  assert.equal(result.merged, true);
+  assert.ok(calls[0].url.endsWith('/pulls/7/merge'));
+});
+
+test('--owner and --repo are validated before any transport runs', async () => {
+  // ARRANGE — recording transports that must stay untouched for bad values.
+  const { fetchImpl, calls } = fakeFetch(() => ({ body: {} }));
+  const deps = {
+    fetch: fetchImpl,
+    run: fakeRun('').run,
+    env: {},
+    log: () => {},
+    err: () => {},
+    sleep: () => Promise.resolve(),
+  };
+
+  // ACT — a leading-dash owner, a traversal repo and a whitespace owner.
+  const badOwner = await main(['--dry-run', 'open-pr', '--head', 'b', '--title', 't', '--body', 'x', '--owner', '-evil'], deps);
+  const badRepo = await main(['--dry-run', 'open-pr', '--head', 'b', '--title', 't', '--body', 'x', '--repo', '../escape'], deps);
+  const spacedOwner = await main(['--dry-run', 'open-pr', '--head', 'b', '--title', 't', '--body', 'x', '--owner', 'bad owner'], deps);
+  // ASSERT — all usage errors, nothing executed.
+  assert.equal(badOwner, 2);
+  assert.equal(badRepo, 2);
+  assert.equal(spacedOwner, 2);
+  assert.equal(calls.length, 0);
+
+  // ARRANGE — valid owner/repo values.
+  const logs = [];
+  // ACT — a dry-run open-pr against them.
+  const ok = await main(
+    ['--dry-run', 'open-pr', '--head', 'b', '--title', 't', '--body', 'x', '--owner', 'octocat', '--repo', 'hello-world'],
+    { ...deps, log: (line) => logs.push(String(line)) },
+  );
+  // ASSERT — exit 0 and the planned call targets the validated owner/repo.
+  assert.equal(ok, 0);
+  assert.ok(logs.some((line) => line.includes('/repos/octocat/hello-world/pulls')), 'planned call must target the validated owner/repo:\n' + logs.join('\n'));
 });

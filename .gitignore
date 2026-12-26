@@ -3,3 +3,6 @@ references/
 /dist.tmp-*/
 test/ui/screenshots/
 /.SECURITY.md
+.env
+node_modules/
+*.pem

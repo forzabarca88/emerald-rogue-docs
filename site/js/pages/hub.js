@@ -355,9 +355,14 @@
        * caption must carry them (data-sourced from the `cycles`
        * field, same as the rows). */
       var arrow = ' \u2192 ';
+      /* Escaped per part (the rows above escape the same values): the
+       * caption is innerHTML, and season.days is data-derived too. */
       var caption =
-        'The day cycles ' + day.join(arrow) + ' and the year through ' + seasons.join(arrow);
-      if (season.days) caption += ', each lasting ' + season.days + ' in-game days';
+        'The day cycles ' +
+        day.map(function (p) { return ROGUE.esc(p); }).join(arrow) +
+        ' and the year through ' +
+        seasons.map(function (p) { return ROGUE.esc(p); }).join(arrow);
+      if (season.days) caption += ', each lasting ' + ROGUE.esc(season.days) + ' in-game days';
       caption += '.';
       html += '<p class="hub-cycles__caption">' + caption + '</p></div>';
       return html;

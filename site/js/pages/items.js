@@ -322,6 +322,9 @@
     /** The #items-result copy: N = the FULL filtered-stream total,
      *  never the visible slice (the contract's exact strings; the
      *  curly quotes are the house style: pokedex's empty states). */
+    /* RAW copy: the live-typing path assigns it via textContent (where
+     * escaping would display literal &lt; etc.), so callers that build
+     * innerHTML markup (browseBarHtml) must escape it themselves. */
     function resultCopy(stream) {
       var q = String(state.query).trim();
       if (q) {
@@ -358,7 +361,7 @@
         '</nav>' +
         '</div>' +
         '<p class="items-result" id="items-result" role="status">' +
-        resultCopy(stream) +
+        ROGUE.esc(resultCopy(stream)) +
         '</p>' +
         '</div>'
       );
@@ -688,7 +691,7 @@
           ROGUE.esc(sg) +
           '">' +
           '<h2 class="item-subgroup__head">' +
-          subgroupLabel(sg) +
+          ROGUE.esc(subgroupLabel(sg)) +
           ' <span class="item-subgroup__count" data-count="items-' +
           ROGUE.esc(cat) +
           '-' +
@@ -756,13 +759,13 @@
           body += proseBlockHtml(proseById('pokeblock-anatomy'));
         }
       } else {
-        body = '<p class="item-empty">No ' + label + ' match.</p>';
+        body = '<p class="item-empty">No ' + ROGUE.esc(label) + ' match.</p>';
       }
       return {
         hidden: false,
         inner:
           '<div class="section__head"><h2>' +
-          label +
+          ROGUE.esc(label) +
           ' <span class="item-section__count" data-count="items-' +
           ROGUE.esc(cat) +
           '">' +
