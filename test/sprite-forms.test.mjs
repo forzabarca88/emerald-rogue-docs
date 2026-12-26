@@ -3,7 +3,9 @@
  * against the EX ground truth (node --test; the game repo is read-only).
  *
  * Self-skips (the citations.test.mjs pattern) when
- * references/pokeemerald-rogue is absent (CI has no game repo), and —
+ * references/pokeemerald-rogue is absent — the `verify` job of
+ * .github/workflows/pages.yml clones it at both baseline SHAs and runs
+ * this file there, so the skip is a local-only convenience — and —
  * like citations' --changed test — when the repo has moved off the
  * recorded baseline (scripts/verify/baseline.json), since every pinned
  * number below holds only at the baseline revision. Expansion is read
@@ -61,7 +63,7 @@ function git(...gitArgs) {
  */
 function guard(t) {
   if (!existsSync(repoDir)) {
-    t.skip('references/pokeemerald-rogue not vendored (CI has no game repo)');
+    t.skip('references/pokeemerald-rogue not vendored (local convenience only — the verify job clones it and runs this suite)');
     return true;
   }
   const baseline = JSON.parse(readFileSync(path.join(root, 'scripts', 'verify', 'baseline.json'), 'utf8'));

@@ -65,6 +65,7 @@ import path from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { startServer, openPage, closeAll, resolvePlaywright, skipIfNoPlaywright } from './harness.mjs';
 import { loadRogue } from '../helpers/rogue-sandbox.mjs';
+import { buildEntries } from '../helpers/pokedex-oracles.mjs';
 
 const root = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..', '..');
 const site = JSON.parse(readFileSync(path.join(root, 'data', 'site.json'), 'utf8'));
@@ -83,28 +84,9 @@ if (records.length === 0) throw new Error('data/pokedex.json: no records');
 const { formKey } = loadRogue();
 assert.equal(formKey('charizard', 'Mega Charizard X'), 'charizard~mega-charizard-x', 'the vm-loaded ROGUE.formKey applies D3’s normalisation');
 
-/* --- the entry-list mirror (site/js/pages/pokedex.js buildEntries) --------
- * Records in dex order, the base entry first, then its functional forms
- * in `forms`-array order; EX reads the record's top-level fields. */
-const exRecords = records.filter((r) => Array.isArray(r.versions) && r.versions.includes('ex'));
-const entries = [];
-for (const rec of exRecords) {
-  const baseTypes = Array.isArray(rec.types) ? rec.types : [];
-  entries.push({ key: rec.id, record: rec, form: null, name: rec.name, dexNum: rec.dexNum, types: baseTypes, stats: rec.stats });
-  (Array.isArray(rec.forms) ? rec.forms : []).forEach((f) => {
-    if (f && f.functional === true) {
-      entries.push({
-        key: formKey(rec.id, f.name),
-        record: rec,
-        form: f,
-        name: typeof f.name === 'string' ? f.name : '',
-        dexNum: rec.dexNum,
-        types: Array.isArray(f.types) ? f.types : baseTypes,
-        stats: f.stats && typeof f.stats === 'object' ? f.stats : rec.stats,
-      });
-    }
-  });
-}
+/* The entry list is the shared oracle in test/helpers/pokedex-oracles.mjs
+ * (the page's buildEntries; EX reads the record's top-level fields). */
+const entries = buildEntries(records, 'ex');
 assert.ok(entries.length > PAGE_SIZE * 2, 'the EX entry list must fill at least two pages (the paging fixture)');
 
 /* The stat row labels (site/js/pages/pokedex.js STAT_ROWS). */
@@ -227,6 +209,20 @@ const waitTipOn = (page) =>
 
 /** Key the rect collection (in tipFacts) to the tile under test. */
 const setTipTileKey = (page, key) => page.evaluate((k) => { window.__tipTileKey = k; }, key);
+
+/** Wait until the sticky bar's bottom and the first tile's top are
+ * stable across two consecutive reads (the parked position has
+ * settled) — a state wait, not a fixed sleep. The previous reading
+ * rides on window.__parkPrev inside the page, where the probe runs. */
+const waitForParked = (page) =>
+  page.waitForFunction(() => {
+    const bar = document.querySelector('.page--pokedex .dex-browse')?.getBoundingClientRect();
+    const tile = document.querySelector('#dex-grid .dex-tile')?.getBoundingClientRect();
+    if (!bar || !tile) return false;
+    const prev = window.__parkPrev;
+    window.__parkPrev = { barB: bar.bottom, tileT: tile.top };
+    return Boolean(prev) && prev.barB === bar.bottom && prev.tileT === tile.top;
+  }, null, { timeout: SETTLE_TIMEOUT_MS, polling: 50 });
 
 /** Wait for the tooltip to close. */
 const waitTipOff = (page) =>
@@ -476,13 +472,13 @@ test('flip: a tile near the viewport top gets its tooltip BELOW it, still inside
       const tile = document.querySelector('#dex-grid .dex-tile');
       window.scrollBy({ top: tile.getBoundingClientRect().top - 300, behavior: 'instant' });
     });
-    await page.waitForTimeout(150);
+    await waitForParked(page);
     await page.evaluate(() => {
       const bar = document.querySelector('.page--pokedex .dex-browse').getBoundingClientRect();
       const tile = document.querySelector('#dex-grid .dex-tile').getBoundingClientRect();
       window.scrollBy({ top: tile.top - (bar.bottom - 50), behavior: 'instant' });
     });
-    await page.waitForTimeout(150);
+    await waitForParked(page);
     const parked = await page.evaluate(() => {
       const bar = document.querySelector('.page--pokedex .dex-browse').getBoundingClientRect();
       const tile = document.querySelector('#dex-grid .dex-tile').getBoundingClientRect();

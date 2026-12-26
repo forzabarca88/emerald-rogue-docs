@@ -68,6 +68,22 @@ async function viewerSettled(page) {
 }
 
 /**
+ * Whether this browser can create a WebGL context at all — probed
+ * directly (canvas.getContext('webgl')) instead of inferred from
+ * whether the viewer canvas appeared. The deterministic-render test
+ * uses the probe to decide whether the static-sprite fallback is a
+ * legitimate end state or a viewer failure: in CI (SwiftShader) and on
+ * any WebGL-capable browser the canvas is REQUIRED, so the test cannot
+ * pass on the fallback when WebGL works.
+ */
+async function webglAvailable(page) {
+  return page.evaluate(() => {
+    const canvas = document.createElement('canvas');
+    return Boolean(canvas.getContext('webgl') || canvas.getContext('webgl2') || canvas.getContext('experimental-webgl'));
+  });
+}
+
+/**
  * The http(s) hosts this page requested, minus its own (the performance
  * resource entries are the request log — no extra context plumbing needed).
  */
@@ -131,6 +147,9 @@ test('reduced motion: the detail opens with one static frame (or the static-spri
   const { page, errors, close } = await openPage({ path: 'pokedex.html' });
   try {
     await page.emulateMedia({ reducedMotion: 'reduce' });
+    // ARRANGE (cont.) — probe WebGL before the detail opens: the fallback
+    // branch below is legitimate only when the probe fails.
+    const hasWebGL = await webglAvailable(page);
 
     // ACT — open the deep link to a concrete shared species
     await page.evaluate(() => {
@@ -209,8 +228,14 @@ test('reduced motion: the detail opens with one static frame (or the static-spri
       assert.ok(sample.sum > 0, 'the static frame must not be blank (sampled pixel sum > 0)');
       assert.ok(sample.distinct >= 2, 'the static frame must show the scene (background + sprite), not one flat color');
     } else {
-      // WebGL unavailable in this environment — the documented end state:
-      // the static sprite <img> stays, in the same box, error-free
+      // The fallback is legitimate ONLY when WebGL is unavailable: in CI
+      // (SwiftShader) or on a WebGL-capable browser the canvas is the
+      // required end state, so a fallback there is a viewer failure —
+      // this test must not pass on the static sprite where WebGL works.
+      assert.ok(
+        !hasWebGL && !process.env.CI,
+        `expected the 3D canvas, but the viewer settled on the static-sprite fallback (WebGL available: ${hasWebGL}, CI: ${Boolean(process.env.CI)}) — the fallback is only a legitimate end state without WebGL`
+      );
       assert.ok(detail.imgVisible, 'the fallback <img> must be visible when WebGL is unavailable');
     }
 

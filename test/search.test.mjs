@@ -24,32 +24,20 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import vm from 'node:vm';
-import { readFileSync } from 'node:fs';
+import { readFileSync, readdirSync } from 'node:fs';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
 
 const root = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..');
 
-/** The 17 content data files — every data/*.json except site.json. */
-const CONTENT_FILES = [
-  'adventure',
-  'ai',
-  'campaigns',
-  'charms',
-  'followmons',
-  'game-modes',
-  'gameshow',
-  'hub',
-  'items',
-  'pokedex',
-  'quests',
-  'routes',
-  'safari',
-  'settings',
-  'timeofday',
-  'unique-mons',
-  'versions'
-];
+/** The content data files — every data/*.json except site.json,
+ * derived from disk so a new data file joins the index (and these
+ * completeness assertions) automatically, instead of silently
+ * escaping a hand-maintained list. */
+const CONTENT_FILES = readdirSync(path.join(root, 'data'))
+  .filter((f) => f.endsWith('.json') && f !== 'site.json')
+  .map((f) => f.slice(0, -'.json'.length))
+  .sort();
 
 const VERSIONS = ['vanilla', 'ex'];
 
@@ -195,7 +183,7 @@ test('the index has exactly one entry per record, per prose block and per nav pa
     assert.ok(e.text.includes(p.text.toLowerCase()), `site.json "${p.id}" text must be in the haystack`);
   }
 
-  // ASSERT — records: exactly one rec- entry per record of each of the 16 files,
+  // ASSERT — records: exactly one rec- entry per record of each of the 17 files,
   // carrying the record's own versions array and the page that renders it
   let expectedRecs = 0;
   for (const f of CONTENT_FILES) {
@@ -246,9 +234,33 @@ test('the index has exactly one entry per record, per prose block and per nav pa
       assert.ok(e.anchor === '' || e.anchor.startsWith('#'), `${f}/${b.id} anchor must be '' or '#<id>', got "${e.anchor}"`);
     }
   }
-  assert.ok(
-    entries.filter((e) => e.id.startsWith('prose-')).length >= expectedProse,
-    'every prose block must be indexed (cross-page blocks may add extra entries)'
+  // ASSERT — the prose count is EXACT: one primary entry per content
+  // prose block, plus the site.json entries (the hero + every site
+  // prose block), plus the cross-page duplicates — prose blocks that
+  // also render on the gameplay page get a second entry whose id
+  // carries the '-gameplay' suffix (search-index.js PROSE_CROSS_PAGES;
+  // each is pinned by name in the anchor test below). Counting only
+  // `>=` would let a dropped or duplicated prose entry pass.
+  const crossPageIds = [
+    'prose-hub-what-the-hub-is-gameplay',
+    'prose-hub-hub-in-the-loop-gameplay',
+    'prose-safari-entry-criteria-gameplay',
+  ];
+  for (const id of crossPageIds) {
+    assert.ok(byId.has(id), `missing cross-page prose entry ${id}`);
+  }
+  const expectedProseEntries = expectedProse + 1 + (data.site.prose || []).length + crossPageIds.length;
+  assert.equal(
+    entries.filter((e) => e.id.startsWith('prose-')).length,
+    expectedProseEntries,
+    `prose entries must be exactly ${expectedProse} content blocks + 1 hero + ${(data.site.prose || []).length} site prose + ${crossPageIds.length} cross-page duplicates = ${expectedProseEntries}`
+  );
+  // ASSERT — the full index is exactly nav pages + prose + records
+  // (no entry kind beyond the three, no missing entry)
+  assert.equal(
+    entries.length,
+    nav.length + expectedProseEntries + expectedRecs,
+    'the index must contain exactly one entry per nav page, prose block (with cross-page duplicates) and record'
   );
 });
 

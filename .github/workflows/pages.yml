@@ -141,6 +141,15 @@ jobs:
             git -C references/pokeemerald-rogue fetch --depth 1 origin "$sha"
           done
       - run: npm run verify:citations
+      # The two game-repo-dependent suites self-skip when references/ is
+      # absent, so they only ever ran locally — until now. This job has
+      # built exactly the layout they need (working tree on the vanilla
+      # baseline, origin/expansion at the expansion baseline, node 24 at
+      # the repo root), and both spawn the same verifier / read the same
+      # refs the step above does, so run them here: a failure fails the
+      # verify gate instead of passing silently on a local-only skip.
+      - name: Run the game-repo-dependent test suites
+        run: node --test test/citations.test.mjs test/sprite-forms.test.mjs
 
   build:
     if: github.event_name != 'pull_request'

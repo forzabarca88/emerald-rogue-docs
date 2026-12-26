@@ -53,10 +53,15 @@
  *   true) and collects
  *   console messages of type "error" plus pageerror events into `errors`.
  * - startServer() serves dist/ on an ephemeral port (port 0, bound port read
- *   back from the server) and runs the build first when dist/index.html is
- *   missing; the build publishes in place (scripts/build.mjs assembles in a
- *   temp dir, then atomically renames every file onto its dist/ path), so
- *   this is safe under node --test's concurrent test files.
+ *   back from the server) and runs the build FIRST, unconditionally — a
+ *   stale dist/ (an earlier build left behind) must never be served when
+ *   site/ or data/ has since changed. The build publishes in place
+ *   (scripts/build.mjs assembles in a temp dir, then atomically renames
+ *   every file onto its dist/ path), so concurrent in-place builds are
+ *   safe under node --test's concurrent test files (proven by the e2e
+ *   concurrent-build test). Callers that self-skip without Playwright
+ *   guard startServer() themselves (resolvePlaywright()), so no build
+ *   is attempted when Playwright is unresolvable.
  * - openPage() waits for readiness with a 10s timeout per wait: for js=true,
  *   until window.ROGUE is defined AND the page has rendered its landmarks
  *   (header .site-brand plus a non-empty <main>); for js=false (no-JS
@@ -128,18 +133,22 @@ export function skipIfNoPlaywright(t) {
 }
 
 /**
- * Runs the project build (`node scripts/build.mjs`) ONLY when
- * dist/index.html is absent; the atomic build (A1) makes concurrent
- * invocations under node --test safe. Propagates a build failure as an error
- * carrying the build's stdout/stderr.
+ * Runs the project build (`node scripts/build.mjs`) unconditionally —
+ * even when dist/index.html already exists, so a stale dist/ is never
+ * served after a site/ or data/ change. The atomic build (A1) makes
+ * concurrent invocations under node --test safe. Propagates a build
+ * failure as an error carrying the build's stdout/stderr.
+ *
+ * The `{ cwd, distDir, spawnSyncImpl }` options are dependency-injection
+ * seams for test/ui/harness-build.test.mjs only; production callers use
+ * the defaults (the repo root and its dist/).
  */
-export function buildIfMissing() {
-  if (existsSync(path.join(distDir, 'index.html'))) return;
-  const result = spawnSync(process.execPath, ['scripts/build.mjs'], {
-    cwd: root,
+export function buildSite({ cwd = root, distDir: targetDistDir = distDir, spawnSyncImpl = spawnSync } = {}) {
+  const result = spawnSyncImpl(process.execPath, ['scripts/build.mjs'], {
+    cwd,
     encoding: 'utf8',
   });
-  if (result.status !== 0 || !existsSync(path.join(distDir, 'index.html'))) {
+  if (result.status !== 0 || !existsSync(path.join(targetDistDir, 'index.html'))) {
     throw new Error(
       `site build failed (exit ${result.status ?? 'null'}):\n${result.stdout ?? ''}${result.stderr ?? ''}${result.error ? String(result.error) : ''}`
     );
@@ -150,12 +159,26 @@ let baseUrl = null;
 
 /**
  * Serves dist/ over the shared static server on an ephemeral port (port 0;
- * the bound port is read back from the server). Builds first if missing.
+ * the bound port is read back from the server). Always builds first (see
+ * buildSite). The `{ build, cwd, distDir, spawnSyncImpl }` options are
+ * dependency-injection seams for test/ui/harness-build.test.mjs: `distDir`
+ * selects the directory served (and, for the default build, the one
+ * buildSite checks), while `cwd`/`spawnSyncImpl` are forwarded to
+ * buildSite when no custom `build` is supplied. A custom `build` receives
+ * those seams as a single options object (zero-arg spies ignore it).
+ * Production callers use the defaults (the repo root and its dist/).
  * Returns { url, close }; `url` is the base openPage() navigates against.
  */
-export async function startServer() {
-  buildIfMissing();
-  const server = createStaticServer(distDir);
+export async function startServer({
+  build,
+  cwd = root,
+  distDir: targetDistDir = distDir,
+  spawnSyncImpl = spawnSync,
+} = {}) {
+  const runBuild =
+    build ?? (() => buildSite({ cwd, distDir: targetDistDir, spawnSyncImpl }));
+  runBuild({ cwd, distDir: targetDistDir, spawnSyncImpl });
+  const server = createStaticServer(targetDistDir);
   await new Promise((resolve) => server.listen(0, '127.0.0.1', resolve));
   baseUrl = `http://127.0.0.1:${server.address().port}`;
   return { url: baseUrl, close: () => new Promise((resolve) => server.close(resolve)) };
