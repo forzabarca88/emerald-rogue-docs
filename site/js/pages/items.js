@@ -325,9 +325,13 @@
     function resultCopy(stream) {
       var q = String(state.query).trim();
       if (q) {
+        /* Escaped: this string is assigned via innerHTML by renderAll
+         * (the version-change re-render); the live-typing path uses
+         * textContent, but both go through this one copy. */
+        var safeQ = ROGUE.esc(q);
         return stream.length
-          ? stream.length + ' items match \u201C' + q + '\u201D'
-          : 'No items match \u201C' + q + '\u201D.';
+          ? stream.length + ' items match \u201C' + safeQ + '\u201D'
+          : 'No items match \u201C' + safeQ + '\u201D.';
       }
       return stream.length + ' items';
     }
@@ -688,7 +692,7 @@
           ROGUE.esc(sg) +
           '">' +
           '<h2 class="item-subgroup__head">' +
-          subgroupLabel(sg) +
+          ROGUE.esc(subgroupLabel(sg)) +
           ' <span class="item-subgroup__count" data-count="items-' +
           ROGUE.esc(cat) +
           '-' +
@@ -756,13 +760,13 @@
           body += proseBlockHtml(proseById('pokeblock-anatomy'));
         }
       } else {
-        body = '<p class="item-empty">No ' + label + ' match.</p>';
+        body = '<p class="item-empty">No ' + ROGUE.esc(label) + ' match.</p>';
       }
       return {
         hidden: false,
         inner:
           '<div class="section__head"><h2>' +
-          label +
+          ROGUE.esc(label) +
           ' <span class="item-section__count" data-count="items-' +
           ROGUE.esc(cat) +
           '">' +

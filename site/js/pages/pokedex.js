@@ -472,7 +472,14 @@
      * else <id>.png. EX-only species ship only <id>.png (the sprite
      * provenance prose block documents this).
      */
+    /* A sprite file stem is a bare asset name, never a path: anything
+     * outside [A-Za-z0-9_-] (notably `/`, `.` and `..`) is rejected so a
+     * poisoned record id or form sprite can never steer the <img> at
+     * another same-origin asset. */
+    var SPRITE_STEM_RE = /^[A-Za-z0-9_-]+$/;
+
     function spriteSrc(record) {
+      if (!record || typeof record.id !== 'string' || !SPRITE_STEM_RE.test(record.id)) return '';
       var file = record.id + (ROGUE.version === 'ex' && record.spriteEx ? '-ex' : '') + '.png';
       return './assets/pokemon/' + file;
     }
@@ -488,9 +495,10 @@
      * sprites-provenance prose block documents the convention).
      */
     function formSpriteSrc(form, record) {
-      return form && typeof form.sprite === 'string'
-        ? './assets/pokemon/' + form.sprite + '.png'
-        : spriteSrc(record);
+      if (form && typeof form.sprite === 'string' && SPRITE_STEM_RE.test(form.sprite)) {
+        return './assets/pokemon/' + form.sprite + '.png';
+      }
+      return spriteSrc(record);
     }
 
     /** Unique non-empty region values, in data order (routes.js pattern). */

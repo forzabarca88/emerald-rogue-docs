@@ -241,9 +241,23 @@ export class Preprocessor {
     return result;
   }
 
+  /**
+   * A resolved include candidate stays inside the virtual repo root:
+   * `path.posix.join` normalises `..` segments, so an escape shows up
+   * as a leading `../` (or a bare `..`) and must never reach the
+   * provider's `has`/`fetch`.
+   */
+  static isInsideVirtualRoot(candidate) {
+    const normalized = path.posix.normalize(candidate);
+    return normalized !== '..' && !normalized.startsWith('../') && !path.posix.isAbsolute(normalized);
+  }
+
   /** Preprocess one file (recursing into includes); at most once per mode. */
   process(file, mode, depth = 0) {
     if (depth > 64) fail(`${this.label}: include depth exceeded at ${file}`);
+    if (!Preprocessor.isInsideVirtualRoot(file)) {
+      fail(`${this.label}: refusing to process ${file} outside the repo root`);
+    }
     const key = `${mode}:${file}`;
     if (this.processed.has(key)) return this.outputCache.get(key) ?? '';
     this.processed.add(key);
@@ -368,7 +382,7 @@ export class Preprocessor {
           ...this.includeRoots.map((root) => path.posix.join(root, target)),
           path.posix.normalize(path.posix.join(path.posix.dirname(file), target)),
         ];
-        const resolved = candidates.find((c) => this.provider.has(c));
+        const resolved = candidates.filter((c) => Preprocessor.isInsideVirtualRoot(c)).find((c) => this.provider.has(c));
         if (!resolved) {
           // generated/*.h are build-time artifacts (e.g. the quest const
           // table) pulled in by the include chain; the extractor never reads

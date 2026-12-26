@@ -1191,6 +1191,53 @@ test('a lazy data file whose stem collides with a fixed build output (bundle) fa
   }
 });
 
+test('a poisoned site.url fails the build (BUILD-02: robots/sitemap injection)', () => {
+  // ARRANGE — a table of poisoned site.json `site.url` shapes: a newline
+  // smuggling a robots directive, a non-http(s) scheme, a URL with no
+  // hostname and one carrying whitespace — each applied to a temp copy
+  // of the repo's build inputs (site/, scripts/, data/).
+  const cases = [
+    { what: 'newline injection', url: 'https://example.github.io/emerald-rogue-docs/\nDisallow: /' },
+    { what: 'non-http(s) scheme', url: 'javascript:alert(1)' },
+    { what: 'missing hostname', url: 'https://' },
+    { what: 'whitespace in url', url: 'https://example.github.io/emerald rogue' },
+  ];
+
+  for (const testCase of cases) {
+    const tmpRoot = mkdtempSync(path.join(os.tmpdir(), 'build-site-url-'));
+    try {
+      cpSync(path.join(root, 'site'), path.join(tmpRoot, 'site'), { recursive: true });
+      cpSync(path.join(root, 'scripts'), path.join(tmpRoot, 'scripts'), { recursive: true });
+      cpSync(path.join(root, 'data'), path.join(tmpRoot, 'data'), { recursive: true });
+      const sitePath = path.join(tmpRoot, 'data', 'site.json');
+      const site = JSON.parse(readFileSync(sitePath, 'utf8'));
+      site.site.url = testCase.url;
+      writeFileSync(sitePath, JSON.stringify(site));
+
+      // ACT — run the real build against the poisoned data dir
+      const result = spawnSync(process.execPath, ['scripts/build.mjs'], {
+        cwd: tmpRoot,
+        encoding: 'utf8',
+      });
+
+      // ASSERT — the build fails naming data/site.json and site.url, and
+      // never publishes a dist/
+      assert.equal(result.status, 1, `poisoned site.url build (${testCase.what}) unexpectedly succeeded:\n${result.stdout}`);
+      assert.ok(
+        result.stderr.includes('data/site.json'),
+        `error must name the offending file (${testCase.what}):\n${result.stderr}`,
+      );
+      assert.ok(
+        result.stderr.includes('site.url'),
+        `error must explain the site.url violation (${testCase.what}):\n${result.stderr}`,
+      );
+      assert.ok(!existsSync(path.join(tmpRoot, 'dist')), `a failing build must not publish a dist/ (${testCase.what})`);
+    } finally {
+      rmSync(tmpRoot, { recursive: true, force: true });
+    }
+  }
+});
+
 test('releases data that breaks the releases contract fails the build (issue #211)', () => {
   // ARRANGE: a table of poisoned site.json `releases` shapes — each one
   // breaks a different gate in build.mjs's validateReleases — applied to a

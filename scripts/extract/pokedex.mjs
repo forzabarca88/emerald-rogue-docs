@@ -159,6 +159,15 @@ function assertRepoSane(repo) {
   git(repo, 'rev-parse', '--verify', 'origin/expansion'); // throws if missing
 }
 
+/** Containment at the provider boundary: a fetched path must resolve
+ * inside the game repo, never above it (`../…`). */
+function assertGamePathContained(repo, file) {
+  const resolved = path.resolve(repo, file);
+  if (!resolved.startsWith(path.resolve(repo) + path.sep)) {
+    fail(`refusing to read ${JSON.stringify(file)} outside the game repo (${repo})`);
+  }
+}
+
 function makeFileProvider(read, exists) {
   const cache = new Map();
   return {
@@ -778,15 +787,27 @@ function humanizeEvolution(method, param, param2, evoMethods, where, ctx) {
 function extract(repo) {
   const vanillaProvider = makeFileProvider(
     (f) => {
-      const full = path.join(repo, f);
+      assertGamePathContained(repo, f);
+      const full = path.resolve(repo, f);
       if (!existsSync(full)) fail(`Vanilla file not found: ${f}`);
       return readFileSync(full, 'utf8');
     },
-    (f) => existsSync(path.join(repo, f)),
+    (f) => {
+      const resolved = path.resolve(repo, f);
+      return resolved.startsWith(path.resolve(repo) + path.sep) && existsSync(resolved);
+    },
   );
   const exProvider = makeFileProvider(
-    (f) => git(repo, 'show', `origin/expansion:${f}`),
     (f) => {
+      // `git show` is confined to the repo tree, but reject absolute /
+      // `..` tokens explicitly before forming the spec.
+      if (path.isAbsolute(f) || f.split('/').includes('..')) {
+        fail(`refusing to read ${JSON.stringify(f)} outside the game repo (${repo})`);
+      }
+      return git(repo, 'show', `origin/expansion:${f}`);
+    },
+    (f) => {
+      if (path.isAbsolute(f) || f.split('/').includes('..')) return false;
       try {
         execFileSync('git', ['-C', repo, 'cat-file', '-e', `origin/expansion:${f}`], { stdio: 'ignore' });
         return true;

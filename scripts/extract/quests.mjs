@@ -102,7 +102,18 @@ function assertRepoSane(repo, ref) {
 }
 
 function readRefFile(repo, ref, file) {
-  if (ref === 'vanilla') return readFileSync(path.join(repo, file), 'utf8');
+  // Containment at the provider boundary: an include path climbing out
+  // of the repo (`../../…`) must never be read from the working tree.
+  const resolved = path.resolve(repo, file);
+  if (!resolved.startsWith(path.resolve(repo) + path.sep)) {
+    fail(`refusing to read ${JSON.stringify(file)} outside the game repo (${repo})`);
+  }
+  if (ref === 'vanilla') return readFileSync(resolved, 'utf8');
+  // `git show` is confined to the repo tree, but reject absolute / `..`
+  // tokens explicitly before forming the spec.
+  if (path.isAbsolute(file) || file.split(/[\\/]/).includes('..')) {
+    fail(`refusing to read ${JSON.stringify(file)} outside the game repo (${repo})`);
+  }
   return git(repo, 'show', `origin/expansion:${file}`);
 }
 
