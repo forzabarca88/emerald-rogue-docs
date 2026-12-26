@@ -264,3 +264,17 @@ test('real multi-cite source (adventure.json boss-final) links every unit correc
   // total: 4 file anchors + 8 line anchors + 1 directory anchor
   assert.equal((html.match(/<a /g) ?? []).length, 13, html);
 });
+
+test('star-glob cite links its parent directory (same grammar as the verifier)', () => {
+  // ARRANGE — a `*` glob, the wildcard counterpart of the `<…>` glob form.
+  const rogue = rogueWithCitations();
+  const source = 'src/data/rogue/trainers/*.json @vanilla (CLASS_RIVAL entries)';
+  // ACT
+  const html = rogue.citeHtml(source);
+  // ASSERT — parent directory link, no literal `*` in any href.
+  assert.ok(
+    html.includes(`<a href="${REPO}/blob/${VANILLA_SHA}/src/data/rogue/trainers/" target="_blank" rel="noopener">src/data/rogue/trainers/*.json @vanilla</a>`),
+    html,
+  );
+  assert.ok(!/<a [^>]*\*/.test(html), html);
+});

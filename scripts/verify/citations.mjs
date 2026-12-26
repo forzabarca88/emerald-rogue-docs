@@ -3,9 +3,13 @@
  * Citation verifier for the Emerald Rogue docs site.
  *
  * DEV-ONLY: run manually (`npm run verify:citations` [+ `--changed`]). The
- * build and tests never invoke this script — only this script and
- * scripts/extract/quests.mjs read the game repo (references/ is gitignored
- * and absent in CI; the two node:test tests for this tool skip when it is).
+ * build and tests never invoke this script. This script and the
+ * extractors scripts/extract/quests.mjs, scripts/extract/pokedex.mjs and
+ * scripts/extract/sprites.mjs read the game repo directly (the shared
+ * scripts/extract/evolutions.mjs and scripts/extract/mega-availability.mjs
+ * modules are fed game-repo data by those extractors); references/ is
+ * gitignored and absent in CI, so the node:test tests for this tool skip
+ * when it is.
  *
  * Usage:
  *   node scripts/verify/citations.mjs               # verify mode (default)
@@ -69,7 +73,12 @@ const DEFAULT_REPO = 'references/pokeemerald-rogue';
 // fetch in .github/workflows/pages.yml pins exactly 40), so a 41+ hex typo
 // parses its first 40 chars and fails loudly at the SHA existence check
 // (git cat-file -e) instead of being silently skipped.
-const CITATION_RE = /([A-Za-z0-9_\-./<>]+)\s+@(vanilla|origin\/expansion|[0-9a-f]{40})/g;
+// Token character class (keep in sync with site/js/render.js citeHtml):
+// path characters plus `*`/`?` wildcards (glob cites) and literal `+`/`~`
+// filename characters, so a well-formed wildcard or plus/tilde filename
+// is parsed as one whole token instead of being truncated at the
+// first character outside the class.
+const CITATION_RE = /([A-Za-z0-9_\-./<>*+~?]+)\s+@(vanilla|origin\/expansion|[0-9a-f]{40})/g;
 const LINE_REF_RE = /L(\d+)(?:-(\d+))?/g;
 const CLAIM_TOKENS = new Set(['identical', 'lines']);
 const SHA_RE = /^[0-9a-f]{40}$/;
@@ -115,11 +124,19 @@ function fail(message) {
 // Repo access (vanilla = working tree, expansion = origin/expansion via git)
 // ---------------------------------------------------------------------------
 
+/** Error text for a failed git invocation: exit status plus the first stderr line. */
+export function formatGitError(gitArgs, error) {
+  const status = typeof error?.status === 'number' ? error.status : 'unknown';
+  const stderrText = typeof error?.stderr === 'string' ? error.stderr : error?.stderr ? String(error.stderr) : '';
+  const firstLine = stderrText.split('\n').find((line) => line.trim().length > 0) ?? String(error?.message ?? error).split('\n')[0];
+  return `git ${gitArgs.join(' ')} failed (exit status ${status}): ${firstLine}`;
+}
+
 function git(repo, ...gitArgs) {
   try {
     return execFileSync('git', ['-C', repo, ...gitArgs], { encoding: 'utf8', maxBuffer: 64 * 1024 * 1024 });
   } catch (error) {
-    fail(`git ${gitArgs.join(' ')} failed: ${String(error.message).split('\n')[0]}`);
+    fail(formatGitError(gitArgs, error));
   }
 }
 
@@ -127,7 +144,7 @@ function gitBuffer(repo, gitArgs, input) {
   try {
     return execFileSync('git', ['-C', repo, ...gitArgs], { encoding: null, maxBuffer: 512 * 1024 * 1024, input });
   } catch (error) {
-    fail(`git ${gitArgs.join(' ')} failed: ${String(error.message).split('\n')[0]}`);
+    fail(formatGitError(gitArgs, error));
   }
 }
 
@@ -160,13 +177,26 @@ function loadBaseline() {
   } catch (error) {
     fail(`Baseline file is not valid JSON: ${error.message}`);
   }
+  try {
+    validateBaseline(baseline);
+  } catch (error) {
+    fail(error.message);
+  }
+  return baseline;
+}
+
+/** Pure baseline shape check: 40-hex SHAs and non-empty string versions for both branches. */
+export function validateBaseline(baseline) {
   for (const key of ['vanilla', 'expansion']) {
     const sha = baseline && baseline[key] ? baseline[key].sha : undefined;
     if (typeof sha !== 'string' || !SHA_RE.test(sha)) {
-      fail(`Baseline ${key}.sha is missing or not a 40-hex SHA (scripts/verify/baseline.json)`);
+      throw new Error(`Baseline ${key}.sha is missing or not a 40-hex SHA (scripts/verify/baseline.json)`);
+    }
+    const version = baseline[key].version;
+    if (typeof version !== 'string' || version.trim().length === 0) {
+      throw new Error(`Baseline ${key}.version must be a non-empty string (scripts/verify/baseline.json)`);
     }
   }
-  return baseline;
 }
 
 function shaInRepo(repo, sha) {
@@ -218,7 +248,7 @@ function collectSourceFields() {
 /** Classify a citation path token (order matters: claims first). */
 function classifyToken(token) {
   if (CLAIM_TOKENS.has(token)) return 'claim';
-  if (token.includes('<')) return 'glob';
+  if (token.includes('<') || token.includes('*') || token.includes('?')) return 'glob';
   if (token === 'Makefile' || /\.[A-Za-z0-9]+$/.test(token)) return 'path';
   return 'continuation';
 }
@@ -252,7 +282,12 @@ export function parseSource(source) {
   const units = [];
   const claims = [];
   const invalid = [];
+  const unattachedDetails = [];
   let unattached = 0;
+  const noteUnattached = (kind, token, ref) => {
+    unattached += 1;
+    unattachedDetails.push({ kind, token, ref });
+  };
   let lastValid = null; // { file, isGlob, ref }: the most recent valid citation
   matches.forEach((match, i) => {
     // Line refs for this match: everything from the end of the match to the
@@ -269,7 +304,7 @@ export function parseSource(source) {
       if (lastValid && match.ref === 'origin/expansion' && !SHA_RE.test(lastValid.ref)) {
         claims.push({ file: lastValid.file, isGlob: lastValid.isGlob, word: match.token });
       } else {
-        unattached += 1;
+        noteUnattached('claim', match.token, match.ref);
       }
       return;
     }
@@ -281,7 +316,7 @@ export function parseSource(source) {
       if (lastValid) {
         units.push({ file: lastValid.file, isGlob: lastValid.isGlob, ref: match.ref, lineRefs, continued: true });
       } else {
-        unattached += 1;
+        noteUnattached('continuation', match.token, match.ref);
       }
       return;
     }
@@ -295,7 +330,7 @@ export function parseSource(source) {
     units.push({ file: match.token, isGlob: kind === 'glob', ref: match.ref, lineRefs, continued: false });
     lastValid = { file: match.token, isGlob: kind === 'glob', ref: match.ref };
   });
-  return { units, claims, invalid, unattached };
+  return { units, claims, invalid, unattached, unattachedDetails };
 }
 
 // ---------------------------------------------------------------------------
@@ -411,15 +446,30 @@ class RepoFiles {
   }
 
   expandGlob(pattern, ref) {
-    // `<…>` placeholders become `.*`; everything else is literal.
-    const re = new RegExp(
-      '^' +
-        pattern
-          .split(/(<[^<>]*>)/g)
-          .map((part) => (part.startsWith('<') && part.endsWith('>') && part.length > 2 ? '.*' : part.replace(/[.*+?^${}()|[\]\\]/g, '\\$&')))
-          .join('') +
-        '$',
-    );
+    // `<…>` placeholders and `*` become `.*`, `?` becomes `.`; everything
+    // else is literal.
+    let regex = '^';
+    for (let i = 0; i < pattern.length;) {
+      if (pattern[i] === '<') {
+        const close = pattern.indexOf('>', i + 1);
+        if (close > i + 1) {
+          regex += '.*';
+          i = close + 1;
+          continue;
+        }
+      }
+      if (pattern[i] === '*') {
+        regex += '.*';
+        i += 1;
+      } else if (pattern[i] === '?') {
+        regex += '.';
+        i += 1;
+      } else {
+        regex += pattern[i].replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
+        i += 1;
+      }
+    }
+    const re = new RegExp(regex + '$');
     const list = ref === 'vanilla' ? this.listVanilla() : this.listExpansion();
     return list.filter((f) => re.test(f));
   }
@@ -472,7 +522,7 @@ function checkUnit(record, unit, files) {
   return failures;
 }
 
-function checkClaim(record, claim, files) {
+export function checkClaim(record, claim, files) {
   const failures = [];
   const claimText = claim.word === 'lines' ? '(same lines @origin/expansion)' : '(identical @origin/expansion)';
   const problem = `claims ${JSON.stringify(claimText)} but file differs between the branches`;
@@ -481,8 +531,11 @@ function checkClaim(record, claim, files) {
   for (const file of filesToCheck) {
     const vanilla = files.vanillaInfo(file);
     if (!vanilla.exists) {
-      if (claim.isGlob) failures.push(failLine(record, file, 'vanilla', 'missing on vanilla'));
-      continue; // for a concrete file the citation's own missing check already reports it
+      // Concrete files too: the preceding unit may cite only
+      // @origin/expansion, in which case no check has examined the
+      // vanilla side and the claim would otherwise pass vacuously.
+      failures.push(failLine(record, file, 'vanilla', 'missing on vanilla'));
+      continue;
     }
     const expansion = files.expansionInfo(file);
     if (!expansion.exists || expansion.sha !== vanilla.sha) {
@@ -490,6 +543,19 @@ function checkClaim(record, claim, files) {
     }
   }
   return failures;
+}
+
+/** Unattached citations fail only for a record that otherwise has units
+ * or claims: a zero-citation record (method cite, `(site data)`) is
+ * listed, not gated, because nothing in it was verifiable to attach to. */
+export function checkUnattached(record, parse) {
+  if (!parse || !parse.unattached || (parse.units.length === 0 && parse.claims.length === 0)) return [];
+  const details = (parse.unattachedDetails ?? []).map((d) => `${d.kind} ${JSON.stringify(d.token)} @${d.ref}`).join(', ');
+  return [
+    `FAIL data/${record.file} ${record.label}: ${parse.unattached} unattached citation(s)` +
+      (details ? ` (${details})` : '') +
+      ' — a claim or continuation with no preceding valid citation to attach to',
+  ];
 }
 
 // ---------------------------------------------------------------------------
@@ -567,6 +633,7 @@ function verifyMode(repo) {
       ),
       ...parse.units.flatMap((unit) => checkUnit(record, unit, files)),
       ...parse.claims.flatMap((claim) => checkClaim(record, claim, files)),
+      ...checkUnattached(record, parse),
     ];
     failures.push(...recordFailures);
     const counter = perFile.get(record.file);
@@ -629,6 +696,15 @@ function verifyMode(repo) {
     console.log('');
     console.log(`records with no verifiable citations (${zeroCitation.length}):`);
     for (const record of zeroCitation) console.log(`  data/${record.file} ${record.label}`);
+  }
+  const unattachedRecords = parsed.filter(({ parse }) => parse.unattached > 0);
+  if (unattachedRecords.length > 0) {
+    console.log('');
+    console.log(`records with unattached citations (${unattachedRecords.length}):`);
+    for (const { record, parse } of unattachedRecords) {
+      const details = (parse.unattachedDetails ?? []).map((d) => `${d.kind} ${JSON.stringify(d.token)} @${d.ref}`).join(', ');
+      console.log(`  data/${record.file} ${record.label}: ${parse.unattached} unattached${details ? ` (${details})` : ''}`);
+    }
   }
   if (headSha !== baseline.vanilla.sha) {
     console.log('NOTE: vanilla has moved past the recorded baseline — run --changed to list affected records');
