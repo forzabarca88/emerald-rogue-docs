@@ -134,6 +134,34 @@ test('#270: evalExpr supports %, char literals, octal and bare defined', () => {
   assert.equal(pp.evalExpr('defined BAR', 'test'), 0);
 });
 
+test('#270: evalExpr parses hex and octal char-literal escapes', () => {
+  // ARRANGE
+  const pp = makePp({});
+
+  // ACT + ASSERT — end values, not parser internals
+  assert.equal(pp.evalExpr("'A'", 'test'), 65);
+  assert.equal(pp.evalExpr("'\\n'", 'test'), 10);
+  assert.equal(pp.evalExpr("'\\\\'", 'test'), 92);
+  assert.equal(pp.evalExpr("'\\x41'", 'test'), 65);
+  assert.equal(pp.evalExpr("'\\101'", 'test'), 65);
+});
+
+test('isIncludeGuarded: a #endif // GUARD header keeps its first expansion on re-include after a #define change', () => {
+  // ARRANGE — guarded.h branches on FLAG; main.h includes it, redefines FLAG, and includes it again
+  const pp = makePp({
+    'include/guarded.h': '#ifndef GUARDED_H\n#define GUARDED_H\n#if FLAG\nFLAG_ON\n#else\nFLAG_OFF\n#endif\n#endif // GUARDED_H\n',
+    'include/main.h': '#include "guarded.h"\n#define FLAG 1\n#include "guarded.h"\n',
+  });
+
+  // ACT
+  const out = pp.process('include/main.h', 'output');
+
+  // ASSERT — the guarded first expansion is replayed, so FLAG_ON never appears
+  assert.ok(out.includes('FLAG_OFF'), `first expansion should be FLAG_OFF:\n${out}`);
+  assert.ok(!out.includes('FLAG_ON'), `guarded header must not be re-walked after the #define change:\n${out}`);
+  assert.equal(out.split('FLAG_OFF').length - 1, 2, `first expansion should be kept on re-include:\n${out}`);
+});
+
 test('#270: evalExpr throws on division by zero instead of yielding NaN/Infinity', () => {
   // ARRANGE
   const pp = makePp({});

@@ -271,7 +271,8 @@ export class Preprocessor {
     const directives = lines
       .map((line) => line.trim())
       .filter((line) => line.startsWith('#'))
-      .map((line) => line.replace(/^#\s*/, ''));
+      .map((line) => line.replace(/^#\s*/, ''))
+      .map((line) => line.replace(/\s*\/\/.*$/, '').trimEnd());
     if (directives.length < 3) return false;
     const guard = /^ifndef\s+([A-Za-z_][A-Za-z0-9_]*)$/.exec(directives[0]);
     if (!guard) return false;
@@ -549,22 +550,21 @@ function tokenizeExpression(expr) {
         const esc = expr[j + 1];
         const escapes = { n: 10, t: 9, r: 13, 0: 0, '\\': 92, "'": 39, '"': 34 };
         if (esc === undefined) throw new Error(`unterminated character literal in expression ${JSON.stringify(expr)}`);
-        if (esc in escapes) code = escapes[esc];
+        if (esc in escapes) { code = escapes[esc]; j += 2; }
         else if (/[0-7]/.test(esc)) {
           let k = j + 1;
           let oct = '';
           while (k < expr.length && /[0-7]/.test(expr[k]) && oct.length < 3) { oct += expr[k]; k++; }
           code = parseInt(oct, 8);
-          j = k - 1;
+          j = k; // k is past the last digit, i.e. at the closing quote
         } else if (esc === 'x') {
           let k = j + 2;
           let hex = '';
           while (k < expr.length && /[0-9a-fA-F]/.test(expr[k])) { hex += expr[k]; k++; }
           if (hex === '') throw new Error(`bad hex escape in expression ${JSON.stringify(expr)}`);
           code = parseInt(hex, 16);
-          j = k - 1;
+          j = k; // k is past the last digit, i.e. at the closing quote
         } else throw new Error(`unknown escape \\'${esc}\\ in expression ${JSON.stringify(expr)}`);
-        j += 2;
       } else if (j < expr.length && expr[j] !== "'") {
         code = expr.codePointAt(j);
         j += 1;
