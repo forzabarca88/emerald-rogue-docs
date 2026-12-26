@@ -7,7 +7,7 @@
    .container .section .section__head .eyebrow .grid .card .card__title
    .table .chip .chip-row .mode-chip .field-label .badge .badge--vanilla .badge--ex
    .badge--both .version-toggle .version-toggle__option (styled in
-   base.css — header) .search .tabs .tabs__tab
+   base.css — header) .search
    Plus the helper classes emitted by the shared JS:
    .section__body .card__head .card__desc .card__source .card--link
    ========================================================================== */
@@ -48,7 +48,19 @@
   margin-top: var(--space-2);
 }
 
-.section__body > li + li {
+/* Shared intro prose (issue #335): the no-JS .page-fallback paragraph in
+   every shell and the plain <p> intro under a section heading (the eyebrow
+   is the other <p> in .section__head). One rule for all pages, including
+   the home page (issue #329); pages that need overflow-wrap for long
+   source paths keep their own page-scoped rule. */
+.page-fallback,
+.section__head > p:not(.eyebrow) {
+  max-width: 70ch;
+  color: var(--color-muted);
+}
+
+.section__body > ul > li + li,
+.section__body > ol > li + li {
   margin-top: var(--space-1);
 }
 
@@ -125,7 +137,7 @@
   font-family: var(--font-mono);
   font-size: var(--text-xs);
   color: var(--color-muted);
-  opacity: 0.75;
+  opacity: 0.8;
   overflow-wrap: anywhere;
 }
 
@@ -156,10 +168,15 @@
 }
 
 /* record-card deep-link targets (issue #45): the search palette's per-card
-   anchors (the #rec-… ids) clear the sticky header, the same way the
-   .section[id] rules in pages.css do */
+   anchors (the #rec-… ids) clear the sticky header + the pinned
+   .section-nav strip, the same way the .section[id] rules in pages.css do.
+   --section-nav-clear is measured by js/nav.js (header + strip + 16px);
+   the +65px fallback (49px strip + 16px gap) applies only before the
+   first measurement. Page-scoped overrides that also clear a sticky
+   browse bar (.page--pokedex .dex-species, .page--items [id^="rec-items-"])
+   still win by specificity. */
 [id^="rec-"] {
-  scroll-margin-top: 112px;
+  scroll-margin-top: var(--section-nav-clear, calc(var(--site-header-h, 118px) + 65px));
 }
 
 /* --- Tables -----------------------------------------------------------------
@@ -372,6 +389,13 @@
     scrollbar-width: none; /* single line, no visible scrollbar (DESIGN.md §9) */
     padding: 6px 0 4px; /* tighter than the desktop 12px/8px: keeps the
                           pinned strip inside the Pokedex sticky budget */
+    /* Chips stay at their base height here (issue #334): a 44px chip
+       min-height would grow the strip by 16px and push the collapsed
+       390x844 sticky stack (header + .dex-browse + strip) from 333px
+       to ~349px — 1px under the 350px budget, too fragile to ship. The
+       strip is a scrolling line, so the chip target is traded for the
+       sticky budget; the expanded #dex-filters chips do get 44px
+       (pages.css, re-measured by setBrowseTop). */
   }
 
   .section-nav::-webkit-scrollbar {
@@ -687,59 +711,35 @@ input.search::-webkit-search-decoration {
   }
 }
 
-/* --- Tabs --------------------------------------------------------------------------
-   For grouped navigation (e.g. the nine quest display groups). Conventional
-   markup (page JS emits it):
-
-     <div class="tabs" role="tablist" aria-label="…">
-       <button type="button" class="tabs__tab" role="tab"
-               aria-selected="true" aria-controls="…">Group</button>
-       …
-     </div>
-
-   Underline tabs with a 3px emerald indicator that sits on the 2px rule;
-   horizontal scroll on narrow screens (hidden scrollbar, still reachable). */
-
-.tabs {
-  display: flex;
-  align-items: stretch;
-  gap: 4px;
-  margin-bottom: var(--space-4);
-  border-bottom: 2px solid var(--color-line);
-  overflow-x: auto;
-  scrollbar-width: none;
+/* --- Track + fill bars (issue #335) --------------------------------------
+   The shared 12px bar pattern used by the gameplay placement bars, the
+   hub upgrade bars and the mechanics netting bars: a bordered track on
+   --color-grid with an emerald fill inset by width. Page-scoped
+   selectors, one grouped rule each (identical declarations); the
+   empty-track dashed overrides and the curse fill stay in pages.css.
+   The pokedex .dex-stat__bar differs (no border, raised fill) and
+   stays page-scoped. */
+.page--gameplay .placement__track,
+.page--hub .hub-bars__track,
+.page--mechanics .netting__track {
+  position: relative;
+  display: block;
+  height: 12px;
+  border: 1px solid var(--color-line);
+  border-radius: 2px;
+  background: var(--color-grid);
 }
 
-.tabs::-webkit-scrollbar {
-  display: none;
-}
-
-.tabs__tab {
-  appearance: none;
-  border: 0;
-  background: none;
-  cursor: pointer;
-  white-space: nowrap;
-  font-family: var(--font-display);
-  font-size: var(--text-sm);
-  font-weight: 500;
-  color: var(--color-muted);
-  padding: 10px 14px 8px;
-  border-bottom: 3px solid transparent;
-  margin-bottom: -2px;
-  transition: color var(--motion-fast) var(--ease-out);
-}
-
-.tabs__tab:hover {
-  color: var(--color-ink);
-  /* the base button:hover would otherwise tint the 3px indicator */
-  border-bottom-color: transparent;
-}
-
-.tabs__tab[aria-selected="true"],
-.tabs__tab--active {
-  color: var(--color-ink);
-  border-bottom-color: var(--color-emerald);
+.page--gameplay .placement__fill,
+.page--hub .hub-bars__fill,
+.page--mechanics .netting__fill {
+  position: absolute;
+  top: 0;
+  bottom: 0;
+  left: 0;
+  min-width: 3px;
+  border-radius: 1px;
+  background: var(--color-emerald);
 }
 
 /* --- Equation ------------------------------------------------------------

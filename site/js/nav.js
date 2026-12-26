@@ -258,6 +258,45 @@
     document.documentElement.style.setProperty('--site-header-h', header.offsetHeight + 'px');
   }
 
+  /** Publish the measured anchor clearance on <html> as
+   *  --section-nav-clear = header height + the first rendered
+   *  .section-nav strip's height + 16px: the scroll-margin-top the
+   *  .section[id] rules in pages.css and the global [id^="rec-"]
+   *  rule in components.css use, replacing the fixed 49px strip
+   *  assumption (issue #317). The strip's height varies with the
+   *  viewport (one scrolling line at <=820px, wrapped rows above
+   *  it), so it is measured, never hardcoded. Page scripts render
+   *  after this file's init, so the initial call finds no strip:
+   *  a MutationObserver re-measures whenever the DOM changes (page
+   *  renders and version re-renders replace the strip), and resize
+   *  re-measures too. Pages whose strips pin under a sticky browse
+   *  bar (pokedex, items) keep their own page-scoped clearances;
+   *  this value is the header + strip clearance for the rest. */
+  function measureSectionNavClear() {
+    var header = document.getElementById('site-header');
+    if (!header) return;
+    var strip = null;
+    var candidates = document.querySelectorAll('.section-nav');
+    for (var i = 0; i < candidates.length; i++) {
+      if (candidates[i].offsetHeight > 0) { strip = candidates[i]; break; }
+    }
+    if (!strip) return;
+    document.documentElement.style.setProperty(
+      '--section-nav-clear',
+      header.offsetHeight + strip.offsetHeight + 16 + 'px'
+    );
+  }
+
+  var sectionNavClearScheduled = false;
+  function scheduleSectionNavClearMeasure() {
+    if (sectionNavClearScheduled) return;
+    sectionNavClearScheduled = true;
+    requestAnimationFrame(function () {
+      sectionNavClearScheduled = false;
+      measureSectionNavClear();
+    });
+  }
+
   function init() {
     var site = siteOrEmpty();
     if (!site) {
@@ -267,7 +306,13 @@
     buildHeader(site);
     buildFooter(site);
     measureHeaderHeight();
+    measureSectionNavClear();
+    window.addEventListener('resize', measureSectionNavClear);
     window.addEventListener('resize', measureHeaderHeight);
+    window.addEventListener('load', function () { measureHeaderHeight(); measureSectionNavClear(); });
+    if (typeof MutationObserver !== 'undefined' && document.body) {
+      new MutationObserver(scheduleSectionNavClearMeasure).observe(document.body, { childList: true, subtree: true });
+    }
     ROGUE.onChange(syncToggle);
     ROGUE.onReleaseChange(syncRelease);
   }

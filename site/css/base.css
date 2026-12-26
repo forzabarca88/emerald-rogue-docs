@@ -19,6 +19,12 @@
   margin: 0;
 }
 
+/* hidden content drops out even against an author display rule
+   (issue #335: one global rule replaces the per-page copies) */
+[hidden] {
+  display: none !important;
+}
+
 html {
   -webkit-text-size-adjust: 100%;
 }
@@ -110,7 +116,7 @@ table {
 }
 
 /* neutral base for bare <button>s; .version-toggle__option and
-   .tabs__tab reset background/border/padding explicitly */
+   .release-toggle__option reset background/border/padding explicitly */
 button {
   font: inherit;
   color: var(--color-ink);
@@ -518,8 +524,8 @@ img {
   /* the header already wraps at every width (see .site-header__inner /
      .site-nav above, issue #90) — the brand size drops here, and
      (ADR-0024) the primary header controls take a 44px min-height
-     floor. The trigger keeps its base 34px width (only its height
-     grows), and the row padding/gaps/toggle padding tighten so
+     floor. The trigger takes the 44px width too (issue #334), and the
+     row padding/gaps/toggle padding tighten so
      brand + trigger + version toggle still share row 1 at 360px
      and the taller header stays inside the ≤350px Pokedex sticky
      budget (DESIGN.md §9); the measured height is published by
@@ -537,7 +543,11 @@ img {
     padding-block: 0;
   }
 
-  .site-search-trigger,
+  .site-search-trigger {
+    width: 44px;
+    min-height: 44px;
+  }
+
   .version-toggle__option,
   .release-toggle__option,
   .site-nav__link {
@@ -571,8 +581,8 @@ img {
 
   /* row 1 now carries brand + search trigger + toggle: tighten gaps
      and the toggle options so all three fit at 360px (DESIGN.md §9).
-     The search trigger keeps its base sizing with the ≤820px 44px
-     min-height floor (ADR-0024 — the old 28px shrink is removed);
+     The search trigger keeps its ≤820px 44px width/height floor
+     (ADR-0024 — the old 28px shrink is removed, issue #334);
      the ≤820px header padding/gap/toggle-padding tightening above
      applies here too, and these compact option paddings keep the
      release toggle (issue #211 r3) inside the 328px wrapped row —
