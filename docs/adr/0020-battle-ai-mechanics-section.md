@@ -5,7 +5,7 @@
 > (`#mech-ai`) rendered from a new per-system `data/ai.json` — not a new nav page, and not part
 > of the gameplay page.
 
-- **Status:** Accepted
+- **Status:** Accepted (record shape and presentation superseded in part by ADR-0021, and presentation and record-visual shape superseded in part by ADR-0023; placement decisions, the `#mech-ai` section on the mechanics page, the `data/ai.json` bundle, the 7-chip structure and the Vanilla/EX overlay idiom remain Accepted)
 - **Date range:** 2026-12-18
 - **Category:** data-model / ux
 - **Sources:**

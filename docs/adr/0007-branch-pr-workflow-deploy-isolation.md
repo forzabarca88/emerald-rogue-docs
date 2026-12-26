@@ -108,9 +108,14 @@ task, human or agent):
   git `37388a5`, landed via PR #19 / merge `2ae2896`).
 - `project-maintenance.md` → "Github Notes" → Workflow — the sequence restated, plus "always
   compare branch state against `origin/main`, not a possibly-stale local `main`".
-- `.github/workflows/pages.yml` — `on.pull_request`, the `test` job,
-  `if: github.event_name != 'pull_request'` on `build`/`deploy`, the artifact
-  upload/download handoff, and the `format('pages-{0}-{1}', …)` concurrency group with comments
+- `.github/workflows/pages.yml` — `on.pull_request`, the `test` job and the
+  `ui` job (the real Playwright browser run, with `PLAYWRIGHT_REQUIRED: "1"`
+  so a missing install hard-fails instead of self-skipping), the `verify` job
+  (clones `references/pokeemerald-rogue` at the two baseline SHAs and asserts
+  them before running `verify:citations`), `build`/`deploy` gated on
+  `github.event_name != 'pull_request' && github.ref == 'refs/heads/main'`,
+  `deploy`'s `needs: [build, test, ui, verify]`, the artifact upload/download
+  handoff, and the `format('pages-{0}-{1}', …)` concurrency group with comments
   recording the validator rejection.
 
 ## Caveats

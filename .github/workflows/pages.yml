@@ -35,6 +35,7 @@ concurrency:
 jobs:
   test:
     runs-on: ubuntu-latest
+    timeout-minutes: 15
     steps:
       - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4.4.0
       - uses: actions/setup-node@49933ea5288caeca8642d1e84afbd3f7d6820020 # v4.4.0
@@ -50,6 +51,7 @@ jobs:
     # the real browser run; both jobs gate merges. The ~2-4 min browser
     # install is isolated here so PR feedback on the unit job stays fast.
     runs-on: ubuntu-latest
+    timeout-minutes: 20
     # the skip path in test/ui/harness.mjs hard-fails (instead of
     # self-skipping) under CI + PLAYWRIGHT_REQUIRED: a skip would silently
     # no-op this job's browser gate.
@@ -60,6 +62,15 @@ jobs:
       - uses: actions/setup-node@49933ea5288caeca8642d1e84afbd3f7d6820020 # v4.4.0
         with:
           node-version: 24
+      # Cache the Playwright browser download keyed by the pinned
+      # Playwright version, so the install below reuses the browser
+      # instead of re-downloading it on every run.
+      - uses: actions/cache@0057852bfaa89a56745cba8c7296529d2fc39830 # v4.3.0
+        with:
+          path: ~/.cache/ms-playwright
+          key: playwright@1.61.1-${{ runner.os }}
+          restore-keys: |
+            playwright@1.61.1-${{ runner.os }}-
       - run: npm i -g playwright@1.61.1
       # --package pins the CLI (and hence the browser revision) to the same
       # 1.61.1 as the global install, so PATH lookup of the global CLI can
@@ -72,9 +83,9 @@ jobs:
     # (scripts/verify/citations.mjs) reads the vendored game repo, which is
     # gitignored and never committed — this job builds it at run time at the
     # two baseline SHAs from scripts/verify/baseline.json, plus every
-    # commit-pinned SHA cited in data/site.json releases[].source (issue
-    # #211 r2: historical releases with no tag cite their bump commit). A
-    # depth-1 clone
+    # commit-pinned SHA cited in a `source` field in data/*.json (issue
+    # #211 r2: historical releases with no tag cite their bump commit).
+    # A depth-1 clone
     # (the game repo's default branch is vanilla = the vanilla baseline)
     # plus a depth-1 fetch of both baseline SHAs: the verifier reads full
     # file contents from the vanilla working tree and from origin/expansion
@@ -83,6 +94,7 @@ jobs:
     # longer serves (which means the baseline must be re-cut and the docs
     # re-baselined), fails the job.
     runs-on: ubuntu-latest
+    timeout-minutes: 20
     steps:
       - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4.4.0
       - uses: actions/setup-node@49933ea5288caeca8642d1e84afbd3f7d6820020 # v4.4.0
@@ -117,27 +129,52 @@ jobs:
           git -C references/pokeemerald-rogue update-ref refs/remotes/origin/expansion "$EXPANSION_SHA"
           echo "vanilla:   $(git -C references/pokeemerald-rogue rev-parse HEAD)"
           echo "expansion: $(git -C references/pokeemerald-rogue rev-parse origin/expansion)"
-      - name: Fetch commit-pinned release SHAs
-        # Historical releases in data/site.json releases[].source cite their
-        # bump commits with @<40-hex-sha> refs (a pre-tag release has no tag
-        # to fetch): fetch every cited SHA at depth 1 so the verifier can
-        # read their blobs. Deduped; a no-op when no release cites a commit.
+          # Assert (do not just echo) that the clone landed on the
+          # baselines: a silent drift here would verify against the
+          # wrong game revision.
+          if [ "$(git -C references/pokeemerald-rogue rev-parse HEAD)" != "$VANILLA_SHA" ]; then
+            echo "::error::vanilla HEAD does not match baseline.json vanilla.sha" >&2
+            exit 1
+          fi
+          if [ "$(git -C references/pokeemerald-rogue rev-parse origin/expansion)" != "$EXPANSION_SHA" ]; then
+            echo "::error::origin/expansion does not match baseline.json expansion.sha" >&2
+            exit 1
+          fi
+      - name: Fetch commit-pinned cited SHAs
+        # Every `source` field in data/*.json is scanned (the verifier's
+        # collectSourceFields walks all of them, not just releases:
+        # historical releases cite their bump commits with
+        # @<40-hex-sha> refs, a pre-tag release having no tag to fetch).
+        # Fetch every cited SHA at depth 1 so the verifier can read its
+        # blobs. Deduped, fetch-by-SHA only, and idempotent: re-fetching
+        # a SHA already present is a no-op. A no-op when no source cites
+        # a commit.
         run: |
           set -euo pipefail
-          # Every 40-hex lowercase SHA cited in releases[].source, deduped
-          # (the lookahead pins "exactly 40": a longer hex run is not a SHA;
-          # the verifier/render grammar deliberately omits the lookahead, so
-          # a 41+ hex typo fails loudly at the verifier's existence gate and
-          # CI never fetches a garbage prefix).
-          RELEASE_SHAS="$(node -p '
-            const site = JSON.parse(require("fs").readFileSync("data/site.json", "utf8"));
+          # Every 40-hex lowercase SHA in any `source` field, deduped and
+          # sorted (the lookahead pins "exactly 40": a longer hex run is
+          # not a SHA; the verifier/render grammar deliberately omits the
+          # lookahead, so a 41+ hex typo fails loudly at the verifier's
+          # existence gate and CI never fetches a garbage prefix).
+          CITED_SHAS="$(node -p '
+            const fs = require("fs");
+            const path = require("path");
             const shas = new Set();
-            for (const entry of (site.releases && site.releases.list) || []) {
-              for (const m of String(entry.source || "").matchAll(/@[0-9a-f]{40}(?![0-9a-f])/g)) shas.add(m[0].slice(1));
+            const walk = (node) => {
+              if (Array.isArray(node)) { node.forEach(walk); return; }
+              if (node && typeof node === "object") {
+                if (typeof node.source === "string") {
+                  for (const m of node.source.matchAll(/@[0-9a-f]{40}(?![0-9a-f])/g)) shas.add(m[0].slice(1));
+                }
+                Object.values(node).forEach(walk);
+              }
+            };
+            for (const file of fs.readdirSync("data").filter((f) => f.endsWith(".json")).sort()) {
+              walk(JSON.parse(fs.readFileSync(path.join("data", file), "utf8")));
             }
-            [...shas].join(" ")
+            [...shas].sort().join(" ")
           ')"
-          for sha in $RELEASE_SHAS; do
+          for sha in $CITED_SHAS; do
             git -C references/pokeemerald-rogue fetch --depth 1 origin "$sha"
           done
       - run: npm run verify:citations
@@ -152,8 +189,11 @@ jobs:
         run: node --test test/citations.test.mjs test/sprite-forms.test.mjs
 
   build:
-    if: github.event_name != 'pull_request'
+    # Main only: a workflow_dispatch from any other ref must never build
+    # (or deploy) unmerged code to production Pages (issue #336).
+    if: github.event_name != 'pull_request' && github.ref == 'refs/heads/main'
     runs-on: ubuntu-latest
+    timeout-minutes: 10
     # Actions are pinned to full commit SHAs (with the release version in a
     # trailing comment); Dependabot keeps the pins current.
     steps:
@@ -169,7 +209,9 @@ jobs:
           retention-days: 1
 
   deploy:
-    if: github.event_name != 'pull_request'
+    # Main only, for the same reason as `build` (issue #336): a
+    # workflow_dispatch from any other ref must never deploy.
+    if: github.event_name != 'pull_request' && github.ref == 'refs/heads/main'
     environment:
       name: github-pages
       url: ${{ steps.deployment.outputs.page_url }}
@@ -178,6 +220,7 @@ jobs:
     # cannot run unless build, test, ui AND verify all succeeded
     needs: [build, test, ui, verify]
     runs-on: ubuntu-latest
+    timeout-minutes: 10
     permissions:
       pages: write
       id-token: write

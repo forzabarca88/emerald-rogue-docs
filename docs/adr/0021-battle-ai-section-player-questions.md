@@ -8,7 +8,7 @@
 > mechanics page, backed by the same per-system data file. Only the presentation and
 > the record shape change.
 
-- **Status:** Accepted
+- **Status:** Accepted (presentation and record-visual shape superseded in part by ADR-0023; question-first framing, `data/ai.json` single source, one worked example, one prose block and citation idiom remain Accepted)
 - **Supersedes (in part):** ADR-0020 (the record shape and presentation: the
   architecture-first records, the script-table and flag-matrix records, and the four
   prose blocks; its placement decisions, the `#mech-ai` section on the mechanics page,

@@ -51,6 +51,14 @@ test('README.md carries the mandated AI disclosure sentence verbatim', () => {
   );
 });
 
+test('CONTRIBUTING.md carries the mandated AI disclosure sentence verbatim', () => {
+  const contributing = readFileSync(path.join(ROOT, 'CONTRIBUTING.md'), 'utf8');
+  assert.ok(
+    contributing.includes(DISCLOSURE),
+    'CONTRIBUTING.md must contain the verbatim AI disclosure sentence mandated by AGENTS.md'
+  );
+});
+
 test('root SECURITY.md carries the mandated AI disclosure sentence verbatim', () => {
   const security = readFileSync(path.join(ROOT, 'SECURITY.md'), 'utf8');
   assert.ok(
