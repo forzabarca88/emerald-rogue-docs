@@ -55,9 +55,10 @@
 import { Preprocessor, seedDefines, collectEnums } from './preprocessor.mjs';
 import { EX_BUILD_SEEDS, EX_CONSTANT_HEADERS } from './evolutions.mjs';
 
+// Shared module: signal failures by throwing, never by exiting — CLI
+// entry points (pokedex.mjs, sprites.mjs) catch and exit 1.
 function fail(message) {
-  console.error(`ERROR: ${message}`);
-  process.exit(1);
+  throw new Error(message);
 }
 
 // The main quest file + the mastery-quest filename pattern — the same entry
@@ -202,12 +203,13 @@ export function parseMegaAvailability({ provider, label = 'mega availability' })
   }
   if (itemValues.size < 500) fail(`${label}: only ${itemValues.size} ITEM_* constants resolved from include/constants/items.h — something is off`);
   const stoneDef = pp.defines.get('IS_MEGA_STONE');
-  if (!stoneDef || !Array.isArray(stoneDef.params) || stoneDef.params.length !== 1) {
-    fail(`${label}: IS_MEGA_STONE(itemId) not found in EX include/constants/items.h`);
+  if (!stoneDef || !Array.isArray(stoneDef.params) || stoneDef.params.length !== 1 || !/^[A-Za-z_][A-Za-z0-9_]*$/.test(stoneDef.params[0])) {
+    fail(`${label}: IS_MEGA_STONE(<one parameter>) not found in EX include/constants/items.h`);
   }
+  const stoneParam = stoneDef.params[0];
   const megaStones = new Set();
   for (const [name, value] of itemValues) {
-    if (pp.evalExpr(stoneDef.body.replace(/\bitemId\b/g, `(${value})`), `${label} IS_MEGA_STONE(${name})`)) {
+    if (pp.evalExpr(stoneDef.body.replace(new RegExp(`\\b${stoneParam.replace(/[.*+?^${}()|[\]\\]/g, '\\$&')}\\b`, 'g'), `(${value})`), `${label} IS_MEGA_STONE(${name})`)) {
       megaStones.add(name);
     }
   }
@@ -259,7 +261,7 @@ export function parseMegaAvailability({ provider, label = 'mega availability' })
       for (const quest of quests) {
         const merged = { ...(raw.defaults ?? {}), ...quest }; // quest keys win (mergeDefaults)
         if (!exConditionActive(merged['#if'] ?? '')) continue;
-        for (const reward of quest.rewards ?? []) {
+        for (const reward of merged.rewards ?? []) {
           if (reward.shop_item === undefined) continue;
           if (!exConditionActive(reward['#if'] ?? '')) continue;
           // the grants also carry Z-crystals / orbs — only the stone domain
@@ -378,16 +380,17 @@ export function applyMegaAvailabilityToDomain(domain, { available, label = 'mega
   }
 
   const rosters = new Map(domain.rosters);
-  const referenced = new Set(domain.referenced);
   for (const record of domain.records) {
-    const next = applyMegaAvailability(rosters.get(record) ?? [], {
+    rosters.set(record, applyMegaAvailability(rosters.get(record) ?? [], {
       recordId: record,
       candidates: candidatesOf(record),
       available,
       label: `${label} (${record})`,
-    });
-    rosters.set(record, next);
-    for (const f of next) referenced.add(f);
+    }));
   }
+  // Rebuild referenced from the final rosters: filtering must also drop
+  // removed megas, not just add newly available ones.
+  const referenced = new Set();
+  for (const roster of rosters.values()) for (const f of roster) referenced.add(f);
   return { ...domain, rosters, referenced };
 }

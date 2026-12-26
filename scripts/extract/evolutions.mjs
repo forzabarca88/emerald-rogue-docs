@@ -17,9 +17,10 @@
 import { Preprocessor, seedDefines, collectEnums, resolveConst } from './preprocessor.mjs';
 import { collectMacros, expandBody, sliceEntries, stripComments } from './sprite-forms.mjs';
 
+// Shared module: signal failures by throwing, never by exiting — CLI
+// entry points (pokedex.mjs, sprites.mjs) catch and exit 1.
 function fail(message) {
-  console.error(`ERROR: ${message}`);
-  process.exit(1);
+  throw new Error(message);
 }
 
 // The build's command-line defines (Makefile CPPFLAGS for the default
@@ -108,7 +109,11 @@ export function parseMoveValues(pp, where) {
 export const makeEvoConsts = (branch, pp, where) => {
   const v = (n) => pp.evalExpr(n, `${where} ${n}`);
   const C = {
-    EVO_NONE: 0xfffe, // not a #define in Vanilla's header, but the same sentinel the rewrite writes
+    // Resolved via the preprocessor when defined (EX's
+    // include/constants/pokemon.h defines it); Vanilla's header has no
+    // such define, so fall back to the documented 0xfffe sentinel — the
+    // same value the rewrite writes.
+    EVO_NONE: (() => { try { return v('EVO_NONE'); } catch { return 0xfffe; } })(),
     EVO_ITEM: v('EVO_ITEM'),
     EVO_LEVEL: v('EVO_LEVEL'),
     EVO_LEVEL_MALE: v('EVO_LEVEL_MALE'),
@@ -420,8 +425,8 @@ export function modifyEvolution(branch, ctx, speciesValue, evoIdx, evo) {
 
 /**
  * The in-game evolution display list for one entry: run every raw tuple
- * through modifyEvolution and drop the SPECIES_NONE targets and the 0xfffe
- * sentinels (EVO_NONE — "not an actual evolution").
+ * through modifyEvolution and drop the SPECIES_NONE targets and the
+ * EVO_NONE sentinels (ctx.evoConsts.EVO_NONE — "not an actual evolution").
  *
  * The in-game display (DisplayMonEvosText) is SCROLLABLE: its
  * `displayCount < 8` bounds LINES PER SCREEN (each entry up to 2 lines,
@@ -433,10 +438,11 @@ export function buildEvoDisplayList(branch, ctx, speciesValue, rawList, label) {
   // GetMaxEvolutionCount: the loop never runs on an empty table, so the
   // per-species overrides can't fire for it either
   if (rawList.length === 0) return [];
+  const evoNone = ctx.evoConsts?.EVO_NONE ?? 0xfffe;
   const survivors = [];
   for (let i = 0; i < rawList.length; i++) {
     const evo = modifyEvolution(branch, ctx, speciesValue, i, rawList[i]);
-    if (evo.target === ctx.none || evo.method === 0xfffe) continue;
+    if (evo.target === ctx.none || evo.method === evoNone) continue;
     survivors.push(evo);
   }
   if (survivors.length > 8)
@@ -446,12 +452,14 @@ export function buildEvoDisplayList(branch, ctx, speciesValue, rawList, label) {
 
 export const parseEvoTuples = (pp, blocks, where, terminator) => {
   const out = [];
+  let seenTerminator = false;
   for (const block of blocks) {
     const body = block.replace(/^\{/, '').replace(/\}$/, '').trim();
     const parts = body.split(',').map((s) => s.trim()).filter(Boolean);
-    if (parts.length < 3) fail(`${where}: expected 3 evolution fields: ${body.slice(0, 60)}`);
+    if (parts.length !== 3) fail(`${where}: expected exactly 3 evolution fields: ${body.slice(0, 60)}`);
     const method = pp.evalExpr(parts[0], where);
-    if (method === terminator) continue; // the table's end marker (0xffff EX / 0 Vanilla)
+    if (method === terminator) { seenTerminator = true; continue; } // the table's end marker (0xffff EX / 0 Vanilla)
+    if (seenTerminator) fail(`${where}: non-terminator evolution entry after the terminator: ${body.slice(0, 60)}`);
     out.push({ method, param: pp.evalExpr(parts[1], where), target: pp.evalExpr(parts[2], where) });
   }
   return out;
@@ -770,7 +778,7 @@ export function exEvoRosters({ provider, genTableTexts, baseDomain, profiles }) 
     // GetBaseEvolution's SPECIES_MELTAN case — the species table entry has
     // no .evolutions at all; the game uses this fixed table instead
     const raw = id === 'meltan'
-      ? [{ method: 0xfffe, param: 0, target: resolveConst(exPp, 'SPECIES_MELMETAL', 'SPECIES_MELMETAL') }]
+      ? [{ method: evoCtx.evoConsts.EVO_NONE, param: 0, target: resolveConst(exPp, 'SPECIES_MELMETAL', 'SPECIES_MELMETAL') }]
       : evoTuplesOfBody(exPp, expandedBodies.get(id), `evo roster ${id}`, 0xffff);
     const list = [];
     for (const evo of buildEvoDisplayList('ex', evoCtx, value, raw, id)) {
