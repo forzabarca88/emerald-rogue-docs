@@ -373,6 +373,32 @@ for (const v of VERSIONS) {
   });
 }
 
+/* --- (c2) items pager border + search-trigger width (issues #315/#334) ---- */
+
+test('390x844 items pager (issue #315): .items-pager__btn has a visible (non-none) border, not the undefined --color-line-strong token', async (t) => {
+  if (skipIfNoPlaywright(t)) return;
+  // ARRANGE — items.html at 390x844
+  const { page, errors, close } = await openPage(mobileOpts({ path: 'items.html', width: 390, height: 844 }));
+  try {
+    await page.waitForFunction(() => !!document.querySelector('#items-pager .items-pager__btn'), null, { timeout: READY_TIMEOUT_MS });
+    await fontsSettled(page);
+    // ACT — read the computed border of the first pager button
+    const border = await page.evaluate(() => {
+      const btn = document.querySelector('#items-pager .items-pager__btn');
+      const cs = getComputedStyle(btn);
+      return { style: cs.borderTopStyle, width: cs.borderTopWidth };
+    });
+    // ASSERT — a real border (var(--color-line)), not borderless
+    assert.notEqual(border.style, 'none', `items pager button must have a border (issue #315), got border-top-style: ${border.style}`);
+    assert.ok(parseFloat(border.width) > 0, `items pager button border width must be > 0, got ${border.width}`);
+    const triggerWidth = await page.evaluate(() => document.querySelector('.site-search-trigger').getBoundingClientRect().width);
+    assert.ok(triggerWidth >= 44, `390x844: .site-search-trigger must be >= 44px wide at <=820px (issue #334), got ${triggerWidth}px`);
+    assert.deepEqual(errors, [], `unexpected page errors: ${errors.join('; ')}`);
+  } finally {
+    await close();
+  }
+});
+
 /* --- (d) .section-nav single-line at 390 and 768 ----------------------------- */
 
 for (const [width, height] of [[390, 844], [768, 1024]]) {

@@ -227,6 +227,55 @@ test('the home page carries no section strip (documented decision)', async (t) =
   }
 });
 
+test('measured --section-nav-clear (issue #317): nav.js publishes header + strip + 16px and sections use it', async (t) => {
+  if (skipIfNoPlaywright(t)) return;
+  const { page, errors, close } = await openStripPage({ path: 'gameplay.html', width: 1280, height: 800 });
+  try {
+    await page.waitForFunction(() => !!document.querySelector('.section-nav') && document.documentElement.style.getPropertyValue('--section-nav-clear').trim() !== '', null, { timeout: 10000 });
+    const facts = await page.evaluate(() => {
+      const header = document.getElementById('site-header');
+      const strip = document.querySelector('.section-nav');
+      const section = document.querySelector('.page--gameplay .section[id]');
+      return {
+        headerH: header.offsetHeight,
+        stripH: strip.offsetHeight,
+        published: document.documentElement.style.getPropertyValue('--section-nav-clear').trim(),
+        scrollMargin: getComputedStyle(section).scrollMarginTop,
+      };
+    });
+    assert.equal(facts.published, `${facts.headerH + facts.stripH + 16}px`, `--section-nav-clear must be measured header (${facts.headerH}) + strip (${facts.stripH}) + 16, got ${facts.published}`);
+    assert.equal(facts.scrollMargin, facts.published, `.section[id] scroll-margin-top must use --section-nav-clear (${facts.published}), got ${facts.scrollMargin}`);
+    assert.deepEqual(errors, [], `unexpected page errors: ${errors.join('; ')}`);
+  } finally {
+    await close();
+  }
+});
+
+test('search-palette deep link (issue #316): a rec- card lands below the sticky header + strip', async (t) => {
+  if (skipIfNoPlaywright(t)) return;
+  const { page, errors, close } = await openStripPage({ path: 'quests.html', width: 1280, height: 800 });
+  try {
+    await page.click('#site-search-trigger');
+    await page.waitForFunction(() => !!document.querySelector('.search-palette__input') && !document.getElementById('search-palette').hidden, null, { timeout: 10000 });
+    await page.fill('.search-palette__input', 'the final run');
+    await page.waitForFunction(() => (document.querySelector('.search-palette__count')?.textContent || '').includes('3'), null, { timeout: 10000 });
+    await page.keyboard.press('Enter');
+    await page.waitForFunction(() => !!document.getElementById('rec-quests-THE_FINAL_RUN'), null, { timeout: 10000 });
+    await waitForScrollSettle(page);
+    const landed = await page.evaluate(() => {
+      const card = document.getElementById('rec-quests-THE_FINAL_RUN');
+      const strip = document.querySelector('.section-nav');
+      const header = document.getElementById('site-header');
+      return { cardTop: card.getBoundingClientRect().top, stripBottom: strip.getBoundingClientRect().bottom, headerBottom: header.getBoundingClientRect().bottom };
+    });
+    assert.ok(landed.cardTop >= landed.headerBottom - 2, `deep-linked card (top ${landed.cardTop}) must be below the sticky header (bottom ${landed.headerBottom})`);
+    assert.ok(landed.cardTop >= landed.stripBottom - 2, `deep-linked card (top ${landed.cardTop}) must be below the sticky strip (bottom ${landed.stripBottom}) — the 112px clearance is too small`);
+    assert.deepEqual(errors, [], `unexpected page errors: ${errors.join('; ')}`);
+  } finally {
+    await close();
+  }
+});
+
 for (const p of PAGES) {
   test(`${p.path}: the strip renders its ${p.chips} chips and the first chip deep-links without a reload`, async (t) => {
     if (skipIfNoPlaywright(t)) return;

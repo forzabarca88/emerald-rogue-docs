@@ -209,7 +209,15 @@
    Breakpoints — media queries cannot read custom properties, so these are
    documented here and in DESIGN.md §9 and kept in sync with base.css /
    components.css / pages.css:
-     1024px (lg) — wide grid columns
-     820px  (md) — brand font-size only (the header is two rows at every width, #90 — its height is width-dependent only at the ≤560px compact trigger/toggle set)
-     560px  (sm) — gutter 16px, brand/toggle compact, hero stats 2×2
+     1024px (lg) — .grid naturally drops a column (auto-fill)
+     820px  (md) — hero stats 2×2; brand font drops to --text-base;
+                   44px floors for the header controls, .dex-pager__btn
+                   and .items-pager__btn; .section-nav is one scrolling
+                   line; the Pokedex .dex-filters disclosure collapses
+                   the region chips and selects
+     640px  (sm) — the Safari entry-flow stacks (events, down arrow, pool)
+     560px  (sm) — gutter 16px; brand 0.875rem (14px display floor);
+                   compact header row (4px gaps, tighter toggles); h1
+                   2rem; grid 1 column; Pokedex browse top rhythm compacts
+                   so the first tile clears the fold at 360×640
    -------------------------------------------------------------------------- */
